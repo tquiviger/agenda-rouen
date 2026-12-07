@@ -66,7 +66,6 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
   const mainUrl = event.urls[0];
   const status = formatTodayStatus(event, today);
   const nextDates = formatNextDates(event, today);
-  // A series over several places is shown at the place of its next date.
   const { location, address } = placeOn(event, effectiveDay(event, today));
   const place = [location, address].filter(Boolean).join(", ");
   const mapsUrl = place

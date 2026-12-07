@@ -81,14 +81,15 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
 /**
  * Events sharing their normalized title and the first words of their description are one series,
  * wherever each date takes place. Only single-day events and events with sessions, with a
- * description, join one: continuous events and date ranges stay as they are.
+ * description and a place, join one: continuous events and date ranges stay as they are.
  */
 function groupSeries(events: MergedEvent[]): MergedEvent[] {
   const byKey = new Map<string, MergedEvent[]>();
   const result: MergedEvent[] = [];
   for (const e of events) {
     // Without a description, a title (often with just a city on JDS) is too weak a match.
-    const canJoinSeries = (hasSessionDays(e) || (isSingleDay(e) && !e.continuous)) && !!normalize(e.description);
+    const canJoinSeries =
+      (hasSessionDays(e) || (isSingleDay(e) && !e.continuous)) && !!normalize(e.description) && !!normalize(e.location);
     if (!canJoinSeries) {
       result.push(e);
       continue;
@@ -145,7 +146,8 @@ function withPlace(s: Session, member: MergedEvent, first: MergedEvent): Session
  * takes the id of its event with sessions over several days, which a card joining it must not change,
  * else hashes its key (title and start of description): no dates, no place, since the first date and
  * its place change as dates leave the window. A series that drops to one date takes that
- * date's own id again: unavoidable without keeping state between builds.
+ * date's own id again, and one with several events with sessions (one per place) takes the next
+ * one's id when the earliest leaves: unavoidable without keeping state between builds.
  */
 function seriesId(key: string, byDate: MergedEvent[]): string {
   const withSessions = byDate.find((e) => hasSessionDays(e) && !isSingleDay(e));

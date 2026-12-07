@@ -23,6 +23,12 @@ export interface Session {
   address?: string;
 }
 
+/** Where an event or one of its sessions takes place. */
+export interface Place {
+  location: string;
+  address: string;
+}
+
 export interface Event {
   id: string;
   title: string;

@@ -1,6 +1,6 @@
 import { isSpreadOut } from "./continuity";
 import { addDays, daysBetween } from "./dates";
-import type { Category, Event, Session } from "./types";
+import type { Category, Event, Place, Session } from "./types";
 
 /** Hero + carousel; the rest of a tab goes to a list section. */
 export const FEATURED_COUNT = 13;
@@ -107,11 +107,6 @@ export function effectiveDay(e: Event, from: string): string {
 export function timeOn(e: Event, day: string): string {
   if (hasSessionDays(e)) return e.sessions.find((s) => s.date === day)?.start ?? "";
   return endOf(e) === e.date_start ? e.time : "";
-}
-
-export interface Place {
-  location: string;
-  address: string;
 }
 
 /** Where a session takes place: its own place in a series over several places, else the event's. */
@@ -376,7 +371,6 @@ export function formatNextDates(e: Event, today: string): { dates: string[]; mor
   if (!hasSessionDays(e)) return { dates: [], more: "" };
   const next = e.sessions.filter((s) => s.date >= today);
   const severalPlaces = unique(next.map((s) => sessionPlace(e, s).location)).length > 1;
-  // Day, then place (in session order), then its distinct start times.
   const startsByDay = new Map<string, Map<string, Set<string>>>();
   for (const s of next) {
     const byPlace = startsByDay.get(s.date) ?? new Map<string, Set<string>>();

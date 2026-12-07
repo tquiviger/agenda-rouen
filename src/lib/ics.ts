@@ -1,6 +1,6 @@
 import { addDays, parisOffset, parisToday } from "./dates";
-import { hasSessionDays, sessionPlace, type Place } from "./agenda";
-import type { Event, Session } from "./types";
+import { hasSessionDays, sessionPlace } from "./agenda";
+import type { Event, Place, Session } from "./types";
 
 const DEFAULT_DURATION_HOURS = 2;
 

@@ -180,7 +180,7 @@ describe("mergeEvents", () => {
     const echecs = (date: string, start: string, end: string, url: string) =>
       rawEvent({ title: "Initiation aux échecs", source: "openagenda_bibliotheques", url, description: "Viens t'initier et jouer aux échecs à la bibliothèque, avec un animateur du club de Rouen.", location: "Bibliothèque Simone de Beauvoir", address: "Place Alfred de Musset, 76000 Rouen", date_start: date, date_end: date, time: start, sessions: [{ date, start, end }], sessions_until: "2027-01-05" });
 
-    it("at the same place becomes one event with sessions", () => {
+    it("becomes one event with sessions", () => {
       const first = echecs("2026-12-19", "10:30", "12:00", "https://oa.fr/echecs-19");
       const second = echecs("2026-12-23", "14:30", "16:00", "https://oa.fr/echecs-23");
       const [event, ...rest] = mergeEvents([second, first], categorized([second, first]));
@@ -285,7 +285,7 @@ describe("mergeEvents", () => {
       expect(mergeEvents([tournelles, flaubert], categorized([tournelles, flaubert]))).toHaveLength(2);
     });
 
-    it("gets an id of its own next to a same-titled series at the same place", () => {
+    it("gets an id of its own next to a same-titled series with another description", () => {
       // Two themed tours, each repeated.
       const visit = (date: string, description: string) =>
         rawEvent({ title: "Visite commentée", source: "openagenda_metropole", date_start: date, time: "15:00", description, location: "Musée des Beaux-Arts" });
