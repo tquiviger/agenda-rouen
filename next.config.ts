@@ -23,13 +23,6 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // Next.js static assets are content-hashed — cache forever
-      {
-        source: "/_next/static/(.*)",
-        headers: [
-          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-        ],
-      },
       // Service worker must never be cached and needs scope permission
       {
         source: "/sw.js",

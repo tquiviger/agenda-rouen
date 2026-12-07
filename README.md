@@ -31,7 +31,7 @@ Sources abandonnées : rouenonest.fr (les calendriers Google n'ont plus d'évén
 
 ## Développement
 
-Prérequis : Node 24+.
+Prérequis : Node 24 à 26.
 
 ```bash
 npm install
