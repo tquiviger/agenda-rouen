@@ -40,7 +40,6 @@ export interface TabContent {
 }
 
 const unique = <T,>(values: T[]) => [...new Set(values)];
-/** Last day of an event. */
 export const endOf = (e: Event) => e.date_end ?? e.date_start;
 const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 

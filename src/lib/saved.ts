@@ -74,7 +74,7 @@ export function createSavedStore(getStorage: () => KeyValueStorage | null): Save
 
   const notify = () => listeners.forEach((listener) => listener());
 
-  // Another tab changed the list.
+  // Another tab changed the list. When writes fail (memory only), this re-read drops this tab's unsaved changes: accepted.
   const onStorage = (e: StorageEvent) => {
     if (e.key !== SAVED_KEY && e.key !== null) return;
     snapshot = read();
