@@ -1,0 +1,29 @@
+# Agenda Rouen
+
+Agrégateur des sorties à Rouen et dans sa métropole : il réunit chaque jour les agendas publics locaux en un seul agenda.
+
+## Language
+
+**Événement** :
+Ce que le site publie : une sortie à une date ou sur une période, issue d'une ou plusieurs sources.
+_Avoid_ : activité, sortie (au sens de donnée)
+
+**Source** :
+Un agenda public d'où proviennent les événements, par exemple un agenda OpenAgenda ou JDS.
+_Avoid_ : flux, provider
+
+**Séance** :
+Un créneau daté d'un événement, avec une heure de début et une heure de fin.
+_Avoid_ : occurrence, timing, horaire
+
+**Événement continu** :
+Un événement ouvert de façon quasi continue sur une période, comme une exposition avec ses horaires d'ouverture.
+_Avoid_ : expo (comme type de donnée), événement long
+
+**Événement à séances** :
+Un événement non continu qui a plusieurs séances.
+_Avoid_ : événement récurrent, série
+
+**Fenêtre** :
+La période de 30 jours, à partir du jour du build, que couvre chaque mise à jour du site.
+_Avoid_ : horizon, période de scraping
