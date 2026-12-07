@@ -82,7 +82,7 @@ async function scrapeJds(
       listed.push({ event, day: days[i] });
     }
   });
-  return completeWithDetailPages(listed, details.fetchPage, details.budgetMs);
+  return completeWithDetailPages(listed, window, details.fetchPage, details.budgetMs);
 }
 
 /** A day-list card and the day page it was first read on. */
@@ -91,7 +91,12 @@ interface Listed {
   day: string;
 }
 
-async function completeWithDetailPages(listed: Listed[], fetchPage: FetchPage, budgetMs: number): Promise<RawEvent[]> {
+async function completeWithDetailPages(
+  listed: Listed[],
+  window: DateWindow,
+  fetchPage: FetchPage,
+  budgetMs: number,
+): Promise<RawEvent[]> {
   const deadline = Date.now() + budgetMs;
   let outOfTime = 0;
   const failures: string[] = [];
@@ -120,7 +125,10 @@ async function completeWithDetailPages(listed: Listed[], fetchPage: FetchPage, b
       dropped.push(`${status}: ${event.url}`);
       return null;
     }
-    const { completed, datesRejected } = applyDetail(event, day, fields);
+    const { completed, datesRejected } = applyDetail(event, day, fields, {
+      window,
+      rescheduled: status === "EventRescheduled",
+    });
     if (datesRejected) wrongDates.push(event.url);
     return completed;
   });
@@ -156,12 +164,14 @@ async function fetchDetail(url: string, fetchPage: FetchPage): Promise<DetailPag
 
 /**
  * Detail dates replace the list ones only when they still cover the day the card was listed on and do
- * not end before they start; otherwise the card keeps its list dates and time.
+ * not end before they start; otherwise the card keeps its list dates and time. A rescheduled event may
+ * have moved off the listed day: its dates only need to meet the window.
  */
 function applyDetail(
   listed: RawEvent,
   listedDay: string,
   detail: Omit<JdsDetail, "status">,
+  { window, rescheduled }: { window: DateWindow; rescheduled: boolean },
 ): { completed: RawEvent; datesRejected: boolean } {
   const completed: RawEvent = {
     ...listed,
@@ -169,7 +179,12 @@ function applyDetail(
     id_basis: { location: listed.location, end: listed.date_end ?? listed.date_start },
   };
   const end = completed.date_end ?? completed.date_start;
-  const datesRejected = completed.date_start > end || listedDay < completed.date_start || listedDay > end;
+  const lastDay = addDays(window.today, window.days - 1);
+  const datesRejected =
+    completed.date_start > end ||
+    (rescheduled
+      ? completed.date_start > lastDay || end < window.today
+      : listedDay < completed.date_start || listedDay > end);
   if (datesRejected) {
     Object.assign(completed, { date_start: listed.date_start, date_end: listed.date_end, time: listed.time });
   }
@@ -224,7 +239,7 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
 
 /** Fields a detail page gives; an absent one keeps the day-list value. */
 export type JdsDetail = Partial<Pick<RawEvent, "date_start" | "date_end" | "time" | "location" | "address" | "image_url">> & {
-  /** schema.org `eventStatus` as a bare name ("EventCancelled"), whether JDS writes it as a URL or not. */
+  /** schema.org `eventStatus` as a bare name ("EventCancelled"), only from the Event of the card's URL. */
   status?: string;
 };
 
@@ -237,6 +252,26 @@ interface LdEvent {
   image?: string | { url?: string };
   eventStatus?: unknown;
 }
+
+const EVENT_STATUSES = ["EventScheduled", "EventCancelled", "EventPostponed", "EventRescheduled", "EventMovedOnline"];
+
+/**
+ * schema.org allows a URL, a CURIE ("schema:EventCancelled"), a bare name, an `{"@id"}` node or an array
+ * of them (the first counts). Known names come back in their canonical case.
+ */
+function parseEventStatus(value: unknown): string | undefined {
+  const first = Array.isArray(value) ? value[0] : value;
+  const raw = typeof first === "object" && first !== null ? (first as { "@id"?: unknown })["@id"] : first;
+  if (typeof raw !== "string") return undefined;
+  const name = raw.trim().replace(/\/+$/, "").split(/[/:]/).pop() ?? "";
+  return EVENT_STATUSES.find((s) => s.toLowerCase() === name.toLowerCase()) ?? (name || undefined);
+}
+
+/** JDS writes the same link with or without "www", "https" or a trailing slash. */
+const sameUrl = (a: string | undefined, b: string | undefined) =>
+  !!a && !!b && normalizeUrl(a) === normalizeUrl(b);
+const normalizeUrl = (url: string) =>
+  url.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
 
 /**
  * Reads the schema.org `Event` of a detail page (its JSON-LD, the only part read), preferring the one of
@@ -254,7 +289,8 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
       }
     })
     .filter(isLdEvent);
-  const ld = events.find((e) => e.url === url) ?? events[0];
+  const own = events.find((e) => sameUrl(e.url, url));
+  const ld = own ?? events[0];
   if (!ld) return null;
 
   const detail: JdsDetail = {};
@@ -279,10 +315,9 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
 
   const image = typeof ld.image === "string" ? ld.image : ld.image?.url;
   if (image) detail.image_url = image;
-  if (typeof ld.eventStatus === "string") {
-    const status = ld.eventStatus.trim().replace(/^https?:\/\/schema\.org\//i, "");
-    if (status) detail.status = status;
-  }
+  // Another event's status must not drop or move the card.
+  const status = own && parseEventStatus(own.eventStatus);
+  if (status) detail.status = status;
   return detail;
 }
 

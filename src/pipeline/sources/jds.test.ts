@@ -8,6 +8,8 @@ const read = (name: string) => readFileSync(new URL(`./__fixtures__/${name}`, im
 const fixture = read("jds-day.html");
 const expoDetail = read("jds-detail-expo.html");
 const cineclubDetail = read("jds-detail-cineclub.html");
+const cineclubUrl =
+  "https://www.jds.fr/rouen/spectacles/cinema/cineclub-de-decembre-a-la-maison-pour-tous-de-sotteville-les-rouen-1849181_A";
 
 describe("dayUrl", () => {
   it("uses unaccented French month names", () => {
@@ -92,7 +94,6 @@ describe("parseDetailPage", () => {
       location: "Tour des Archives de Rouen",
       address: "42 Rue Henri II Plantagenêt, 76100 Rouen",
       image_url: "https://www.jds.fr/medias/image/expositions-1-127052-1200-630.webp",
-      status: "EventScheduled",
     });
   });
 
@@ -105,7 +106,6 @@ describe("parseDetailPage", () => {
       address: "2 Rue du Sergent Major Tiremberg, 76300 Sotteville-lès-Rouen",
       image_url:
         "https://www.jds.fr/medias/image/d88acb5db3fc9718bcf7698d9f19083c2a1459026665dc83-1165866-1200-630.webp",
-      status: "EventScheduled",
     });
   });
 
@@ -136,8 +136,6 @@ describe("parseDetailPage", () => {
   });
 
   it("prefers the Event of the card's URL and reads @graph blocks", () => {
-    const cineclubUrl =
-      "https://www.jds.fr/rouen/spectacles/cinema/cineclub-de-decembre-a-la-maison-pour-tous-de-sotteville-les-rouen-1849181_A";
     const other = `<script type="application/ld+json">{"@graph":[{"@type":["Event", 5],"url":"https://www.jds.fr/autre_A","startDate":"2026-12-01"}]}</script>`;
     const withOther = cineclubDetail.replace("<head>", `<head>${other}`);
     expect(parseDetailPage(withOther)?.date_start).toBe("2026-12-01");
@@ -151,13 +149,24 @@ describe("parseDetailPage", () => {
     }
   });
 
-  it("reads the status written as a schema.org URL or as a bare name", () => {
-    const bare = cineclubDetail.replace('"eventStatus":"https:\\/\\/schema.org\\/EventScheduled"', '"eventStatus":"EventCancelled"');
-    const http = cineclubDetail.replace("https:\\/\\/schema.org\\/EventScheduled", "http:\\/\\/schema.org\\/EventPostponed");
-    expect(bare).not.toBe(cineclubDetail);
-    expect(http).not.toBe(cineclubDetail);
-    expect(parseDetailPage(bare)?.status).toBe("EventCancelled");
-    expect(parseDetailPage(http)?.status).toBe("EventPostponed");
+  it("reads the status in every form schema.org allows", () => {
+    const scheduled = '"eventStatus":"https:\\/\\/schema.org\\/EventScheduled"';
+    expect(cineclubDetail).toContain(scheduled);
+    const statusOf = (json: string) => parseDetailPage(cineclubDetail.replace(scheduled, `"eventStatus":${json}`), cineclubUrl)?.status;
+    expect(parseDetailPage(cineclubDetail, cineclubUrl)?.status).toBe("EventScheduled");
+    expect(statusOf('"EventCancelled"')).toBe("EventCancelled");
+    expect(statusOf('"http://www.schema.org/EventPostponed/"')).toBe("EventPostponed");
+    expect(statusOf('"schema:EventRescheduled"')).toBe("EventRescheduled");
+    expect(statusOf('"eventcancelled"')).toBe("EventCancelled");
+    expect(statusOf('{"@id":"https://schema.org/EventCancelled"}')).toBe("EventCancelled");
+    expect(statusOf('["https://schema.org/EventPostponed", "https://schema.org/EventScheduled"]')).toBe("EventPostponed");
+  });
+
+  it("reads the status only from the Event of the card's URL, whatever its scheme or trailing slash", () => {
+    expect(parseDetailPage(cineclubDetail, cineclubUrl.replace("https:", "http:") + "/")?.status).toBe("EventScheduled");
+    expect(parseDetailPage(cineclubDetail, "https://www.jds.fr/autre_A")).toMatchObject({ location: "Maison Pour Tous" });
+    expect(parseDetailPage(cineclubDetail, "https://www.jds.fr/autre_A")).not.toHaveProperty("status");
+    expect(parseDetailPage(cineclubDetail)).not.toHaveProperty("status");
   });
 
   it("fails on a page without a readable Event block", () => {
@@ -315,9 +324,10 @@ describe("jds source", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("time budget"));
   });
 
-  /** The real cineclub page with its status changed, moved to the listed day unless other dates are given. */
-  const withStatus = (status: string, dates = { start: window.today, end: window.today }) =>
+  /** The real cineclub page made the detail page of `card`, with its status and dates changed. */
+  const withStatus = (status: string, card: { url: string }, dates = { start: window.today, end: window.today }) =>
     cineclubDetail
+      .replace(`"url":${JSON.stringify(cineclubUrl).replaceAll("/", "\\/")}`, `"url":${JSON.stringify(card.url)}`)
       .replace("https:\\/\\/schema.org\\/EventScheduled", `https:\\/\\/schema.org\\/${status}`)
       .replace('"startDate":"2026-12-08T20:00:00+01:00"', `"startDate":"${dates.start}T20:00:00+01:00"`)
       .replace('"endDate":"2026-12-08"', `"endDate":"${dates.end}"`);
@@ -329,8 +339,8 @@ describe("jds source", () => {
       fakeFetch({
         [dayUrl(window.today)]: fixture,
         ...detailsFor(fixture, expoDetail),
-        [quevilly.url]: withStatus("EventCancelled"),
-        [vikings.url]: withStatus("EventPostponed"),
+        [quevilly.url]: withStatus("EventCancelled", quevilly),
+        [vikings.url]: withStatus("EventPostponed", vikings),
       }),
     );
     const events = await source.scrape(window);
@@ -342,18 +352,48 @@ describe("jds source", () => {
     );
   });
 
+  it("keeps a card whose detail page cancels another event", async () => {
+    const source = createJdsSource(
+      fakeFetch({
+        [dayUrl(window.today)]: fixture,
+        ...detailsFor(fixture, expoDetail),
+        [quevilly.url]: withStatus("EventCancelled", { url: "https://www.jds.fr/autre_A" }),
+      }),
+    );
+    const events = await source.scrape(window);
+
+    expect(events.find((e) => e.url === quevilly.url)).toMatchObject({ location: "Maison Pour Tous" });
+  });
+
   it("keeps a rescheduled event at its new dates", async () => {
     const source = createJdsSource(
       fakeFetch({
         [dayUrl(window.today)]: fixture,
         ...detailsFor(fixture, expoDetail),
-        [quevilly.url]: withStatus("EventRescheduled", { start: window.today, end: "2026-12-14" }),
+        [quevilly.url]: withStatus("EventRescheduled", quevilly, { start: window.today, end: "2026-12-14" }),
       }),
     );
     const events = await source.scrape(window);
 
     expect(events.find((e) => e.url === quevilly.url)).toMatchObject({ date_start: window.today, date_end: "2026-12-14" });
     expect(events.find((e) => e.url === quevilly.url)).not.toHaveProperty("status");
+  });
+
+  it("moves a rescheduled event to new dates off the listed day, within the window", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const month = { today: window.today, days: 30 };
+    const source = createJdsSource(
+      fakeFetch({
+        [dayUrl(window.today)]: fixture,
+        ...detailsFor(fixture, expoDetail),
+        [quevilly.url]: withStatus("EventRescheduled", quevilly, { start: "2026-12-20", end: "2026-12-20" }),
+        [marche.url]: withStatus("EventRescheduled", marche, { start: "2027-02-20", end: "2027-02-20" }),
+      }),
+    );
+    const events = await source.scrape(month);
+
+    expect(events.find((e) => e.url === quevilly.url)).toMatchObject({ date_start: "2026-12-20", date_end: null, time: "20:00" });
+    expect(events.find((e) => e.url === marche.url)).toMatchObject({ date_start: marche.date_start, date_end: marche.date_end });
   });
 
   it("gives an event the same id whether its detail page answers or not", async () => {
