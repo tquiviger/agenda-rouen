@@ -1,5 +1,6 @@
 /**
- * Runs the scraping pipeline and writes data/events.json, read by the page at build time.
+ * Runs the scraping pipeline and writes data/events.json, read by the page at build time,
+ * and its public copy public/events.json.
  * Exits non-zero on any pipeline problem so the Vercel build fails and the previous deployment stays live.
  */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -8,7 +9,7 @@ import { localImageCopier } from "../src/pipeline/images";
 import { runPipeline } from "../src/pipeline/run";
 import { jdsSource } from "../src/pipeline/sources/jds";
 import { openAgendaSources } from "../src/pipeline/sources/openagenda";
-import { DATA_FILE } from "../src/lib/data";
+import { DATA_FILE, PUBLIC_DATA_FILE } from "../src/lib/data";
 
 for (const file of [".env.local", ".env"]) {
   try {
@@ -36,8 +37,12 @@ async function main(): Promise<void> {
   const started = Date.now();
   const { file, skipped } = await runPipeline(sources, classifier, copyImages);
 
+  const json = JSON.stringify(file);
   await mkdir("data", { recursive: true });
-  await writeFile(DATA_FILE, JSON.stringify(file));
+  await writeFile(DATA_FILE, json);
+  // Open data at /events.json. A public/ file rather than a route handler: Vercel keeps the
+  // next.config Cache-Control on static files, not on prerendered routes.
+  await writeFile(PUBLIC_DATA_FILE, json);
 
   console.log(`Wrote ${file.events.length} events to ${DATA_FILE} in ${Date.now() - started} ms`);
   console.log("Raw events per source:", file.sources);
