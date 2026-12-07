@@ -75,11 +75,12 @@ describe("mergeEvents", () => {
     ];
     // JDS has the longer description, so its entry is the kept one.
     const jds = rawEvent({ title: "Les Nuits Polaires", source: "jds", date_start: "2026-12-09", date_end: "2026-12-12", description: "description JDS bien plus longue" });
-    const oa = rawEvent({ title: "Les Nuits Polaires", source: "openagenda_metropole", date_start: "2026-12-09", date_end: "2026-12-12", sessions, continuous: false });
+    const oa = rawEvent({ title: "Les Nuits Polaires", source: "openagenda_metropole", date_start: "2026-12-09", date_end: "2026-12-12", sessions, sessions_until: "2027-01-05", continuous: false });
     const [event, ...rest] = mergeEvents([jds, oa], categorized([jds, oa]));
     expect(rest).toHaveLength(0);
     expect(event.description).toBe("description JDS bien plus longue");
     expect(event.sessions).toEqual(sessions);
+    expect(event.sessions_until).toBe("2027-01-05");
     expect(event.continuous).toBe(false);
   });
 

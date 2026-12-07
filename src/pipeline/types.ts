@@ -17,6 +17,7 @@ export interface RawEvent {
   /** Category as labeled by the source site, "" when the source has none. */
   raw_category: string;
   sessions?: Session[];
+  sessions_until?: string;
   continuous?: boolean;
 }
 

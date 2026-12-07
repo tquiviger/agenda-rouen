@@ -25,6 +25,11 @@ describe("OpenAgenda sessions (real fixture captured on 2026-12-07)", () => {
     ]);
   });
 
+  it("records the last day its sessions cover, the end of the window", () => {
+    expect(parseFixture("S'emparer du paysage").sessions_until).toBe("2027-01-05");
+    expect(parseFixture("Sorcellerie", { today: "2026-12-22", days: 30 }).sessions_until).toBeUndefined();
+  });
+
   it("flags as continuous a spread-out event with at least 8 session days in the window", () => {
     // Exhibition open on weekdays: 10 opening days between December 7 and 18.
     expect(parseFixture("S'emparer du paysage").continuous).toBe(true);

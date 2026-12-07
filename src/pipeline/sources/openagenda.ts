@@ -121,12 +121,13 @@ function sessionFields(
   timings: Timing[],
   span: { start: string; end: string },
   window: DateWindow,
-): { sessions?: Session[]; continuous?: boolean } {
+): { sessions?: Session[]; sessions_until?: string; continuous?: boolean } {
   const dated = timings.filter((t) => t.begin);
   const sessions = sessionsInWindow(dated, window);
   if (sessions.length === 0) return {};
-  if (dated.length < 2) return { sessions };
-  return { sessions, continuous: isContinuousBySessions(span, sessions, window) };
+  const known = { sessions, sessions_until: windowLastDay(window) };
+  if (dated.length < 2) return known;
+  return { ...known, continuous: isContinuousBySessions(span, sessions, window) };
 }
 
 /**
