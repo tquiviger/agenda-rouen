@@ -1,0 +1,40 @@
+const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
+const MAX_RETRIES = 3;
+const BACKOFF_BASE_MS = 1500;
+const TIMEOUT_MS = 30_000;
+
+export const USER_AGENT = "AgendaRouen/1.0";
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** GET with exponential backoff on timeouts, network errors and 429/502/503/504. */
+export async function fetchWithRetry(url: string | URL): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const isLast = attempt === MAX_RETRIES;
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        headers: { "User-Agent": USER_AGENT },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (err) {
+      if (isLast) throw err;
+      await sleep(BACKOFF_BASE_MS * 2 ** attempt);
+      continue;
+    }
+
+    if (!RETRYABLE_STATUS.has(res.status) || isLast) return res;
+
+    const retryAfter = Number(res.headers.get("Retry-After"));
+    const wait = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(retryAfter * 1000, 30_000)
+      : BACKOFF_BASE_MS * 2 ** attempt;
+    await sleep(wait);
+  }
+}
+
+export async function fetchJson<T>(url: string | URL): Promise<T> {
+  const res = await fetchWithRetry(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} on ${String(url).slice(0, 120)}`);
+  return (await res.json()) as T;
+}
