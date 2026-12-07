@@ -109,17 +109,24 @@ const seriesKey = (e: MergedEvent) =>
 
 function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   const byDate = [...members].sort((a, b) => a.date_start.localeCompare(b.date_start) || a.time.localeCompare(b.time));
-  const first = byDate[0];
+  // A place without address is a JDS card, often just the city: it never gives the event its place or links.
+  const isVague = (e: MergedEvent) => !e.address && byDate.some((other) => other.address);
+  const first = byDate.find((e) => !isVague(e)) ?? byDate[0];
+  const dateStart = byDate[0].date_start;
   const richest = byDate.reduce((best, e) => (e.description.length > best.description.length ? e : best));
-  const sessions = uniqueSessions(byDate.flatMap((e) => sessionsOf(e).map((s) => withPlace(s, e, first))));
+  const placed = (members: MergedEvent[]) => members.flatMap((e) => sessionsOf(e).map((s) => withPlace(s, e, first)));
+  const precise = placed(byDate.filter((e) => !isVague(e)));
+  const preciseSlots = new Set(precise.map((s) => `${s.date} ${s.start}`));
+  const vague = placed(byDate.filter(isVague)).filter((s) => !preciseSlots.has(`${s.date} ${s.start}`));
+  const sessions = uniqueSessions([...precise, ...vague], first.location);
   const lastEnd = byDate.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(first));
   const sessionsUntil = byDate.map((e) => e.sessions_until ?? "").sort().at(-1);
   return {
     id: seriesId(key, byDate),
     title: richest.title,
     description: richest.description,
-    date_start: first.date_start,
-    date_end: lastEnd === first.date_start ? null : lastEnd,
+    date_start: dateStart,
+    date_end: lastEnd === dateStart ? null : lastEnd,
     time: first.time,
     location: first.location,
     address: first.address,
@@ -134,9 +141,9 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   };
 }
 
-/** A session of `member` carries the member's place only when it is not the event's (that of `first`). */
+/** A session of `member` carries the member's place only when it is not the event's (that of `first`), address aside. */
 function withPlace(s: Session, member: MergedEvent, first: MergedEvent): Session {
-  if (member.location === first.location && member.address === first.address) return s;
+  if (normalize(member.location) === normalize(first.location)) return s;
   return { ...s, location: member.location, address: member.address };
 }
 
@@ -146,12 +153,13 @@ function withPlace(s: Session, member: MergedEvent, first: MergedEvent): Session
  * takes the id of its event with sessions over several days, which a card joining it must not change,
  * else hashes its key (title and start of description): no dates, no place, since the first date and
  * its place change as dates leave the window. A series that drops to one date takes that
- * date's own id again, and one with several events with sessions (one per place) takes the next
- * one's id when the earliest leaves: unavoidable without keeping state between builds.
+ * date's own id again, and one with several events with sessions (one per place) takes the smallest
+ * of their ids, which changes when that event leaves: unavoidable without keeping state between builds.
  */
 function seriesId(key: string, byDate: MergedEvent[]): string {
-  const withSessions = byDate.find((e) => hasSessionDays(e) && !isSingleDay(e));
-  if (withSessions) return withSessions.id;
+  // The smallest id, not the earliest: the earliest changes as the window moves when there are several places.
+  const [anchorId] = byDate.filter((e) => hasSessionDays(e) && !isSingleDay(e)).map((e) => e.id).sort();
+  if (anchorId) return anchorId;
   return shortHash(`series|${key}`);
 }
 
@@ -162,10 +170,12 @@ const sessionsOf = (e: MergedEvent): Session[] => e.sessions ?? [{ date: e.date_
  * One session per day, start and place; a day known with a time drops its untimed duplicates, whose
  * place is often just a city (JDS).
  */
-function uniqueSessions(sessions: Session[]): Session[] {
+function uniqueSessions(sessions: Session[], eventLocation: string): Session[] {
   const timedDays = new Set(sessions.filter((s) => s.start).map((s) => s.date));
   const byKey = new Map(
-    sessions.filter((s) => s.start || !timedDays.has(s.date)).map((s) => [`${s.date} ${s.start} ${s.location ?? ""}`, s]),
+    sessions
+      .filter((s) => s.start || !timedDays.has(s.date))
+      .map((s) => [`${s.date} ${s.start} ${normalize(s.location ?? eventLocation)}`, s]),
   );
   return [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 }
@@ -176,7 +186,7 @@ const endOf = (e: Dated) => e.date_end ?? e.date_start;
 const isSingleDay = (e: Dated) => endOf(e) === e.date_start;
 
 function sameEvent(a: RawEvent, b: RawEvent): boolean {
-  if (isSingleDay(a) && isSingleDay(b)) return a.date_start === b.date_start;
+  if (isSingleDay(a) && isSingleDay(b)) return a.date_start === b.date_start && samePlace(a, b);
   if (isSessionDayOf(a, b) || isSessionDayOf(b, a)) return locationsCompatible(a, b);
   const overlap = a.date_start <= endOf(b) && b.date_start <= endOf(a);
   const sharedBound = a.date_start === b.date_start || endOf(a) === endOf(b);
@@ -202,6 +212,19 @@ function locationsCompatible(a: RawEvent, b: RawEvent): boolean {
   const wordsB = placeWords(b);
   if (wordsA.size === 0 || wordsB.size === 0) return true;
   return [...wordsA].some((w) => wordsB.has(w));
+}
+
+/**
+ * Stricter than `locationsCompatible`, for two single-day entries on the same day: the venue words of one
+ * appear in the other's venue or address. A city-only card matches a venue in that city, while
+ * "Bibliothèque Parment" and "Bibliothèque Aretha-Franklin" stay apart despite their shared words.
+ */
+function samePlace(a: RawEvent, b: RawEvent): boolean {
+  const venueWords = (e: RawEvent) => normalize(e.location).split(" ").filter((w) => w.length >= 4);
+  const wordsA = venueWords(a);
+  const wordsB = venueWords(b);
+  if (wordsA.length === 0 || wordsB.length === 0) return true;
+  return wordsA.every((w) => placeWords(b).has(w)) || wordsB.every((w) => placeWords(a).has(w));
 }
 
 /** "Marché de Noël de Rouen 2026" and "Marche de noel de Rouen" match: accents, punctuation and years are ignored. */

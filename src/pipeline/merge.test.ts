@@ -320,6 +320,65 @@ describe("mergeEvents", () => {
         ]);
       });
 
+      it("keeps its id while the window moves, whichever place's event with sessions comes first", () => {
+        const conversation = (location: string, dates: string[]) =>
+          rawEvent({ title: "Ateliers de conversation en français", source: "openagenda_bibliotheques", description: "Vous apprenez le français ? Ce rendez-vous est pour vous.", location, date_start: dates[0], date_end: dates.at(-1)!, sessions: dates.map((date) => ({ date, start: "14:00", end: "16:00" })), continuous: false });
+        const madeleine = conversation("Bibliothèque Madeleine-Riffaud", ["2026-12-08", "2026-12-15", "2026-12-22"]);
+        const chatelet = conversation("Bibliothèque Émilie-du-Châtelet", ["2026-12-10", "2026-12-17"]);
+        const madeleineLater = { ...madeleine, date_start: "2026-12-15", sessions: madeleine.sessions!.slice(1) };
+        const before = mergeEvents([madeleine, chatelet], categorized([madeleine, chatelet]));
+        const after = mergeEvents([madeleineLater, chatelet], categorized([madeleineLater, chatelet]));
+        expect(before).toHaveLength(1);
+        expect(after).toHaveLength(1);
+        expect(after[0].id).toBe(before[0].id);
+      });
+
+      it("counts once a session that two agendas give at the same place, one without its address", () => {
+        const withSessions = (address: string, dates: string[]) =>
+          rawEvent({ ...parment, address, date_start: dates[0], date_end: dates.at(-1)!, sessions: dates.map((date) => ({ date, start: "14:00", end: "14:45" })), continuous: false });
+        const all = [withSessions("8 All. Eugène Delacroix, 76000 Rouen", ["2026-12-08", "2026-12-15"]), withSessions("", ["2026-12-15", "2026-12-22"]), aretha];
+        const [event, ...rest] = mergeEvents(all, categorized(all));
+        expect(rest).toHaveLength(0);
+        expect(event.sessions?.map((s) => [s.date, s.location ?? event.location])).toEqual([
+          ["2026-12-08", "Bibliothèque Parment"],
+          ["2026-12-10", "Bibliothèque Aretha-Franklin"],
+          ["2026-12-15", "Bibliothèque Parment"],
+          ["2026-12-22", "Bibliothèque Parment"],
+        ]);
+      });
+
+      it("keeps two libraries on the same day as two sessions", () => {
+        const arethaSameDay = declics("2026-12-08", "15:45", "Bibliothèque Aretha-Franklin", "65 Avenue de Bretagne, 76100 Rouen");
+        const all = [parment, arethaSameDay, parmentAgain];
+        const [event, ...rest] = mergeEvents(all, categorized(all));
+        expect(rest).toHaveLength(0);
+        expect(event.sessions?.filter((s) => s.date === "2026-12-08").map((s) => s.location ?? event.location)).toEqual(["Bibliothèque Parment", "Bibliothèque Aretha-Franklin"]);
+      });
+
+      describe("with a JDS card giving only the city", () => {
+        const card = (date: string, time: string) =>
+          rawEvent({ title: parment.title, source: "jds", url: `https://jds.fr/declics-${date}`, description: "Venez à nos rendez-vous individuels gratuits pour résoudre vos [...]", location: "Rouen", date_start: date, time });
+
+        it("takes its place and links from the first date with an address, not from the card", () => {
+          const all = [card("2026-12-07", ""), parment, aretha];
+          const [event, ...rest] = mergeEvents(all, categorized(all));
+          expect(rest).toHaveLength(0);
+          expect(event).toMatchObject({ location: "Bibliothèque Parment", date_start: "2026-12-07", urls: ["https://oa.fr/declics-2026-12-08"] });
+          expect(event.sessions?.[0]).toEqual({ date: "2026-12-07", start: "", end: "", location: "Rouen", address: "" });
+        });
+
+        it("adds no session on a day and time a place with an address already has", () => {
+          // An address without the city: the card's "Rouen" does not match it, so the card stays out of the dedup.
+          const chatelet = declics("2026-12-15", "14:00", "Bibliothèque Émilie-du-Châtelet", "Place de Châtelet");
+          const all = [parment, chatelet, card("2026-12-15", "14:00")];
+          const [event, ...rest] = mergeEvents(all, categorized(all));
+          expect(rest).toHaveLength(0);
+          expect(event.sessions?.filter((s) => s.date === "2026-12-15")).toEqual([
+            { date: "2026-12-15", start: "14:00", end: "14:45", location: "Bibliothèque Émilie-du-Châtelet", address: "Place de Châtelet" },
+          ]);
+        });
+      });
+
       it("keeps both sessions of a day at the same time in two places", () => {
         // "Ateliers de conversation en français": one event with sessions per library.
         const conversation = (location: string, dates: string[]) =>
