@@ -1,47 +1,64 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
-import { categoryStyle } from "@/components/CategoryBadge";
-import { CATEGORY_CONFIG, type Event } from "@/lib/types";
+import { isOptimizable } from "@/lib/image-hosts";
+import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
 interface Props {
   event: Event;
   className?: string;
   priority?: boolean;
-  /** Show the category name on the placeholder (large cards only). */
+  /** Load the ~200px variant (list thumbnails). */
+  thumb?: boolean;
+  /** Show the category name on the placeholder (large images only). */
   showLabel?: boolean;
-  /** Use the thumbnail below the `sm` breakpoint (compact list rows). */
-  thumbOnMobile?: boolean;
+  /** Route through the Next.js optimizer; the parent must be `relative` and sized. Use for the LCP image only. */
+  optimized?: { sizes: string };
 }
 
 /**
- * Remote images come from many hosts (OpenAgenda, JDS) and change daily, so they are not routed
- * through next/image: the optimizer quota would be burnt on images seen once.
+ * Remote images change daily, so most are plain <img>: optimizing hundreds of images seen once would
+ * burn the Vercel optimizer quota. Only the hero (a handful a day) is optimized, as it is the LCP.
  */
-export default function EventImage({ event, className = "", priority = false, showLabel = false, thumbOnMobile = false }: Props) {
+export default function EventImage({
+  event,
+  className = "",
+  priority = false,
+  thumb = false,
+  showLabel = false,
+  optimized,
+}: Props) {
   const [failed, setFailed] = useState(false);
+  const src = thumb ? event.thumb_url || event.image_url : event.image_url;
 
-  if (!event.image_url || failed) {
+  if (!src || failed) {
     return (
-      <div
-        className={`cat-placeholder relative flex items-end overflow-hidden ${className}`}
-        style={categoryStyle(event.category)}
-        aria-hidden
-      >
-        {showLabel && (
-          <span className="p-4 font-display text-3xl italic leading-none text-white/85">
-            {CATEGORY_CONFIG[event.category].label}
-          </span>
-        )}
+      <div className={`flex items-end overflow-hidden bg-surface-2 ${className}`} aria-hidden>
+        {showLabel && <span className="headline p-4 text-3xl text-accent">{CATEGORY_LABELS[event.category]}</span>}
       </div>
     );
   }
 
-  const useThumb = thumbOnMobile && event.thumb_url && event.thumb_url !== event.image_url;
-  const img = (
+  if (optimized && isOptimizable(src)) {
+    return (
+      <Image
+        src={src}
+        alt=""
+        fill
+        sizes={optimized.sizes}
+        priority={priority}
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className={`bg-surface-2 object-cover ${className}`}
+      />
+    );
+  }
+
+  return (
     // eslint-disable-next-line @next/next/no-img-element -- see component comment
     <img
-      src={useThumb ? event.thumb_url : event.image_url}
+      src={src}
       alt=""
       loading={priority ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : "auto"}
@@ -50,13 +67,5 @@ export default function EventImage({ event, className = "", priority = false, sh
       onError={() => setFailed(true)}
       className={`bg-surface-2 object-cover ${className}`}
     />
-  );
-
-  if (!useThumb) return img;
-  return (
-    <picture className="contents">
-      <source media="(min-width: 640px)" srcSet={event.image_url} />
-      {img}
-    </picture>
   );
 }

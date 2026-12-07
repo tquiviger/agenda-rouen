@@ -1,16 +1,20 @@
 {
   "id": "/",
-  "name": "Agenda Rouen",
-  "short_name": "Agenda Rouen",
+  "name": "Rouen/Sorties",
+  "short_name": "Rouen/Sorties",
   "description": "Que faire à Rouen ? Concerts, spectacles, expos et sorties dans la métropole, mis à jour chaque jour.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#fbf9f6",
-  "theme_color": "#d35322",
-  "categories": ["lifestyle", "entertainment", "social"],
+  "background_color": "#0d0d0f",
+  "theme_color": "#0d0d0f",
+  "categories": [
+    "lifestyle",
+    "entertainment",
+    "social"
+  ],
   "icons": [
     {
       "src": "/icon",

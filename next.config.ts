@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
+import { OPTIMIZABLE_IMAGE_HOSTS } from "./src/lib/image-hosts";
 
 const nextConfig: NextConfig = {
+  images: {
+    // Only the hero image uses next/image (see EventImage).
+    remotePatterns: OPTIMIZABLE_IMAGE_HOSTS.map((hostname) => ({ protocol: "https" as const, hostname })),
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 86_400,
+  },
   async headers() {
     return [
       // Security headers on all routes

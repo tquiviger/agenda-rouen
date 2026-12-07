@@ -33,12 +33,12 @@ Shared types (`Event`, `EventsFile`, `Category`, `CATEGORIES`) live in `src/lib/
 
 ## Frontend
 
-- `src/lib/agenda.ts`: pure filtering/grouping/formatting logic, unit-tested. Events longer than `LONG_RUNNING_DAYS` go to the "En ce moment" row; others are grouped by effective start day.
+- Design: dark "magazine" (`Magazine.tsx`). Tabs Aujourd'hui / Week-end / À venir / En cours, each with a hero, a carousel and list sections; category chips and search apply to every tab.
+- `src/lib/agenda.ts`: pure tab-building/filtering/formatting logic, unit-tested. `buildTab()` returns `featured` (hero + carousel) and `sections`. Events longer than `LONG_RUNNING_DAYS` only appear under "En cours"; "À venir" is everything after this Sunday, grouped by week. `withHeroFirst()` picks the cover (image, not sold out, not ateliers/autre).
 - `useToday(buildDay)`: the page is prerendered at build, so "today" is the build day during hydration and the real Paris day afterwards. Never compute today during render without it (hydration mismatch).
-- Styling: Tailwind 4 with OKLCH tokens in `globals.css` (`bg-bg`, `text-ink`, `text-ink-2/3`, `border-line`, `bg-accent`, `text-accent-ink`). Category colors come from `.cat`, `.cat-dot`, `.cat-placeholder` driven by `--h`/`--c` set with `categoryStyle()`.
-- Dark mode: `.dark` class on `<html>`, set before paint by `ThemeScript`.
+- Styling: Tailwind 4, dark only. Tokens in `globals.css` (`bg-bg`, `bg-surface`, `text-ink`, `text-ink-2/3`, `border-line`, `bg-accent` lime, `text-accent-ink`). Archivo variable font: the `headline` utility is the condensed uppercase display style (width axis), `label-caps` the small uppercase labels.
 - Event detail is a native `<dialog>` (`EventModal`).
-- Remote images use plain `<img>` (not next/image, to avoid optimizer quota on daily-changing images); mobile rows use `thumb_url`.
+- Remote images use plain `<img>` to spare the Vercel optimizer quota, except the hero (the LCP), which goes through next/image when its host is in `src/lib/image-hosts.ts` (also feeds `images.remotePatterns`). List rows use `thumb_url`.
 
 ## Conventions
 

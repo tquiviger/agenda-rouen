@@ -2,11 +2,10 @@
 
 import { CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import CategoryBadge from "@/components/CategoryBadge";
 import EventImage from "@/components/EventImage";
 import { formatWhen } from "@/lib/agenda";
 import { buildIcs } from "@/lib/ics";
-import type { Event } from "@/lib/types";
+import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
 interface Props {
   event: Event | null;
@@ -88,7 +87,7 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
   return (
     <article>
       <div className="relative">
-        <EventImage event={event} showLabel className="aspect-[16/9] w-full" />
+        <EventImage event={event} showLabel className="aspect-[16/10] w-full" />
         <div className="absolute inset-x-0 top-2 flex justify-center sm:hidden" aria-hidden>
           <span className="h-1 w-10 rounded-full bg-white/70" />
         </div>
@@ -96,7 +95,7 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
           type="button"
           onClick={onClose}
           aria-label="Fermer"
-          className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-black/50 text-white backdrop-blur-md transition hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-white"
+          className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-bg text-ink transition hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent"
         >
           <X className="size-5" aria-hidden />
         </button>
@@ -104,15 +103,17 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
 
       <div className="space-y-5 p-5 sm:p-7">
         <div className="space-y-3">
-          <CategoryBadge category={event.category} />
-          <h2 id="event-dialog-title" className="font-display text-3xl leading-tight sm:text-4xl">
+          <span className="label-caps inline-block rounded-lg bg-surface-2 px-2.5 py-1 text-xs">
+            {CATEGORY_LABELS[event.category]}
+          </span>
+          <h2 id="event-dialog-title" className="headline text-4xl sm:text-5xl">
             {event.title}
           </h2>
         </div>
 
         <dl className="space-y-3 text-sm">
           <DetailRow icon={<Clock className="size-[1.125rem]" aria-hidden />} label="Date">
-            <span className="font-medium text-ink">{formatWhen(event, today)}</span>
+            <span className="font-semibold text-accent">{formatWhen(event, today)}</span>
           </DetailRow>
           {event.location && (
             <DetailRow icon={<MapPin className="size-[1.125rem]" aria-hidden />} label="Lieu">
@@ -132,7 +133,7 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
               href={mainUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent font-semibold text-accent-ink transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="flex h-13 w-full items-center justify-center gap-2 rounded-full bg-accent font-extrabold text-accent-ink transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Voir sur {hostname(mainUrl)}
               <ExternalLink className="size-4" aria-hidden />

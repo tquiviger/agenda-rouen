@@ -46,16 +46,15 @@ export const CATEGORIES: Category[] = [
   "autre",
 ];
 
-/** `hue` is an OKLCH hue; `muted` lowers chroma for the neutral "autre" category. */
-export const CATEGORY_CONFIG: Record<Category, { label: string; hue: number; muted?: boolean }> = {
-  musique: { label: "Musique", hue: 45 },
-  spectacles: { label: "Spectacles", hue: 355 },
-  sport: { label: "Sport", hue: 150 },
-  expositions: { label: "Expositions", hue: 300 },
-  "cinéma": { label: "Cinéma", hue: 20 },
-  festival: { label: "Festival", hue: 85 },
-  ateliers: { label: "Ateliers", hue: 220 },
-  famille: { label: "Famille", hue: 180 },
-  "vie-nocturne": { label: "Vie nocturne", hue: 275 },
-  autre: { label: "Autre", hue: 250, muted: true },
+export const CATEGORY_LABELS: Record<Category, string> = {
+  musique: "Musique",
+  spectacles: "Scène",
+  sport: "Sport",
+  expositions: "Expos",
+  "cinéma": "Ciné",
+  festival: "Festif",
+  ateliers: "Ateliers",
+  famille: "En famille",
+  "vie-nocturne": "La nuit",
+  autre: "Autre",
 };

@@ -1,22 +1,29 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildAgenda,
-  dateRange,
-  filterByDateAndQuery,
-  formatDayHeading,
+  buildTab,
+  FEATURED_COUNT,
+  formatKicker,
   formatUntil,
   formatWhen,
-  limitDays,
+  limitSections,
+  mondayOf,
   normalizeText,
+  sundayOf,
+  upcomingEvents,
+  withHeroFirst,
+  visibleEvents,
+  weekendRange,
 } from "./agenda";
 import type { Event } from "./types";
 
 // 2026-12-09 is a Wednesday
 const TODAY = "2026-12-09";
+const NO_FILTER = { category: null, query: "" };
 
+let seq = 0;
 function event(overrides: Partial<Event> = {}): Event {
   return {
-    id: Math.random().toString(16).slice(2),
+    id: `e${seq++}`,
     title: "Concert",
     description: "",
     date_start: TODAY,
@@ -33,111 +40,143 @@ function event(overrides: Partial<Event> = {}): Event {
   };
 }
 
-describe("dateRange", () => {
-  it("computes the coming weekend on a weekday", () => {
-    expect(dateRange("weekend", TODAY)).toEqual({ from: "2026-12-12", to: "2026-12-13" });
+const titles = (events: Event[]) => events.map((e) => e.title);
+
+describe("week helpers", () => {
+  it("finds the Monday and Sunday of the current week", () => {
+    expect(mondayOf(TODAY)).toBe("2026-12-07");
+    expect(sundayOf(TODAY)).toBe("2026-12-13");
+    expect(mondayOf("2026-12-13")).toBe("2026-12-07");
+    expect(sundayOf("2026-12-13")).toBe("2026-12-13");
   });
 
-  it("uses the current weekend on Saturday and Sunday", () => {
-    expect(dateRange("weekend", "2026-12-12")).toEqual({ from: "2026-12-12", to: "2026-12-13" });
-    expect(dateRange("weekend", "2026-12-13")).toEqual({ from: "2026-12-13", to: "2026-12-13" });
-  });
-
-  it("covers today, tomorrow and the next 7 days", () => {
-    expect(dateRange("today", TODAY)).toEqual({ from: TODAY, to: TODAY });
-    expect(dateRange("tomorrow", TODAY)).toEqual({ from: "2026-12-10", to: "2026-12-10" });
-    expect(dateRange("week", TODAY)).toEqual({ from: TODAY, to: "2026-12-15" });
-    expect(dateRange("all", TODAY)).toEqual({ from: TODAY, to: null });
-  });
-});
-
-describe("filterByDateAndQuery", () => {
-  it("drops ended events and keeps ongoing ones", () => {
-    const ended = event({ date_start: "2026-12-01", date_end: "2026-12-08" });
-    const ongoing = event({ date_start: "2026-12-01", date_end: "2026-12-20" });
-    expect(filterByDateAndQuery([ended, ongoing], { date: "all", query: "" }, TODAY)).toEqual([ongoing]);
-  });
-
-  it("keeps events overlapping the range", () => {
-    const later = event({ date_start: "2026-12-20" });
-    const thisWeekend = event({ date_start: "2026-12-13" });
-    expect(filterByDateAndQuery([later, thisWeekend], { date: "weekend", query: "" }, TODAY)).toEqual([thisWeekend]);
-  });
-
-  it("searches title, location and description, ignoring accents and case", () => {
-    const a = event({ title: "Théâtre de l'Écho" });
-    const b = event({ location: "Opéra de Rouen" });
-    const c = event({ description: "Une soirée électro" });
-    const all = [a, b, c];
-    expect(filterByDateAndQuery(all, { date: "all", query: "THEATRE" }, TODAY)).toEqual([a]);
-    expect(filterByDateAndQuery(all, { date: "all", query: "opera" }, TODAY)).toEqual([b]);
-    expect(filterByDateAndQuery(all, { date: "all", query: "electro" }, TODAY)).toEqual([c]);
+  it("computes the coming weekend, or the current one on Saturday and Sunday", () => {
+    expect(weekendRange(TODAY)).toEqual({ from: "2026-12-12", to: "2026-12-13" });
+    expect(weekendRange("2026-12-12")).toEqual({ from: "2026-12-12", to: "2026-12-13" });
+    expect(weekendRange("2026-12-13")).toEqual({ from: "2026-12-13", to: "2026-12-13" });
   });
 });
 
-describe("buildAgenda", () => {
-  it("groups short events by day, sorted by time, and lists long ones apart by end date", () => {
-    const late = event({ title: "B", time: "21:00" });
-    const early = event({ title: "A", time: "18:00" });
-    const noTime = event({ title: "C" });
-    const tomorrow = event({ date_start: "2026-12-10" });
-    const startedYesterday = event({ title: "Festival", date_start: "2026-12-08", date_end: "2026-12-10" });
-    const expoLong = event({ title: "Expo 2", date_start: "2026-11-01", date_end: "2027-01-31" });
-    const expoShort = event({ title: "Expo 1", date_start: "2026-11-01", date_end: "2026-12-31" });
-
-    const { days, longRunning, total } = buildAgenda(
-      [late, early, noTime, tomorrow, startedYesterday, expoLong, expoShort],
-      { date: "all", category: null, query: "" },
-      TODAY,
-    );
-
-    expect(days.map((d) => d.day)).toEqual([TODAY, "2026-12-10"]);
-    expect(days[0].events.map((e) => e.title)).toEqual(["A", "B", "C", "Festival"]);
-    expect(longRunning.map((e) => e.title)).toEqual(["Expo 1", "Expo 2"]);
-    expect(total).toBe(7);
-  });
-
-  it("applies the category filter", () => {
-    const music = event();
-    const sport = event({ category: "sport" });
-    const { days } = buildAgenda([music, sport], { date: "all", category: "sport", query: "" }, TODAY);
-    expect(days[0].events).toEqual([sport]);
+describe("visibleEvents", () => {
+  it("drops ended events and applies category and accent-insensitive search", () => {
+    const ended = event({ title: "Fini", date_start: "2026-12-01", date_end: "2026-12-08" });
+    const theatre = event({ title: "Théâtre de l'Écho", category: "spectacles" });
+    const opera = event({ title: "Gala", location: "Opéra de Rouen" });
+    const all = [ended, theatre, opera];
+    expect(titles(visibleEvents(all, NO_FILTER, TODAY))).toEqual(["Théâtre de l'Écho", "Gala"]);
+    expect(titles(visibleEvents(all, { category: "spectacles", query: "" }, TODAY))).toEqual(["Théâtre de l'Écho"]);
+    expect(titles(visibleEvents(all, { category: null, query: "OPERA" }, TODAY))).toEqual(["Gala"]);
   });
 });
 
-describe("limitDays", () => {
+describe("buildTab", () => {
+  const evening = event({ title: "Soir", time: "20:00" });
+  const morning = event({ title: "Matin", time: "10:00" });
+  const startedYesterday = event({ title: "Festival", date_start: "2026-12-08", date_end: "2026-12-10" });
+  const friday = event({ title: "Vendredi", date_start: "2026-12-11" });
+  const saturday = event({ title: "Samedi", date_start: "2026-12-12", time: "15:00" });
+  const nextWeek = event({ title: "Lundi prochain", date_start: "2026-12-14" });
+  const inTwoWeeks = event({ title: "Dans deux semaines", date_start: "2026-12-22" });
+  const expoSoon = event({ title: "Expo courte", date_start: "2026-11-01", date_end: "2026-12-20" });
+  const expoLong = event({ title: "Expo longue", date_start: "2026-11-01", date_end: "2027-03-01" });
+  const all = [evening, morning, startedYesterday, friday, saturday, nextWeek, inTwoWeeks, expoSoon, expoLong];
+
+  it("today: today's short events by time, then the rest of the week", () => {
+    const tab = buildTab(all, "today", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Matin", "Soir", "Festival"]);
+    expect(tab.sections.map((s) => [s.title, titles(s.events)])).toEqual([
+      ["Plus tard cette semaine", ["Vendredi", "Samedi"]],
+    ]);
+    expect(tab.total).toBe(3);
+  });
+
+  it("weekend: weekend events, then the other days of this week", () => {
+    const tab = buildTab(all, "weekend", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Samedi"]);
+    expect(titles(tab.sections[0].events)).toEqual(["Matin", "Soir", "Festival", "Vendredi"]);
+  });
+
+  it("upcoming: after this Sunday, hero then one section per week", () => {
+    const tab = buildTab(all, "upcoming", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Lundi prochain"]);
+    expect(tab.sections.map((s) => [s.title, titles(s.events)])).toEqual([["Semaine du 21 déc.", ["Dans deux semaines"]]]);
+    expect(titles(upcomingEvents(all, NO_FILTER, TODAY))).toEqual(["Lundi prochain", "Dans deux semaines"]);
+  });
+
+  it("ongoing: long-running events sorted by end date", () => {
+    expect(titles(buildTab(all, "ongoing", NO_FILTER, TODAY).featured)).toEqual(["Expo courte", "Expo longue"]);
+  });
+
+  it("moves events beyond the featured ones to a list section", () => {
+    const many = Array.from({ length: FEATURED_COUNT + 2 }, (_, i) => event({ title: `E${String(i).padStart(2, "0")}` }));
+    const tab = buildTab(many, "today", NO_FILTER, TODAY);
+    expect(tab.featured).toHaveLength(FEATURED_COUNT);
+    expect(tab.sections[0]).toMatchObject({ title: "Aussi aujourd'hui" });
+    expect(tab.sections[0].events).toHaveLength(2);
+  });
+
+  it("applies the category filter to every tab", () => {
+    const sport = event({ title: "Match", category: "sport", date_start: "2026-12-12" });
+    const tab = buildTab([...all, sport], "weekend", { category: "sport", query: "" }, TODAY);
+    expect(titles(tab.featured)).toEqual(["Match"]);
+    expect(tab.sections).toEqual([]);
+  });
+});
+
+describe("withHeroFirst", () => {
+  it("puts the first event with an image and a headline category first, keeping the others in order", () => {
+    const atelier = event({ title: "Atelier", category: "ateliers", image_url: "a.jpg" });
+    const noImage = event({ title: "Sans image" });
+    const concert = event({ title: "Concert", image_url: "c.jpg" });
+    expect(titles(withHeroFirst([atelier, noImage, concert]))).toEqual(["Concert", "Atelier", "Sans image"]);
+  });
+
+  it("never picks a sold-out or cancelled event", () => {
+    const soldOut = event({ title: "COMPLET | Créations de Noël", image_url: "a.jpg" });
+    const cancelled = event({ title: "Concert annulé", image_url: "b.jpg" });
+    const ok = event({ title: "Spectacle", category: "spectacles", image_url: "c.jpg" });
+    expect(titles(withHeroFirst([soldOut, cancelled, ok]))[0]).toBe("Spectacle");
+  });
+
+  it("falls back to any event with an image, then keeps the order", () => {
+    const noImage = event({ title: "Sans image" });
+    const atelier = event({ title: "Atelier", category: "ateliers", image_url: "a.jpg" });
+    expect(titles(withHeroFirst([noImage, atelier]))).toEqual(["Atelier", "Sans image"]);
+    expect(titles(withHeroFirst([noImage]))).toEqual(["Sans image"]);
+  });
+});
+
+describe("limitSections", () => {
   it("cuts after the limit and reports hidden events", () => {
-    const days = [
-      { day: "a", events: [event(), event()] },
-      { day: "b", events: [event(), event()] },
-      { day: "c", events: [event()] },
+    const sections = [
+      { id: "a", title: "A", events: [event(), event()] },
+      { id: "b", title: "B", events: [event(), event()] },
+      { id: "c", title: "C", events: [event()] },
     ];
-    const { days: shown, hidden } = limitDays(days, 3);
-    expect(shown.map((d) => [d.day, d.events.length])).toEqual([["a", 2], ["b", 1]]);
+    const { sections: shown, hidden } = limitSections(sections, 3);
+    expect(shown.map((s) => [s.id, s.events.length])).toEqual([["a", 2], ["b", 1]]);
     expect(hidden).toBe(2);
   });
 });
 
 describe("formatting", () => {
-  it("formats day headings", () => {
-    expect(formatDayHeading(TODAY, TODAY)).toBe("Aujourd'hui");
-    expect(formatDayHeading("2026-12-10", TODAY)).toBe("Demain");
-    expect(formatDayHeading("2026-12-12", TODAY)).toBe("Samedi 12 décembre");
-    expect(formatDayHeading("2027-01-02", TODAY)).toBe("Samedi 2 janvier 2027");
+  it("formats kickers relative to today", () => {
+    expect(formatKicker(event({ time: "18:00" }), TODAY)).toBe("Aujourd'hui · 18h00");
+    expect(formatKicker(event({ date_start: "2026-12-10" }), TODAY)).toBe("Demain");
+    expect(formatKicker(event({ date_start: "2026-12-12", time: "20:00" }), TODAY)).toBe("Sam 12 · 20h00");
+    expect(formatKicker(event({ date_start: "2026-12-16" }), TODAY)).toBe("Mer 16 déc.");
+    expect(formatKicker(event({ date_start: "2027-01-05" }), TODAY)).toBe("Mar 5 janv. 2027");
+    expect(formatKicker(event({ date_start: "2026-11-01", date_end: "2026-12-31" }), TODAY)).toBe("Jusqu'au 31 déc.");
   });
 
   it("describes when an event happens", () => {
     expect(formatWhen(event({ date_start: "2026-12-12", time: "20:30" }), TODAY)).toBe("Samedi 12 décembre à 20h30");
-    expect(formatWhen(event({ date_start: "2026-12-12", date_end: "2027-01-03" }), TODAY)).toBe(
-      "Du 12 déc. au 3 janv. 2027",
-    );
-    expect(formatWhen(event({ date_start: "2026-11-01", date_end: "2026-12-31" }), TODAY)).toBe("Jusqu'au 31 déc.");
+    expect(formatWhen(event({ date_start: "2026-12-12", date_end: "2027-01-03" }), TODAY)).toBe("Du 12 déc. au 3 janv. 2027");
     expect(formatWhen(event({ date_start: TODAY, date_end: "2026-12-31" }), TODAY)).toBe("Jusqu'au 31 déc.");
   });
 
   it("flags last days of long-running events", () => {
     expect(formatUntil(event({ date_start: "2026-11-01", date_end: "2026-12-11" }), TODAY)).toBe("Derniers jours");
-    expect(formatUntil(event({ date_start: "2026-11-01", date_end: "2026-12-31" }), TODAY)).toBe("Jusqu'au 31 déc.");
   });
 
   it("normalizes text for search", () => {

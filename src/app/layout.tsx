@@ -1,28 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Instrument_Serif } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
-import { ThemeScript } from "@/components/theme";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-
-const instrument = Instrument_Serif({
-  weight: "400",
-  style: ["normal", "italic"],
-  subsets: ["latin"],
-  variable: "--font-instrument",
-  display: "swap",
-});
+/** Variable width axis: `.headline` uses it for the condensed display style. */
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Agenda Rouen · Que faire à Rouen ?",
+  title: "Rouen/Sorties · Que faire à Rouen ?",
   description:
-    "Concerts, spectacles, expositions, sport et sorties à Rouen et dans la métropole, mis à jour chaque jour.",
+    "Concerts, spectacles, expositions, sport et sorties à Rouen et dans la métropole, ce soir, ce week-end et les semaines suivantes.",
   manifest: "/manifest.json",
-  applicationName: "Agenda Rouen",
-  appleWebApp: { capable: true, title: "Agenda Rouen", statusBarStyle: "default" },
+  applicationName: "Rouen/Sorties",
+  appleWebApp: { capable: true, title: "Rouen/Sorties", statusBarStyle: "black-translucent" },
   openGraph: {
-    title: "Agenda Rouen",
+    title: "Rouen/Sorties",
     description: "Que faire à Rouen ? Tous les événements de la métropole, mis à jour chaque jour.",
     locale: "fr_FR",
     type: "website",
@@ -33,18 +25,13 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbf9f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#171513" },
-  ],
+  themeColor: "#0d0d0f",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr" suppressHydrationWarning className={`${inter.variable} ${instrument.variable}`}>
-      <head>
-        <ThemeScript />
-      </head>
+    <html lang="fr" className={archivo.variable}>
       <body className="font-sans antialiased">
         <ServiceWorkerRegistration />
         {children}

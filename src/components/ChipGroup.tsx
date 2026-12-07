@@ -1,14 +1,10 @@
 "use client";
 
-import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
 export interface ChipOption<T> {
   value: T;
   label: ReactNode;
-  count?: number;
-  style?: CSSProperties;
-  /** Extra classes applied when the chip is selected (e.g. category colors). */
-  selectedClassName?: string;
 }
 
 interface Props<T> {
@@ -16,12 +12,15 @@ interface Props<T> {
   options: ChipOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  /** "tabs": a segmented tab bar; "chips": a scrollable row of filter chips. */
+  variant: "tabs" | "chips";
 }
 
-/** Horizontally scrollable radio group: one tab stop, arrow keys move the selection. */
-export default function ChipGroup<T>({ label, options, value, onChange }: Props<T>) {
+/** One tab stop, arrow keys move the selection (WAI-ARIA tabs / radio group pattern). */
+export default function ChipGroup<T>({ label, options, value, onChange, variant }: Props<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
+  const tabs = variant === "tabs";
 
   const onKeyDown = (e: KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -37,10 +36,14 @@ export default function ChipGroup<T>({ label, options, value, onChange }: Props<
 
   return (
     <div
-      role="radiogroup"
+      role={tabs ? "tablist" : "radiogroup"}
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 sm:-mx-6 sm:px-6"
+      className={
+        tabs
+          ? "grid grid-cols-4 gap-1 rounded-full bg-surface p-1 sm:inline-grid sm:min-w-[32rem]"
+          : "scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 sm:-mx-8 sm:px-8"
+      }
     >
       {options.map((option, i) => {
         const selected = i === selectedIndex;
@@ -51,21 +54,22 @@ export default function ChipGroup<T>({ label, options, value, onChange }: Props<
               refs.current[i] = el;
             }}
             type="button"
-            role="radio"
-            aria-checked={selected}
+            role={tabs ? "tab" : "radio"}
+            aria-selected={tabs ? selected : undefined}
+            aria-checked={tabs ? undefined : selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
-            style={selected ? option.style : undefined}
-            className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-              selected
-                ? (option.selectedClassName ?? "bg-ink text-bg")
-                : "border border-line bg-surface text-ink-2 hover:border-ink-3/50 hover:text-ink"
-            }`}
+            className={
+              tabs
+                ? `h-11 whitespace-nowrap rounded-full px-1 text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:text-sm ${
+                    selected ? "bg-accent text-accent-ink" : "text-ink hover:bg-surface-2"
+                  }`
+                : `h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-bold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                    selected ? "border-ink bg-ink text-bg" : "border-line text-ink hover:border-ink-3"
+                  }`
+            }
           >
             {option.label}
-            {option.count !== undefined && (
-              <span className={`tabular-nums ${selected ? "opacity-70" : "text-ink-3"}`}>{option.count}</span>
-            )}
           </button>
         );
       })}

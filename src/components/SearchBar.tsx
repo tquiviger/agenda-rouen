@@ -1,35 +1,56 @@
 "use client";
 
 import { Search, X } from "lucide-react";
+import { useState } from "react";
 
 interface Props {
   value: string;
   onChange: (value: string) => void;
 }
 
+/** A search button in the header that expands into a field. */
 export default function SearchBar({ value, onChange }: Props) {
+  const [open, setOpen] = useState(false);
+  const expanded = open || value !== "";
+
+  if (!expanded) {
+    return (
+      <button
+        type="button"
+        aria-label="Rechercher un événement ou un lieu"
+        onClick={() => setOpen(true)}
+        className="grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <Search className="size-5" aria-hidden />
+      </button>
+    );
+  }
+
   return (
-    <div className="relative">
+    <div className="relative min-w-0 flex-1 sm:max-w-sm">
       <Search className="pointer-events-none absolute left-4 top-1/2 size-[1.125rem] -translate-y-1/2 text-ink-3" aria-hidden />
       <input
+        autoFocus
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && (onChange(""), setOpen(false))}
         placeholder="Concert, expo, lieu…"
         aria-label="Rechercher un événement ou un lieu"
         enterKeyHint="search"
-        className="h-12 w-full rounded-full border border-line bg-surface pl-11 pr-11 text-base text-ink outline-none transition placeholder:text-ink-3 focus:border-accent focus:ring-4 focus:ring-accent/15 [&::-webkit-search-cancel-button]:hidden"
+        className="h-11 w-full rounded-full border border-line bg-surface pl-11 pr-11 text-base text-ink outline-none transition placeholder:text-ink-3 focus:border-accent [&::-webkit-search-cancel-button]:hidden"
       />
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          aria-label="Effacer la recherche"
-          className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"
-        >
-          <X className="size-4" aria-hidden />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => {
+          onChange("");
+          setOpen(false);
+        }}
+        aria-label="Fermer la recherche"
+        className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"
+      >
+        <X className="size-4" aria-hidden />
+      </button>
     </div>
   );
 }

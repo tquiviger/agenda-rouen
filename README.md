@@ -2,7 +2,7 @@
 
 Agrégateur d'événements culturels et sportifs à Rouen et ses environs. Les événements sont scrapés, classés par catégorie (règles statiques, puis Gemini en secours) et dédoublonnés, puis affichés dans une PWA Next.js.
 
-Le site présente un agenda jour par jour, une section "En ce moment" pour les expositions et événements de plus d'une semaine, une recherche insensible aux accents, des filtres par période et catégorie, et une fiche détaillée avec ajout au calendrier (.ics), itinéraire et partage.
+Le site, "Rouen/Sorties", a un design de magazine en mode sombre. Quatre onglets : Aujourd'hui, Week-end, À venir (les semaines suivantes, groupées par semaine) et En cours (expositions et événements de plus d'une semaine). Chaque onglet met un événement en avant, puis propose un carrousel et des listes. Les filtres par catégorie et la recherche (insensible aux accents) s'appliquent à tous les onglets. La fiche d'un événement permet l'ajout au calendrier (.ics), l'itinéraire et le partage.
 
 ## Architecture
 
@@ -79,7 +79,7 @@ src/pipeline/
   run.ts                      orchestration et garde-fous
 src/app/page.tsx              page statique, lit data/events.json au build
 src/app/api/cron/refresh/     route appelée par Vercel Cron
-src/lib/agenda.ts             filtres, regroupement par jour, formats de date (testé)
+src/lib/agenda.ts             onglets, filtres, regroupement par semaine, formats de date (testé)
 src/lib/ics.ts                export calendrier (testé)
-src/components/               UI (Tailwind 4, thème clair/sombre)
+src/components/               UI (Tailwind 4, Archivo, mode sombre)
 ```

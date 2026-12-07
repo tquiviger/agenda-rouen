@@ -73,7 +73,11 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string): RawEvent | n
   if (!title || !dateStart) return null;
 
   const loc = raw.location ?? {};
-  const address = [loc.address, loc.postalCode, loc.city].filter(Boolean).join(", ");
+  // `address` often already ends with "76000 Rouen": only append the parts it lacks.
+  const street = loc.address ?? "";
+  const address = [street, ...[loc.postalCode, loc.city].filter((part) => part && !street.includes(part))]
+    .filter(Boolean)
+    .join(", ");
 
   // `base` alone is a directory prefix ("https://img.openagenda.com/main/"), not an image.
   const image = raw.image;

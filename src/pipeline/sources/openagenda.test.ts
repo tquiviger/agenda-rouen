@@ -66,6 +66,14 @@ describe("parseOpenAgendaEvent edge cases", () => {
     });
   });
 
+  it("does not repeat the postal code and city already in the address", () => {
+    const event = parseOpenAgendaEvent(
+      { ...base, location: { name: "Baba Yaga", address: "166, place Henry IV, 76000 Rouen", postalCode: "76000", city: "Rouen" } },
+      "x",
+    );
+    expect(event?.address).toBe("166, place Henry IV, 76000 Rouen");
+  });
+
   it("reads multilingual fields", () => {
     const event = parseOpenAgendaEvent({ ...base, title: { fr: "Concert", en: "Gig" } }, "x");
     expect(event?.title).toBe("Concert");

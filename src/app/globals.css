@@ -1,32 +1,16 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 :root {
-  --bg: oklch(0.985 0.005 75);
-  --surface: oklch(1 0 0);
-  --surface-2: oklch(0.96 0.007 75);
-  --ink: oklch(0.21 0.012 60);
-  --ink-2: oklch(0.42 0.012 60);
-  --ink-3: oklch(0.52 0.01 60);
-  --line: oklch(0.91 0.007 75);
-  --accent: oklch(0.55 0.17 38);
-  --accent-ink: oklch(1 0 0);
-  --accent-soft: oklch(0.95 0.03 45);
-  color-scheme: light;
-}
-
-.dark {
-  --bg: oklch(0.165 0.006 60);
-  --surface: oklch(0.21 0.007 60);
-  --surface-2: oklch(0.25 0.008 60);
-  --ink: oklch(0.95 0.006 75);
-  --ink-2: oklch(0.8 0.01 75);
-  --ink-3: oklch(0.7 0.01 75);
-  --line: oklch(0.3 0.008 60);
-  --accent: oklch(0.72 0.15 48);
-  --accent-ink: oklch(0.18 0.02 45);
-  --accent-soft: oklch(0.28 0.05 45);
+  --bg: #0d0d0f;
+  --surface: #17171b;
+  --surface-2: #1f1f24;
+  --ink: #f2f2f2;
+  --ink-2: #d4d4da;
+  --ink-3: #a3a3ac;
+  --line: #34343c;
+  --line-soft: #222228;
+  --accent: #d7ff3b;
+  --accent-ink: #0d0d0f;
   color-scheme: dark;
 }
 
@@ -38,11 +22,25 @@
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
   --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
   --color-accent-ink: var(--accent-ink);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-instrument), ui-serif, Georgia, serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Condensed uppercase display type (Archivo's width axis). */
+@utility headline {
+  font-weight: 900;
+  font-stretch: 68%;
+  text-transform: uppercase;
+  line-height: 0.95;
+}
+
+/* Small uppercase labels: kickers, section titles. */
+@utility label-caps {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 html {
@@ -54,34 +52,9 @@ body {
   color: var(--ink);
 }
 
-/* Prevents background scroll while the event dialog is open. */
+/* Prevents background scroll while the event sheet is open. */
 html:has(dialog[open]) {
   overflow: hidden;
-}
-
-/* Category colors, driven by --h (OKLCH hue) and --c (chroma scale), set inline per category. */
-.cat {
-  --c: 1;
-  background: oklch(0.94 calc(0.045 * var(--c)) var(--h));
-  color: oklch(0.42 calc(0.13 * var(--c)) var(--h));
-}
-.dark .cat {
-  background: oklch(0.3 calc(0.06 * var(--c)) var(--h));
-  color: oklch(0.88 calc(0.08 * var(--c)) var(--h));
-}
-.cat-dot {
-  background: oklch(0.62 calc(0.17 * var(--c)) var(--h));
-}
-.cat-placeholder {
-  background:
-    radial-gradient(circle at 20% 15%, oklch(0.8 calc(0.12 * var(--c)) var(--h) / 0.9), transparent 55%),
-    linear-gradient(135deg, oklch(0.62 calc(0.15 * var(--c)) var(--h)), oklch(0.45 calc(0.13 * var(--c)) calc(var(--h) + 30)));
-}
-
-/* Skips layout and paint of offscreen cards. */
-.cv-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 320px;
 }
 
 .scrollbar-none {
@@ -91,13 +64,19 @@ html:has(dialog[open]) {
   display: none;
 }
 
-/* ─── Event dialog ─────────────────────────────────────────── */
+/* Skips layout and paint of offscreen list rows. */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+
+/* ─── Event sheet ──────────────────────────────────────────── */
 dialog.event-dialog {
   margin: auto auto 0;
   width: 100%;
   max-width: 100%;
   max-height: 92dvh;
-  border-radius: 1.5rem 1.5rem 0 0;
+  border-radius: 1.75rem 1.75rem 0 0;
   transition:
     translate 0.3s cubic-bezier(0.32, 0.72, 0, 1),
     opacity 0.2s,
@@ -119,9 +98,9 @@ dialog.event-dialog[open] {
 @media (min-width: 640px) {
   dialog.event-dialog {
     margin: auto;
-    max-width: 36rem;
+    max-width: 34rem;
     max-height: 88dvh;
-    border-radius: 1.5rem;
+    border-radius: 1.75rem;
     translate: 0 1.5rem;
   }
   @starting-style {
@@ -131,8 +110,7 @@ dialog.event-dialog[open] {
   }
 }
 dialog.event-dialog::backdrop {
-  background: oklch(0.15 0.01 60 / 0.55);
-  backdrop-filter: blur(4px);
+  background: rgb(0 0 0 / 0.65);
   transition:
     opacity 0.3s,
     display 0.3s allow-discrete,
