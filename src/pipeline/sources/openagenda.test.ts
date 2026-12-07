@@ -225,3 +225,25 @@ describe("parseOpenAgendaEvent edge cases", () => {
     expect(parseOpenAgendaEvent({ ...base, firstTiming: null }, "x", WINDOW)).toBeNull();
   });
 });
+
+const withConditions = JSON.parse(
+  readFileSync(new URL("./__fixtures__/openagenda-conditions.json", import.meta.url), "utf8"),
+) as { events: Parameters<typeof parseOpenAgendaEvent>[0][] };
+
+describe("parseOpenAgendaEvent price conditions (real events captured on 2026-12-07)", () => {
+  const events = withConditions.events.map((raw) => parseOpenAgendaEvent(raw, "openagenda_rouen", WINDOW));
+
+  it("marks free events, priced events, and leaves the others unknown", () => {
+    expect(events.map((e) => [e?.title, e?.free])).toEqual([
+      ["Puzzle participatif", true],
+      ["S'emparer du paysage", true],
+      ["L'Aître Saint-Maclou, un joyau mortel - Visite guidée", false],
+      ["Atelier de sensibilisation à la langue des signes française", undefined],
+      ["Avant Première Surprise", undefined],
+    ]);
+  });
+
+  it("omits the field when unknown", () => {
+    expect(events[4]).not.toHaveProperty("free");
+  });
+});

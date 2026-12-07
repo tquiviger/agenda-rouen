@@ -3,7 +3,7 @@
 import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
-import ChipGroup, { type ChipOption } from "@/components/ChipGroup";
+import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
 import SearchBar from "@/components/SearchBar";
@@ -29,22 +29,23 @@ export default function Magazine({ events, buildDay }: Props) {
   const today = useToday(buildDay);
   const [tab, setTab] = useState<Tab>("today");
   const [category, setCategory] = useState<Category | null>(null);
+  const [free, setFree] = useState(false);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [paging, setPaging] = useState({ key: "", limit: PAGE_SIZE });
   const [selected, setSelected] = useState<Event | null>(null);
   const [open, setOpen] = useState(false);
 
-  const filters = useMemo(() => ({ category, query: deferredQuery }), [category, deferredQuery]);
+  const filters = useMemo(() => ({ category, query: deferredQuery, free }), [category, deferredQuery, free]);
   const content = useMemo(() => buildTab(events, tab, filters, today), [events, tab, filters, today]);
   const upcoming = useMemo(() => upcomingSummary(events, filters, today), [events, filters, today]);
-  // Chips only offer categories that have something in the current tab (search included).
+  // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
-    const all = buildTab(events, tab, { category: null, query: deferredQuery }, today);
+    const all = buildTab(events, tab, { ...filters, category: null }, today);
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
-  }, [events, tab, deferredQuery, today]);
+  }, [events, tab, filters, today]);
 
-  const filterKey = `${tab}|${category}|${deferredQuery}|${today}`;
+  const filterKey = `${tab}|${JSON.stringify(filters)}|${today}`;
   const limit = paging.key === filterKey ? paging.limit : PAGE_SIZE;
   const visible = limitSections(content.sections, limit);
   const [hero, ...carousel] = content.featured;
@@ -65,8 +66,8 @@ export default function Magazine({ events, buildDay }: Props) {
 
   const searchTerm = deferredQuery.trim();
   const hasContent = content.featured.length > 0 || content.sections.length > 0;
-  const filtered = category !== null || searchTerm !== "";
-  const emptyLabel = `Rien ${PERIOD_LABELS[tab]}${
+  const filtered = category !== null || free || searchTerm !== "";
+  const emptyLabel = `Rien ${free ? "de gratuit " : ""}${PERIOD_LABELS[tab]}${
     searchTerm ? ` pour « ${searchTerm} »` : category ? ` en ${CATEGORY_LABELS[category]}` : ""
   }`;
 
@@ -89,7 +90,26 @@ export default function Magazine({ events, buildDay }: Props) {
           idPrefix="period-tab"
           panelId="period-panel"
         />
-        <ChipGroup variant="chips" label="Catégorie" options={categoryOptions} value={category} onChange={setCategory} />
+        <ChipGroup
+          variant="chips"
+          label="Catégorie"
+          options={categoryOptions}
+          value={category}
+          onChange={setCategory}
+          leading={
+            <>
+              <button
+                type="button"
+                aria-pressed={free}
+                onClick={() => setFree(!free)}
+                className={chipClass(free ? "border-accent bg-accent text-accent-ink" : "")}
+              >
+                Gratuit
+              </button>
+              <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
+            </>
+          }
+        />
       </div>
 
       <div role="tabpanel" id="period-panel" aria-labelledby={`period-tab-${tab}`}>
@@ -116,6 +136,7 @@ export default function Magazine({ events, buildDay }: Props) {
                 type="button"
                 onClick={() => {
                   setCategory(null);
+                  setFree(false);
                   setQuery("");
                 }}
                 className="h-11 rounded-full bg-accent px-5 text-sm font-extrabold text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"

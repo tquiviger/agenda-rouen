@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 import { addDays, parseFrDate } from "../../lib/dates";
+import { detectFree } from "../free";
 import { fetchWithRetry } from "../http";
 import type { DateWindow, RawEvent, Source } from "../types";
 
@@ -238,7 +239,7 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
 }
 
 /** Fields a detail page gives; an absent one keeps the day-list value. */
-export type JdsDetail = Partial<Pick<RawEvent, "date_start" | "date_end" | "time" | "location" | "address" | "image_url">> & {
+export type JdsDetail = Partial<Pick<RawEvent, "date_start" | "date_end" | "time" | "location" | "address" | "image_url" | "free">> & {
   /** schema.org `eventStatus` as a bare name ("EventCancelled"), only from the Event of the card's URL. */
   status?: string;
 };
@@ -274,8 +275,9 @@ const normalizeUrl = (url: string) =>
   url.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
 
 /**
- * Reads the schema.org `Event` of a detail page (its JSON-LD, the only part read), preferring the one of
- * `url`. Null when the page has no readable `Event` block.
+ * Reads the schema.org `Event` of a detail page (its JSON-LD), preferring the one of `url`, and the
+ * "Tarifs" block (JSON-LD has `offers` only for ticketed events). Null when the page has no readable
+ * `Event` block.
  */
 export function parseDetailPage(html: string, url?: string): JdsDetail | null {
   const $ = cheerio.load(html);
@@ -318,6 +320,13 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
   // Another event's status must not drop or move the card.
   const status = own && parseEventStatus(own.eventStatus);
   if (status) detail.status = status;
+
+  const tarifs = $(".tarifs").first();
+  tarifs.find("br").replaceWith("\n");
+  // Paragraphs and list items would otherwise run together ("GratuitSur réservation").
+  tarifs.find("p, li, div").append("\n");
+  const free = detectFree(tarifs.text());
+  if (free !== null) detail.free = free;
   return detail;
 }
 

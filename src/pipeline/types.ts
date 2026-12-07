@@ -19,6 +19,8 @@ export interface RawEvent {
   sessions?: Session[];
   sessions_until?: string;
   continuous?: boolean;
+  /** Absent when the source does not say (see `detectFree`). */
+  free?: boolean;
   /**
    * Place and last day the id is built from, when not `location` and the end: JDS keeps those of its
    * day list, so a detail page answering or failing does not change the id (ICS UID).

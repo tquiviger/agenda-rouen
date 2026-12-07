@@ -8,6 +8,8 @@ const read = (name: string) => readFileSync(new URL(`./__fixtures__/${name}`, im
 const fixture = read("jds-day.html");
 const expoDetail = read("jds-detail-expo.html");
 const cineclubDetail = read("jds-detail-cineclub.html");
+const freeDetail = read("jds-detail-gratuit.html");
+const pricedDetail = read("jds-detail-concert-prix.html");
 const cineclubUrl =
   "https://www.jds.fr/rouen/spectacles/cinema/cineclub-de-decembre-a-la-maison-pour-tous-de-sotteville-les-rouen-1849181_A";
 
@@ -106,6 +108,7 @@ describe("parseDetailPage", () => {
       address: "2 Rue du Sergent Major Tiremberg, 76300 Sotteville-lès-Rouen",
       image_url:
         "https://www.jds.fr/medias/image/d88acb5db3fc9718bcf7698d9f19083c2a1459026665dc83-1165866-1200-630.webp",
+      free: false,
     });
   });
 
@@ -167,6 +170,23 @@ describe("parseDetailPage", () => {
     expect(parseDetailPage(cineclubDetail, "https://www.jds.fr/autre_A")).toMatchObject({ location: "Maison Pour Tous" });
     expect(parseDetailPage(cineclubDetail, "https://www.jds.fr/autre_A")).not.toHaveProperty("status");
     expect(parseDetailPage(cineclubDetail)).not.toHaveProperty("status");
+  });
+
+  it("reads whether the event is free from the Tarifs block, and omits it when unknown", () => {
+    expect(parseDetailPage(freeDetail)?.free).toBe(true);
+    expect(parseDetailPage(pricedDetail)?.free).toBe(false);
+    // "Gratuit pour les adhérents" then "2€ pour les non adhérents" on the next line.
+    expect(parseDetailPage(cineclubDetail)?.free).toBe(false);
+    // "NC"
+    expect(parseDetailPage(expoDetail)).not.toHaveProperty("free");
+  });
+
+  it("reads each paragraph of the Tarifs block apart", () => {
+    const twoParagraphs = freeDetail.replace('<div class="tarifs"><p>Gratuit</p>', '<div class="tarifs"><p>Gratuit</p><p>Sur réservation</p>');
+    expect(twoParagraphs).not.toBe(freeDetail);
+    expect(parseDetailPage(twoParagraphs)?.free).toBe(true);
+    const listed = freeDetail.replace('<div class="tarifs"><p>Gratuit</p>', '<div class="tarifs"><ul><li>Entrée libre</li><li>Enfants : atelier sur inscription</li></ul>');
+    expect(parseDetailPage(listed)?.free).toBe(true);
   });
 
   it("fails on a page without a readable Event block", () => {

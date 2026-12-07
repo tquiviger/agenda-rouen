@@ -17,6 +17,8 @@ export const TABS: { value: Tab; label: string }[] = [
 export interface Filters {
   category: Category | null;
   query: string;
+  /** Only events known to be free; unknown ones are left out. */
+  free: boolean;
 }
 
 export interface Section {
@@ -81,13 +83,14 @@ export function normalizeText(text: string): string {
 
 const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? "") ?? []).join(" ");
 
-/** Not ended yet, and matching the category and search query. */
+/** Not ended yet, and matching the category, the free filter and the search query. */
 export function visibleEvents(events: Event[], filters: Filters, today: string): Event[] {
   const query = normalizeText(filters.query);
   return events.filter(
     (e) =>
       endOf(e) >= today &&
       (!filters.category || e.category === filters.category) &&
+      (!filters.free || e.free === true) &&
       (!query || normalizeText(`${e.title} ${e.location} ${sessionPlaces(e)} ${e.description}`).includes(query)),
   );
 }

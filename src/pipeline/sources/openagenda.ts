@@ -1,6 +1,7 @@
 import { isContinuousBySessions } from "../../lib/continuity";
 import { addDays, isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
 import type { Session } from "../../lib/types";
+import { detectFree } from "../free";
 import { fetchJson } from "../http";
 import type { DateWindow, RawEvent, Source } from "../types";
 
@@ -18,6 +19,8 @@ type Multilingual = string | Record<string, string> | null | undefined;
 export interface OaEvent {
   title?: Multilingual;
   description?: Multilingual;
+  /** Free text on price and registration ("Gratuit, sur inscription"). */
+  conditions?: Multilingual;
   firstTiming?: { begin?: string; end?: string } | null;
   lastTiming?: { begin?: string; end?: string } | null;
   timings?: { begin?: string; end?: string }[];
@@ -83,6 +86,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
   const imageUrl = image?.base && image.filename ? image.base + image.filename : "";
 
   const dateEnd = lastDay(raw.lastTiming);
+  const free = detectFree(fr(raw.conditions));
 
   return {
     title,
@@ -96,6 +100,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
     image_url: imageUrl,
     source,
     raw_category: "",
+    ...(free === null ? {} : { free }),
     ...sessionFields(raw.timings ?? [], { start: dateStart, end: dateEnd ?? dateStart }, window),
   };
 }

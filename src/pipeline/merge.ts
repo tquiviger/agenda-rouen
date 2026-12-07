@@ -82,6 +82,7 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
     urls: unique([kept, ...group].map((e) => e.url).filter(Boolean)),
     image_url: withImage?.image_url ?? "",
     sources: unique([kept, ...group].map((e) => e.source)),
+    ...freeField(group),
     ...(withSessions
       ? { sessions: withSessions.sessions, sessions_until: withSessions.sessions_until, continuous: withSessions.continuous }
       : {}),
@@ -144,6 +145,7 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
     urls: first.urls,
     image_url: [richest, ...byDate].find((e) => e.image_url)?.image_url ?? "",
     sources: unique(byDate.flatMap((e) => e.sources)),
+    ...freeField(byDate),
     sessions,
     ...(sessionsUntil ? { sessions_until: sessionsUntil } : {}),
     // A source publishing one announcement per date describes separate dates, whatever their number.
@@ -188,6 +190,12 @@ function uniqueSessions(sessions: Session[], eventLocation: string): Session[] {
       .map((s) => [`${s.date} ${s.start} ${normalize(s.location ?? eventLocation)}`, s]),
   );
   return [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+}
+
+/** What the entries that say it agree on; absent when they disagree or none says it. */
+function freeField(entries: { free?: boolean }[]): { free?: boolean } {
+  const known = unique(entries.flatMap((e) => (e.free === undefined ? [] : [e.free])));
+  return known.length === 1 ? { free: known[0] } : {};
 }
 
 const unique = <T,>(values: T[]) => [...new Set(values)];
