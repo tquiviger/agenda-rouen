@@ -66,9 +66,9 @@ const hasSessionDays = (e: Event): e is WithSessionDays => e.continuous === fals
 
 const sessionsOn = (e: Event, day: string) => e.sessions?.filter((s) => s.date === day) ?? [];
 
-/** Flagged continuous by the build from its sessions, so it can be open or closed on a given day. */
+/** Flagged continuous by the build from its sessions, and today is among the days they cover. */
 const hasTodayStatus = (e: Event, today: string): e is WithSessionDays =>
-  e.continuous === true && !!e.sessions?.length && isOngoing(e, today);
+  e.continuous === true && !!e.sessions?.length && !!e.sessions_until && today <= e.sessions_until && isOngoing(e, today);
 
 /** Continuous and already started: what the "En cours" tab lists. */
 export const isOngoing = (e: Event, today: string) => isContinuous(e) && e.date_start <= today;
@@ -179,13 +179,12 @@ const UNAVAILABLE = /(^|[^\p{L}])(complet|annul[ée]e?|report[ée]e?)(?![\p{L}])
 /**
  * Moves the best cover candidate first: available, with an image and a headline category;
  * else available with an image. Otherwise the order is kept.
- * With `preferred`, candidates passing it are tried first.
+ * With `preferred`, a strong candidate passing it comes before any other.
  */
 export function withHeroFirst(list: Event[], preferred?: (e: Event) => boolean): Event[] {
   const candidate = (e: Event) => !!e.image_id && !UNAVAILABLE.test(e.title);
   const strong = (e: Event) => candidate(e) && !LOW_KEY_CATEGORIES.has(e.category);
-  const tiers = preferred ? [(e: Event) => preferred(e) && strong(e), (e: Event) => preferred(e) && candidate(e)] : [];
-  tiers.push(strong, candidate);
+  const tiers = preferred ? [(e: Event) => preferred(e) && strong(e), strong, candidate] : [strong, candidate];
   const pick = tiers.map((tier) => list.findIndex(tier)).find((i) => i >= 0) ?? -1;
   if (pick <= 0) return list;
   return [list[pick], ...list.slice(0, pick), ...list.slice(pick + 1)];
@@ -286,11 +285,12 @@ const formatNextOpening = (day: string, today: string) =>
 export const dayOfWeek = (day: string) => DOW[weekday(day)];
 export const dayOfMonth = (day: string) => String(toDate(day).getUTCDate());
 
+const isEndingSoon = (e: Event, today: string) => daysBetween(today, endOf(e)) <= 3;
+
 /** "Derniers jours" when a long-running event ends within 3 days, else "Jusqu'au 31 déc.". */
 export function formatUntil(e: Event, today: string): string {
-  const end = endOf(e);
-  if (daysBetween(today, end) <= 3) return "Derniers jours";
-  return `Jusqu'au ${formatShortDate(end, today)}`;
+  if (isEndingSoon(e, today)) return "Derniers jours";
+  return `Jusqu'au ${formatShortDate(endOf(e), today)}`;
 }
 
 /** "13h30", "9h". */
@@ -305,16 +305,41 @@ function formatHour(time: string): string {
  */
 export function formatTodayStatus(e: Event, today: string): string {
   if (!hasTodayStatus(e, today)) return "";
-  const sessionsToday = sessionsOn(e, today);
-  if (!sessionsToday.length) {
-    const next = e.sessions.find((s) => s.date > today);
-    return next ? `Fermé aujourd'hui · prochaine ouverture ${formatNextOpening(next.date, today)}` : "Fermé aujourd'hui";
+  const lastDays = isEndingSoon(e, today);
+  return [openingToday(e, today, lastDays), lastDays && "Derniers jours"].filter(Boolean).join(" · ");
+}
+
+/** Same-day ranges: overlapping ones merged, repeats dropped. Overnight or open-ended sessions merge only with their exact repeats. */
+function openingRanges(sessions: Session[]): Session[] {
+  const sameDay = (s: Session) => !!s.end && s.end >= s.start;
+  const ranges: Session[] = [];
+  for (const s of [...sessions].sort((a, b) => a.start.localeCompare(b.start))) {
+    const last = ranges.at(-1);
+    if (last && last.start === s.start && last.end === s.end) continue;
+    if (last && sameDay(last) && sameDay(s) && s.start <= last.end) {
+      if (s.end > last.end) ranges[ranges.length - 1] = { ...last, end: s.end };
+      continue;
+    }
+    ranges.push(s);
   }
-  if (sessionsToday.length === 1) {
-    const { start, end } = sessionsToday[0];
+  return ranges;
+}
+
+function openingToday(e: WithSessionDays, today: string, lastDays: boolean): string {
+  const rangesToday = openingRanges(sessionsOn(e, today));
+  if (!rangesToday.length) {
+    const next = e.sessions.find((s) => s.date > today);
+    if (next) return `Fermé aujourd'hui · prochaine ouverture ${formatNextOpening(next.date, today)}`;
+    // No session left in the window, yet it runs after it (e.g. closed until after the holidays).
+    if (endOf(e) > today && !lastDays) return `Fermé aujourd'hui · jusqu'au ${formatShortDate(endOf(e), today)}`;
+    return "Fermé aujourd'hui";
+  }
+  if (rangesToday.length === 1) {
+    const { start, end } = rangesToday[0];
+    if (start === "00:00" && end === "23:59") return "Ouvert aujourd'hui toute la journée";
     return end ? `Ouvert aujourd'hui de ${formatHour(start)} à ${formatHour(end)}` : `Ouvert aujourd'hui dès ${formatHour(start)}`;
   }
-  const ranges = sessionsToday.map((s) => (s.end ? `${formatHour(s.start)}–${formatHour(s.end)}` : formatHour(s.start)));
+  const ranges = rangesToday.map((s) => (s.end ? `${formatHour(s.start)}–${formatHour(s.end)}` : `dès ${formatHour(s.start)}`));
   return `Ouvert aujourd'hui · ${ranges.join(", ")}`;
 }
 

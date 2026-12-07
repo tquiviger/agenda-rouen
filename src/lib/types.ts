@@ -33,6 +33,8 @@ export interface Event {
   sources: string[];
   /** Sessions within the window, when the source lists them (OpenAgenda). */
   sessions?: Session[];
+  /** Last day `sessions` covers (the window end): past it, an event's sessions are unknown. */
+  sessions_until?: string;
   /** Computed at build time; absent when the source gives no sessions (see `isContinuous`). */
   continuous?: boolean;
 }

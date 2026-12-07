@@ -70,7 +70,9 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
     urls: unique([kept, ...group].map((e) => e.url).filter(Boolean)),
     image_url: withImage?.image_url ?? "",
     sources: unique([kept, ...group].map((e) => e.source)),
-    ...(withSessions ? { sessions: withSessions.sessions, continuous: withSessions.continuous } : {}),
+    ...(withSessions
+      ? { sessions: withSessions.sessions, sessions_until: withSessions.sessions_until, continuous: withSessions.continuous }
+      : {}),
   };
 }
 
