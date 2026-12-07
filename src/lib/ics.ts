@@ -50,7 +50,10 @@ function timedSlot(day: string, startTime: string, endTime = "", endDate?: strin
     const start = new Date(`${day}T${startTime}:00${parisOffset(day, startTime)}`);
     if (!TIME.test(endTime) || (!endDate && endTime === startTime)) {
       const finish = new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000);
-      return { start, finish, over: new Date(start.getTime() + (OVER_AFTER_MINUTES + 1) * 60_000) };
+      const nextDay = addDays(day, 1);
+      const midnight = new Date(`${nextDay}T00:00:00${parisOffset(nextDay, "00:00")}`);
+      const afterStart = new Date(start.getTime() + (OVER_AFTER_MINUTES + 1) * 60_000);
+      return { start, finish, over: afterStart < midnight ? afterStart : midnight };
     }
     const endDay = endDate ?? (endTime < startTime ? addDays(day, 1) : day);
     const finish = new Date(`${endDay}T${endTime}:00${parisOffset(endDay, endTime)}`);
