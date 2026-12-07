@@ -6,9 +6,10 @@ import type { Category, Event, Place, Session } from "./types";
 /** Hero + carousel; the rest of a tab goes to a list section. */
 export const FEATURED_COUNT = 13;
 
-export type Tab = "today" | "weekend" | "upcoming" | "ongoing";
+export type Tab = "today" | "weekend" | "upcoming" | "ongoing" | "saved";
 
-export const TABS: { value: Tab; label: string }[] = [
+/** Period tabs; "saved" (Mes sorties) is added by the page, its label shows the count. */
+export const TABS: { value: Exclude<Tab, "saved">; label: string }[] = [
   { value: "today", label: "Aujourd'hui" },
   { value: "weekend", label: "Week-end" },
   { value: "upcoming", label: "À venir" },
@@ -39,7 +40,7 @@ export interface TabContent {
 }
 
 const unique = <T,>(values: T[]) => [...new Set(values)];
-const endOf = (e: Event) => e.date_end ?? e.date_start;
+export const endOf = (e: Event) => e.date_end ?? e.date_start;
 const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /** 0 = Sunday ... 6 = Saturday */
@@ -235,8 +236,26 @@ export function withHeroFirst(list: Event[], preferred?: (e: Event) => boolean):
   return [list[pick], ...list.slice(0, pick), ...list.slice(pick + 1)];
 }
 
-/** `time` is now in Paris ("HH:MM"): what is already over today is left out. */
-export function buildTab(events: Event[], tab: Tab, filters: Filters, today: string, time = ""): TabContent {
+/** Saved events ("Mes sorties") not over yet, by date. Ids missing from `events` are ignored. */
+export function savedEvents(events: Event[], ids: ReadonlySet<string>, filters: Filters, today: string, time = ""): Event[] {
+  return visibleEvents(events.filter((e) => ids.has(e.id)), filters, today, time).sort(byDate(today));
+}
+
+/** `time` is now in Paris ("HH:MM"): what is already over today is left out. `savedIds`: ids saved in "Mes sorties". */
+export function buildTab(
+  events: Event[],
+  tab: Tab,
+  filters: Filters,
+  today: string,
+  time = "",
+  savedIds: ReadonlySet<string> = new Set(),
+): TabContent {
+  if (tab === "saved") {
+    const list = savedEvents(events, savedIds, filters, today, time);
+    const sections = list.length ? [{ id: "saved", title: "Mes sorties", events: list, from: today }] : [];
+    return { featured: [], featuredFrom: today, sections, total: list.length };
+  }
+
   const visible = visibleEvents(events, filters, today, time);
   const sunday = sundayOf(today);
 

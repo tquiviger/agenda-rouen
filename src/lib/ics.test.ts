@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIcs } from "./ics";
+import { buildCalendar, buildIcs } from "./ics";
 import type { Event, Session } from "./types";
 
 const NOW = new Date("2026-12-09T10:00:00Z");
@@ -193,5 +193,48 @@ describe("buildIcs", () => {
       expect(ics).toContain("DTSTART;VALUE=DATE:20261201");
       expect(ics).toContain("DTEND;VALUE=DATE:20261220");
     });
+  });
+});
+
+describe("buildCalendar", () => {
+  const atelier: Event = {
+    ...base,
+    id: "ses1",
+    title: "Atelier",
+    date_start: "2026-12-01",
+    date_end: "2026-12-19",
+    time: "",
+    continuous: false,
+    sessions: [
+      { date: "2026-12-05", start: "15:00", end: "16:00" },
+      { date: "2026-12-10", start: "15:00", end: "16:00" },
+      { date: "2026-12-17", start: "15:00", end: "16:00" },
+    ],
+  };
+
+  it("writes one calendar with an entry per event, and one per remaining session for events with sessions", () => {
+    const ics = buildCalendar([base, atelier], NOW);
+    expect(ics.match(/BEGIN:VCALENDAR/g)).toHaveLength(1);
+    expect(ics.match(/END:VCALENDAR/g)).toHaveLength(1);
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(3);
+    expect(ics).toContain("UID:abc123@agenda-rouen");
+    expect(ics).not.toContain("UID:ses1-20261205@agenda-rouen");
+    expect(ics).toContain("UID:ses1-20261210@agenda-rouen");
+    expect(ics).toContain("UID:ses1-20261217@agenda-rouen");
+    expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
+    expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  });
+
+  it("writes each session entry as the single export writes it once it is the next one", () => {
+    const withoutStamp = (ics: string) => ics.replace(/DTSTAMP:\S+\r\n/g, "");
+    const entry = (ics: string) => withoutStamp(ics.slice(ics.indexOf("BEGIN:VEVENT"), ics.indexOf("END:VEVENT")));
+    const ics = withoutStamp(buildCalendar([atelier], NOW));
+    expect(ics).toContain(entry(buildIcs(atelier, NOW)));
+    expect(ics).toContain(entry(buildIcs(atelier, new Date("2026-12-11T10:00:00Z"))));
+  });
+
+  it("keeps an event with sessions all over as the single export does", () => {
+    const over = { ...atelier, sessions: [{ date: "2026-12-05", start: "15:00", end: "16:00" }] };
+    expect(buildCalendar([over], NOW)).toBe(buildIcs(over, NOW));
   });
 });

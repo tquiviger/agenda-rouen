@@ -39,3 +39,7 @@ _Avoid_ : fiche (pour la source), page événement
 **Fenêtre** :
 La période de 30 jours, à partir du jour du build, que couvre chaque mise à jour du site.
 _Avoid_ : horizon, période de scraping
+
+**Sortie gardée** :
+Un événement que le visiteur a marqué d'une étoile pour le retrouver dans « Mes sorties ». La liste reste dans son navigateur. Dans le code : *saved*.
+_Avoid_ : favori, kept

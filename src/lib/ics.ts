@@ -86,19 +86,15 @@ const sessionExport = (event: Event, session: Session, slot: Slot | null): Expor
   place: sessionPlace(event, session),
 });
 
-/** The first session not over at `now` (the rule the page applies, see `isOverAt`); relies on sessions being sorted, as the pipeline writes them. */
-function nextSessionExport(event: Event, now: Date): Export | null {
-  if (!hasSessionDays(event)) return null;
+/** Sessions not over at `now` (the rule the page applies, see `isOverAt`), in order; the pipeline writes them sorted. */
+function remainingSessionExports(event: Event, now: Date): Export[] {
+  if (!hasSessionDays(event)) return [];
   const today = parisToday(now);
-  for (const s of event.sessions) {
-    if (!s.start) {
-      if (s.date >= today) return sessionExport(event, s, null);
-      continue;
-    }
+  return event.sessions.flatMap((s) => {
+    if (!s.start) return s.date >= today ? [sessionExport(event, s, null)] : [];
     const slot = timedSlot(s.date, s.start, s.end, s.end_date);
-    if (slot && now < slot.over) return sessionExport(event, s, slot);
-  }
-  return null;
+    return slot && now < slot.over ? [sessionExport(event, s, slot)] : [];
+  });
 }
 
 /** An event with sessions whose sessions have all ended keeps only the rest of its range; others keep their whole range. */
@@ -109,36 +105,42 @@ function rangeStart(event: Event, now: Date): string {
 }
 
 /**
- * Events with sessions export their next session at its place (a session without time on its whole day); single-day
- * events with a valid time get a 2-hour slot. Slots are written in UTC so no VTIMEZONE block is needed.
- * Everything else is an all-day event (DTEND is exclusive).
+ * Events with sessions export their next session at its place (a session without time on its whole day), or every
+ * remaining one with `allSessions`; single-day events with a valid time get a 2-hour slot. Slots are written in UTC
+ * so no VTIMEZONE block is needed. Everything else is an all-day event (DTEND is exclusive).
  */
-export function buildIcs(event: Event, now: Date = new Date()): string {
+function vevents(event: Event, now: Date, allSessions: boolean): string[] {
+  const sessions = remainingSessionExports(event, now);
   const end = event.date_end ?? event.date_start;
   const slot = event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null;
-  const { uid, dates, place } = nextSessionExport(event, now) ?? {
-    uid: event.id,
-    dates: slot ? timedDates(slot) : allDayDates(rangeStart(event, now), end),
-    place: event,
-  };
+  const exports: Export[] = sessions.length
+    ? sessions.slice(0, allSessions ? undefined : 1)
+    : [{ uid: event.id, dates: slot ? timedDates(slot) : allDayDates(rangeStart(event, now), end), place: event }];
 
-  const location = [place.location, place.address].filter(Boolean).join(", ");
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Agenda Rouen//FR",
-    "CALSCALE:GREGORIAN",
-    "BEGIN:VEVENT",
-    `UID:${uid}@agenda-rouen`,
-    `DTSTAMP:${compactUtc(now)}`,
-    ...dates,
-    `SUMMARY:${escapeText(event.title)}`,
-    location && `LOCATION:${escapeText(location)}`,
-    event.description && `DESCRIPTION:${escapeText(event.description)}`,
-    event.urls[0] && `URL:${event.urls[0]}`,
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ].filter(Boolean) as string[];
+  return exports.flatMap(({ uid, dates, place }) => {
+    const location = [place.location, place.address].filter(Boolean).join(", ");
+    return [
+      "BEGIN:VEVENT",
+      `UID:${uid}@agenda-rouen`,
+      `DTSTAMP:${compactUtc(now)}`,
+      ...dates,
+      `SUMMARY:${escapeText(event.title)}`,
+      location && `LOCATION:${escapeText(location)}`,
+      event.description && `DESCRIPTION:${escapeText(event.description)}`,
+      event.urls[0] && `URL:${event.urls[0]}`,
+      "END:VEVENT",
+    ].filter(Boolean) as string[];
+  });
+}
 
+function calendar(entries: string[]): string {
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Agenda Rouen//FR", "CALSCALE:GREGORIAN", ...entries, "END:VCALENDAR"];
   return lines.map(fold).join("\r\n") + "\r\n";
 }
+
+/** One event: its next session for an event with sessions. */
+export const buildIcs = (event: Event, now: Date = new Date()): string => calendar(vevents(event, now, false));
+
+/** Several events in one calendar ("Mes sorties"): every remaining session of events with sessions, each its own entry. */
+export const buildCalendar = (events: Event[], now: Date = new Date()): string =>
+  calendar(events.flatMap((e) => vevents(e, now, true)));
