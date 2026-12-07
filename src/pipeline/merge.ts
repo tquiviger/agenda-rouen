@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import type { Category, Session } from "../lib/types";
+import type { Category, Located, Session } from "../lib/types";
 import { SOURCE_CATEGORY_OVERRIDES } from "./classify";
+import { locatedFields } from "./places";
 import type { MergedEvent, RawEvent } from "./types";
 
 /**
@@ -69,6 +70,8 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
   const dateStart = group.reduce((min, e) => (e.date_start < min ? e.date_start : min), kept.date_start);
   // The entry kept for its text may cover fewer days than another source (e.g. remaining sessions).
   const lastEnd = group.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(kept));
+  // A JDS card without street address: an entry with a position (OpenAgenda) gives the whole place, kept consistent.
+  const place = (!hasStreetAddress(identity) && group.find((e) => e.lat !== undefined && hasStreetAddress(e))) || identity;
   return {
     id,
     title,
@@ -76,8 +79,9 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
     date_start: dateStart,
     date_end: lastEnd === dateStart ? kept.date_end : lastEnd,
     time: identity.time,
-    location: identity.location,
-    address: identity.address,
+    location: place.location,
+    address: place.address,
+    ...positionAt(place.location, [place, ...group]),
     category,
     urls: unique([kept, ...group].map((e) => e.url).filter(Boolean)),
     image_url: withImage?.image_url ?? "",
@@ -125,7 +129,7 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   const first = byDate.find((e) => !isVague(e)) ?? byDate[0];
   const dateStart = byDate[0].date_start;
   const richest = byDate.reduce((best, e) => (e.description.length > best.description.length ? e : best));
-  const placed = (members: MergedEvent[]) => members.flatMap((e) => sessionsOf(e).map((s) => withPlace(s, e, first)));
+  const placed = (some: MergedEvent[]) => some.flatMap((e) => sessionsOf(e).map((s) => withPlace(s, e, first, byDate)));
   const precise = placed(byDate.filter((e) => !isVague(e)));
   const preciseSlots = new Set(precise.map((s) => `${s.date} ${s.start}`));
   const vague = placed(byDate.filter(isVague)).filter((s) => !preciseSlots.has(`${s.date} ${s.start}`));
@@ -141,6 +145,7 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
     time: first.time,
     location: first.location,
     address: first.address,
+    ...positionAt(first.location, byDate),
     category: richest.category,
     urls: first.urls,
     image_url: [richest, ...byDate].find((e) => e.image_url)?.image_url ?? "",
@@ -154,9 +159,22 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
 }
 
 /** A session of `member` carries the member's place only when it is not the event's (that of `first`), address aside. */
-function withPlace(s: Session, member: MergedEvent, first: MergedEvent): Session {
+function withPlace(s: Session, member: MergedEvent, first: MergedEvent, members: MergedEvent[]): Session {
   if (normalize(member.location) === normalize(first.location)) return s;
-  return { ...s, location: member.location, address: member.address };
+  return { ...s, location: member.location, address: member.address, ...positionAt(member.location, [member, ...members]) };
+}
+
+/** "76000 Rouen" or "" is no street address. */
+const hasStreetAddress = (e: RawEvent) => !!e.address && !/^\s*\d{5}\s+[^\d,]+$/.test(e.address);
+
+/**
+ * Position and sector of the place `location`, each from the first entry there that has it: entries elsewhere are
+ * ignored, so a place never gets another's position.
+ */
+function positionAt(location: string, entries: (Located & { location: string })[]): Located {
+  const there = entries.filter((e) => normalize(e.location) === normalize(location));
+  const withPosition = there.find((e) => e.lat !== undefined);
+  return locatedFields({ lat: withPosition?.lat, lng: withPosition?.lng, sector: there.find((e) => e.sector)?.sector });
 }
 
 /**

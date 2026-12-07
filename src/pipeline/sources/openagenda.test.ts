@@ -144,6 +144,15 @@ describe("parseOpenAgendaEvent on a real API page", () => {
     }
     expect(events[0]).toMatchObject({ date_start: "2026-12-05", time: "10:00", location: "Bibliothèque Parment" });
   });
+
+  it("keeps the place's position, to 5 decimals, and gives it its sector", () => {
+    expect(events.map((e) => [e?.location, e?.lat, e?.lng, e?.sector])).toEqual([
+      ["Bibliothèque Parment", 49.44296, 1.09311, "rive-droite"],
+      ["Maison de l'Université", 49.45823, 1.0685, "metropole"],
+      ["Aître Saint-Maclou", 49.43986, 1.09944, "rive-droite"],
+      ["Porte 10 Espace d'exposition au CHU", 49.44057, 1.107, "rive-droite"],
+    ]);
+  });
 });
 
 const base = {
@@ -177,6 +186,7 @@ describe("parseOpenAgendaEvent edge cases", () => {
       image_url: "https://img.openagenda.com/main/dacc660e.base.image.jpg",
       source: "openagenda_rouen",
       raw_category: "",
+      sector: "rive-droite",
     });
   });
 
@@ -194,6 +204,15 @@ describe("parseOpenAgendaEvent edge cases", () => {
     expect(fullAddress("12 rue de Rouen", "76000", "Rouen")).toBe("12 rue de Rouen, 76000, Rouen");
     expect(fullAddress("3 rue Eugène Varlin", "76260", "Eu")).toBe("3 rue Eugène Varlin, 76260, Eu");
     expect(fullAddress("", "76000", "Rouen")).toBe("76000, Rouen");
+  });
+
+  it("gives a place without INSEE code its sector from its city and postal code", () => {
+    const event = parseOpenAgendaEvent(
+      { ...base, location: { ...base.location, latitude: 49.437949, longitude: 1.105227, insee: null } },
+      "x",
+      WINDOW,
+    );
+    expect(event).toMatchObject({ lat: 49.43795, lng: 1.10523, sector: "rive-droite" });
   });
 
   it("reads multilingual fields", () => {

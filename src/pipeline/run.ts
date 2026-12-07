@@ -92,6 +92,9 @@ export async function runPipeline(
     throw new PipelineError([`only ${merged.length} events after merge (minimum ${MIN_EVENTS})`]);
   }
   const events = await withLocalImages(merged, copyImages);
+  const withPosition = events.filter((e) => e.lat !== undefined).length;
+  const withoutSector = events.filter((e) => !e.sector).length;
+  console.log(`Places: ${withPosition}/${events.length} events with a position, ${withoutSector} without sector`);
 
   return {
     file: { generated_at: now.toISOString(), sources: counts, events },

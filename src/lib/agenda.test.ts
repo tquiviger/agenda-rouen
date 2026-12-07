@@ -15,6 +15,7 @@ import {
   normalizeText,
   savedEvents,
   placeOn,
+  tabSectors,
   sundayOf,
   upcomingEvents,
   upcomingSummary,
@@ -27,7 +28,7 @@ import type { Event, Session } from "./types";
 
 // 2026-12-09 is a Wednesday
 const TODAY = "2026-12-09";
-const NO_FILTER = { category: null, query: "", free: false };
+const NO_FILTER = { category: null, query: "", free: false, sector: null };
 
 let seq = 0;
 function event(overrides: Partial<Event> = {}): Event {
@@ -627,6 +628,95 @@ describe("a series over several places", () => {
   it("keeps its own place for an event without sessions", () => {
     const concert = event({ location: "Le 106", address: "Quai Jean de Béthencourt, Rouen" });
     expect(placeOn(concert, TODAY)).toEqual({ location: "Le 106", address: "Quai Jean de Béthencourt, Rouen" });
+  });
+});
+
+describe("sector filter", () => {
+  const droite = event({ title: "Rive droite", location: "Le Kalif", sector: "rive-droite", free: true });
+  const gauche = event({ title: "Rive gauche", location: "Le 106", sector: "rive-gauche", category: "spectacles" });
+  const elbeuf = event({ title: "Elbeuf", sector: "metropole", free: true });
+  const unknown = event({ title: "Sans secteur" });
+  const all = [droite, gauche, elbeuf, unknown];
+  const listed = (content: ReturnType<typeof buildTab>) => titles([...content.featured, ...content.sections.flatMap((s) => s.events)]);
+
+  it("keeps the events of the chosen sector, and those without sector only when none is chosen", () => {
+    expect(listed(buildTab(all, "today", { ...NO_FILTER, sector: "rive-gauche" }, TODAY))).toEqual(["Rive gauche"]);
+    expect(listed(buildTab(all, "today", NO_FILTER, TODAY))).toHaveLength(4);
+    expect(listed(buildTab(all, "today", { ...NO_FILTER, sector: "hors-metropole" }, TODAY))).toEqual([]);
+  });
+
+  it("combines with the category, the free filter and the search", () => {
+    expect(titles(visibleEvents(all, { ...NO_FILTER, sector: "rive-gauche", category: "musique" }, TODAY))).toEqual([]);
+    expect(titles(visibleEvents(all, { ...NO_FILTER, sector: "metropole", free: true }, TODAY))).toEqual(["Elbeuf"]);
+    expect(titles(visibleEvents(all, { ...NO_FILTER, sector: "rive-droite", query: "kalif" }, TODAY))).toEqual(["Rive droite"]);
+    expect(titles(visibleEvents(all, { ...NO_FILTER, sector: "rive-droite", query: "106" }, TODAY))).toEqual([]);
+  });
+
+  it("matches an event without session days by the sector of a session held elsewhere", () => {
+    const fair = event({
+      title: "Salon",
+      sector: "rive-droite",
+      sessions: [{ date: TODAY, start: "10:00", end: "18:00", location: "Parc des expositions", address: "", sector: "metropole" }],
+    });
+    expect(titles(visibleEvents([fair], { ...NO_FILTER, sector: "metropole" }, TODAY))).toEqual(["Salon"]);
+    expect(titles(visibleEvents([fair], { ...NO_FILTER, sector: "rive-droite" }, TODAY))).toEqual(["Salon"]);
+    expect(tabSectors([fair], "today", NO_FILTER, TODAY)).toEqual(["rive-droite", "metropole"]);
+  });
+
+  it("applies to Mes sorties", () => {
+    const ids = new Set([droite.id, gauche.id]);
+    expect(listed(buildTab(all, "saved", { ...NO_FILTER, sector: "rive-droite" }, TODAY, "", ids))).toEqual(["Rive droite"]);
+  });
+
+  it("offers the sectors that have events in the tab, with the other filters", () => {
+    expect(tabSectors(all, "today", NO_FILTER, TODAY)).toEqual(["rive-droite", "rive-gauche", "metropole"]);
+    expect(tabSectors(all, "today", { ...NO_FILTER, free: true, sector: "rive-gauche" }, TODAY)).toEqual(["rive-droite", "metropole"]);
+    // Week-end lists today's events under "Cette semaine", like the category chips count them.
+    expect(tabSectors(all, "weekend", NO_FILTER, TODAY)).toEqual(["rive-droite", "rive-gauche", "metropole"]);
+    expect(tabSectors(all, "upcoming", NO_FILTER, TODAY)).toEqual([]);
+  });
+
+  describe("an event with sessions in two sectors", () => {
+    // Main place on the right bank; the 18:00 session today and the one next week are on the left bank.
+    const series = event({
+      title: "Déclics",
+      location: "Bibliothèque Parment",
+      sector: "rive-droite",
+      date_start: TODAY,
+      date_end: "2026-12-17",
+      continuous: false,
+      sessions: [
+        { date: TODAY, start: "14:00", end: "14:45" },
+        { date: TODAY, start: "18:00", end: "18:45", location: "Bibliothèque Aretha-Franklin", address: "", sector: "rive-gauche" },
+        { date: "2026-12-10", start: "14:00", end: "14:45" },
+        { date: "2026-12-17", start: "14:00", end: "14:45", location: "Bibliothèque Aretha-Franklin", address: "", sector: "rive-gauche" },
+      ],
+    });
+    const shown = (sector: "rive-droite" | "rive-gauche", tab: Tab = "today") => {
+      const [e] = buildTab([series], tab, { ...NO_FILTER, sector }, TODAY).featured;
+      const day = effectiveDay(e, TODAY);
+      return [placeOn(e, day).location, formatTimeAndMoreDates(e, TODAY, day)];
+    };
+
+    it("is listed in the sector of each of its places, its row showing that sector's first session", () => {
+      expect(shown("rive-gauche")).toEqual(["Bibliothèque Aretha-Franklin", "18h00 · +1 date"]);
+      expect(shown("rive-droite")).toEqual(["Bibliothèque Parment", "14h00 · +1 date"]);
+    });
+
+    it("is listed only where a session of the period is in the chosen sector", () => {
+      const tomorrow = { ...series, sessions: series.sessions!.filter((s) => s.date !== TODAY || !s.location) };
+      const content = buildTab([tomorrow], "today", { ...NO_FILTER, sector: "rive-gauche" }, TODAY);
+      expect(content.total).toBe(0);
+      expect(content.sections).toEqual([]);
+      expect(tabSectors([tomorrow], "today", NO_FILTER, TODAY)).toEqual(["rive-droite"]);
+    });
+
+    it("shows in the detail view the sessions of the chosen sector, all of them without one", () => {
+      expect(eventAt([series], series.id, TODAY, "")?.sessions).toHaveLength(4);
+      const detail = eventAt([series], series.id, TODAY, "", "rive-gauche")!;
+      expect(placeOn(detail, effectiveDay(detail, TODAY)).location).toBe("Bibliothèque Aretha-Franklin");
+      expect(detail.sessions?.map((s) => s.date)).toEqual([TODAY, "2026-12-17"]);
+    });
   });
 });
 
