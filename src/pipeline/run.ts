@@ -1,7 +1,7 @@
 import type { Event, EventsFile, SourceCounts } from "../lib/types";
 import { categorize, type Classifier } from "./classify";
 import { parisToday } from "../lib/dates";
-import { addressesToGeocode, withGeocodedPlaces, type Geocoder } from "./geocode";
+import { addressesToGeocode, MAX_FAILED_GEOCODING_PERCENT, withGeocodedPlaces, type Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
 import { mergeEvents } from "./merge";
 import type { BaselineFetcher, MergedEvent, RawEvent, Source } from "./types";
@@ -16,9 +16,6 @@ export const MIN_EVENTS = 50;
  * better to keep yesterday's deployment than publish a site without images.
  */
 const MAX_FAILED_IMAGE_RATIO = 0.5;
-
-/** Above this share of service failures, the service is down: keep yesterday's deployment rather than a half-empty map. */
-export const MAX_FAILED_GEOCODING_PERCENT = 10;
 
 /** A larger drop of one source since production usually means part of its page or API changed. */
 export const MAX_SOURCE_DROP_PERCENT = 50;
@@ -131,16 +128,16 @@ function sourceDrops(previous: SourceCounts, counts: SourceCounts): string[] {
   });
 }
 
-const noGeocoding: Geocoder = async () => ({ places: new Map(), notFound: [], failures: [] });
+const noGeocoding: Geocoder = async () => ({ places: new Map(), notFound: [], failures: [], total: 0 });
 
 /** Places without position are geocoded by address; those not found stay without position. */
 async function withPlaces(merged: MergedEvent[], geocode: Geocoder): Promise<MergedEvent[]> {
   const addresses = addressesToGeocode(merged);
   if (!addresses.length) return merged;
-  const { places, notFound, failures } = await geocode(addresses);
-  if (failures.length * 100 > addresses.length * MAX_FAILED_GEOCODING_PERCENT) {
+  const { places, notFound, failures, total } = await geocode(addresses);
+  if (failures.length * 100 > total * MAX_FAILED_GEOCODING_PERCENT) {
     throw new PipelineError([
-      `${failures.length}/${addresses.length} addresses could not be geocoded (limit ${MAX_FAILED_GEOCODING_PERCENT}%), first: ${failures[0]}`,
+      `${failures.length}/${total} addresses could not be geocoded (limit ${MAX_FAILED_GEOCODING_PERCENT}%), first: ${failures[0]}`,
     ]);
   }
   if (failures.length) console.warn(`Geocoding: ${failures.length} failed (left without position):`, failures);

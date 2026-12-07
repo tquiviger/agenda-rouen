@@ -17,13 +17,15 @@ const ANSWERS: Record<string, string> = {
   "zzzz qqqq": fixture("empty"),
 };
 
-/** Answers known queries with their captured body; records each request. */
+/** Answers known queries with their captured body ("<q>|municipality" for a query restricted to communes); records each request. */
 function fakeService(answers: Record<string, string | number> = ANSWERS) {
   const requests: URL[] = [];
   const fetch = async (url: string) => {
     const parsed = new URL(url);
     requests.push(parsed);
-    const answer = answers[parsed.searchParams.get("q") ?? ""];
+    const q = parsed.searchParams.get("q") ?? "";
+    const type = parsed.searchParams.get("type");
+    const answer = (type ? answers[`${q}|${type}`] : undefined) ?? answers[q];
     if (typeof answer === "number") return new Response("", { status: answer });
     if (answer === undefined) return new Response(fixture("empty"));
     return new Response(answer, { headers: { "Content-Type": "application/json" } });
@@ -104,6 +106,67 @@ describe("geoplateformeGeocoder", () => {
 
     expect(places.get("Rouen")).toEqual({ insee: "76540", postalCode: "" });
     expect(requests[0].searchParams.get("type")).toBe("municipality");
+  });
+
+  it("accepts an answer in the town of a Cedex postal code", async () => {
+    const address = "42 Rue Henri II Plantagenêt, 76037 Rouen Cedex 1";
+    const { fetch } = fakeService({ [address]: fixture("housenumber") });
+    const { places } = await geoplateformeGeocoder({ cacheFile, fetch })([address]);
+    expect(places.get(address)).toMatchObject({ lat: 49.42621, insee: "76540", postalCode: "76100" });
+  });
+
+  it("compares only the town, not what is written after it", async () => {
+    const addresses = ["42 Rue Henri II Plantagenêt, 76000 Rouen, France", "42 Rue Henri II Plantagenêt, 76000 Rouen (salle 2)"];
+    const { fetch } = fakeService(Object.fromEntries(addresses.map((a) => [a, fixture("housenumber")])));
+    const { places } = await geoplateformeGeocoder({ cacheFile, fetch })(addresses);
+    expect(places.size).toBe(2);
+  });
+
+  it("counts an address the service refuses (4xx) as not found, not as a service failure", async () => {
+    const { fetch } = fakeService({ "76100 Rouen": 400, "Chez Paulette, 76000 Rouen": 429 });
+    const { notFound, failures } = await geoplateformeGeocoder({ cacheFile, fetch })(["76100 Rouen", "Chez Paulette, 76000 Rouen"]);
+    expect(notFound).toEqual(["76100 Rouen"]);
+    expect(failures).toEqual(["Chez Paulette, 76000 Rouen: HTTP 429"]);
+  });
+
+  it("asks the address index again when a street was taken for a town", async () => {
+    const address = "Rue Henri II Plantagenêt Rouen";
+    const { fetch, requests } = fakeService({
+      [`${address}|municipality`]: fixture("municipality"),
+      [address]: fixture("housenumber"),
+    });
+    const { places } = await geoplateformeGeocoder({ cacheFile, fetch })([address]);
+    expect(requests.map((r) => r.searchParams.get("type"))).toEqual(["municipality", null]);
+    expect(places.get(address)).toMatchObject({ lat: 49.42621, insee: "76540" });
+  });
+
+  it("stops asking once the time budget is spent, counting the rest as failures", async () => {
+    const { fetch, requests } = fakeService();
+    const { failures } = await geoplateformeGeocoder({ cacheFile, fetch, budgetMs: 0 })(["76100 Rouen"]);
+    expect(requests).toHaveLength(0);
+    expect(failures).toEqual(["76100 Rouen: time budget spent"]);
+  });
+
+  it("stops asking once failures exceed the limit, the build failing anyway", async () => {
+    const addresses = Array.from({ length: 40 }, (_, i) => `${i} Rue X, 76000 Rouen`);
+    const { fetch, requests } = fakeService(Object.fromEntries(addresses.map((a) => [a, 503])));
+    const { failures, total } = await geoplateformeGeocoder({ cacheFile, fetch })(addresses);
+    expect(requests.length).toBeLessThan(addresses.length);
+    expect(failures).toHaveLength(addresses.length);
+    expect(total).toBe(addresses.length);
+  });
+
+  it("counts addresses once whatever their spelling", async () => {
+    const { total } = await geoplateformeGeocoder({ cacheFile, fetch: fakeService().fetch })(["76100 Rouen", "76100  rouen"]);
+    expect(total).toBe(1);
+  });
+
+  it("still answers when the cache cannot be written", async () => {
+    await writeFile(join(root, "file"), "");
+    const { places } = await geoplateformeGeocoder({ cacheFile: join(root, "file", "geocoding.json"), fetch: fakeService().fetch })([
+      "76100 Rouen",
+    ]);
+    expect(places.size).toBe(1);
   });
 
   it("reports addresses the service fails on, apart from those not found", async () => {

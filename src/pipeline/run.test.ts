@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Geocoder } from "./geocode";
+import { MAX_FAILED_GEOCODING_PERCENT, type Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
-import { MAX_FAILED_GEOCODING_PERCENT, MIN_EVENTS, PipelineError, runPipeline } from "./run";
+import { MIN_EVENTS, PipelineError, runPipeline } from "./run";
 import { rawEvent } from "./test-helpers";
 import type { RawEvent, Source } from "./types";
 
@@ -115,6 +115,7 @@ describe("runPipeline", () => {
         ),
         notFound: notFound.filter((a) => addresses.includes(a)),
         failures: failing.filter((a) => addresses.includes(a)).map((a) => `${a}: HTTP 503`),
+        total: addresses.length,
       });
     const address = (i: number) => `${i} Rue X, 76000 Rouen`;
 
@@ -133,6 +134,14 @@ describe("runPipeline", () => {
       const failing = Array.from({ length: (MIN_EVENTS * MAX_FAILED_GEOCODING_PERCENT) / 100 }, (_, i) => address(i));
       const { file } = await runPipeline([placedSource], null, fakeCopier(), NOW, { geocode: fakeGeocoder({ failing }) });
       expect(file.events.filter((e) => e.lat === undefined)).toHaveLength(failing.length);
+    });
+
+    it("measures failures against distinct addresses, whatever their spelling", async () => {
+      const failing = Array.from({ length: (MIN_EVENTS * MAX_FAILED_GEOCODING_PERCENT) / 100 }, (_, i) => address(i));
+      const geocode: Geocoder = async (addresses) => ({ ...(await fakeGeocoder({ failing })(addresses)), total: MIN_EVENTS / 2 });
+      await expect(runPipeline([placedSource], null, fakeCopier(), NOW, { geocode })).rejects.toThrow(
+        new RegExp(`${failing.length}/${MIN_EVENTS / 2} addresses`),
+      );
     });
 
     it("fails when the service fails on more than 10% of the addresses", async () => {
