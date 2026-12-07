@@ -11,12 +11,25 @@ const TIMEOUT_MS = 60_000;
  */
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
-/** Only overload and transport failures are worth retrying; bad output would fail the same way. */
-function isTransient(err: unknown): boolean {
-  if (err instanceof ApiError) return err.status === 429 || err.status >= 500;
-  const name = (err as { name?: string }).name;
-  return err instanceof TypeError || name === "AbortError" || name === "TimeoutError";
+const TRANSIENT_STATUS = new Set([408, 429, 499]);
+const TRANSIENT_CODES = new Set(["ECONNRESET", "ETIMEDOUT", "ECONNREFUSED", "EAI_AGAIN"]);
+
+/** Overload, timeouts and transport failures are worth retrying; a 4xx about the request is not. */
+export function isTransient(err: unknown): boolean {
+  if (err instanceof ApiError) return TRANSIENT_STATUS.has(err.status) || err.status >= 500;
+  const { name, code, cause } = (err ?? {}) as { name?: string; code?: string; cause?: { code?: string } };
+  return (
+    err instanceof TypeError ||
+    name === "AbortError" ||
+    name === "TimeoutError" ||
+    TRANSIENT_CODES.has(code ?? "") ||
+    TRANSIENT_CODES.has(cause?.code ?? "") ||
+    (cause?.code ?? "").startsWith("UND_ERR")
+  );
 }
+
+/** Empty or truncated output happens occasionally; one more try usually fixes it. */
+const MAX_PARSE_RETRIES = 1;
 
 /** Items are sent as {"0": item, ...} and answers read back by index, so rewritten keys cannot cause misses. */
 export function geminiClassifier(apiKey: string, model: string = DEFAULT_MODEL): Classifier {
@@ -24,6 +37,7 @@ export function geminiClassifier(apiKey: string, model: string = DEFAULT_MODEL):
 
   return async (system, items) => {
     const input = Object.fromEntries(items.map((item, i) => [String(i), item]));
+    let parseFailures = 0;
     for (let attempt = 0; ; attempt++) {
       let text: string | undefined;
       try {
@@ -45,12 +59,17 @@ export function geminiClassifier(apiKey: string, model: string = DEFAULT_MODEL):
         }
         throw new Error(`Gemini (${model}): ${err instanceof Error ? err.message : String(err)}`, { cause: err });
       }
-      return parseAnswers(text, items.length, model);
+      try {
+        return parseAnswers(text, items.length, model);
+      } catch (err) {
+        if (parseFailures++ < MAX_PARSE_RETRIES) continue;
+        throw err;
+      }
     }
   };
 }
 
-function parseAnswers(text: string | undefined, count: number, model: string): (string | undefined)[] {
+export function parseAnswers(text: string | undefined, count: number, model: string): (string | undefined)[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text ?? "");

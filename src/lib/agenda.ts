@@ -25,11 +25,14 @@ export interface Section {
   id: string;
   title: string;
   events: Event[];
+  /** Events that started earlier are shown under this day (see `effectiveDay`). */
+  from: string;
 }
 
 export interface TabContent {
   /** First is the hero, the others the carousel. */
   featured: Event[];
+  featuredFrom: string;
   sections: Section[];
   total: number;
 }
@@ -59,6 +62,9 @@ export function weekendRange(today: string): { from: string; to: string } {
 export function isLongRunning(e: Event): boolean {
   return daysBetween(e.date_start, endOf(e)) > LONG_RUNNING_DAYS;
 }
+
+/** Long-running and already started: what the "En cours" tab lists. */
+export const isOngoing = (e: Event, today: string) => isLongRunning(e) && e.date_start <= today;
 
 /** Lowercase, accents stripped: "Théâtre" matches "theatre". */
 export function normalizeText(text: string): string {
@@ -90,19 +96,26 @@ function byDate(from: string) {
 
 const byEndDate = (a: Event, b: Event) => endOf(a).localeCompare(endOf(b)) || a.title.localeCompare(b.title, "fr");
 
-/** Events strictly after the current week, which the "À venir" tab shows. */
+/** Events starting after the current week (long-running ones included), which "À venir" shows. */
 export function upcomingEvents(events: Event[], filters: Filters, today: string): Event[] {
   const sunday = sundayOf(today);
   return visibleEvents(events, filters, today)
-    .filter((e) => !isLongRunning(e) && e.date_start > sunday)
+    .filter((e) => e.date_start > sunday)
     .sort(byDate(today));
 }
+
+/**
+ * Listed for a day range: short events overlapping it, and long-running ones opening in it
+ * (once open, those live in "En cours").
+ */
+const listedIn = (e: Event, from: string, to: string) =>
+  isLongRunning(e) ? e.date_start >= from && e.date_start <= to : overlaps(e, from, to);
 
 /** Categories that make a weak cover (recurring classes, misc). */
 const LOW_KEY_CATEGORIES = new Set<Category>(["ateliers", "autre"]);
 
-/** Sources flag these in the title ("COMPLET | Atelier…", "ANNULÉ - Concert…"). */
-const UNAVAILABLE = /\b(complet|annul[ée])/i;
+/** Sources flag these in the title ("COMPLET | Atelier…", "ANNULÉ - Concert…", "Reporté"), as whole words. */
+const UNAVAILABLE = /(^|[^\p{L}])(complet|annul[ée]e?|report[ée]e?)(?![\p{L}])/iu;
 
 /**
  * Moves the best cover candidate first: available, with an image and a headline category;
@@ -118,12 +131,11 @@ export function withHeroFirst(list: Event[]): Event[] {
 
 export function buildTab(events: Event[], tab: Tab, filters: Filters, today: string): TabContent {
   const visible = visibleEvents(events, filters, today);
-  const short = visible.filter((e) => !isLongRunning(e));
   const sunday = sundayOf(today);
 
   if (tab === "ongoing") {
-    const list = withHeroFirst(visible.filter(isLongRunning).sort(byEndDate));
-    return withOverflow(list, [], "Toutes les expositions et événements en cours");
+    const list = withHeroFirst(visible.filter((e) => isOngoing(e, today)).sort(byEndDate));
+    return withOverflow(list, today, [], "Toutes les expositions et événements en cours");
   }
 
   if (tab === "upcoming") {
@@ -138,25 +150,27 @@ export function buildTab(events: Event[], tab: Tab, filters: Filters, today: str
       id: `week-${monday}`,
       title: `Semaine du ${formatShortDate(monday, today)}`,
       events: weekEvents,
+      from: today,
     }));
-    return { featured: first ? [first] : [], sections, total: list.length };
+    return { featured: first ? [first] : [], featuredFrom: today, sections, total: list.length };
   }
 
   const { from, to } = tab === "today" ? { from: today, to: today } : weekendRange(today);
-  const list = withHeroFirst(short.filter((e) => overlaps(e, from, to)).sort(byDate(from)));
+  const list = withHeroFirst(visible.filter((e) => listedIn(e, from, to)).sort(byDate(from)));
   const inTab = new Set(list);
-  const restOfWeek = short.filter((e) => !inTab.has(e) && overlaps(e, today, sunday)).sort(byDate(today));
+  const restOfWeek = visible.filter((e) => !inTab.has(e) && listedIn(e, today, sunday)).sort(byDate(today));
   const later = restOfWeek.length
-    ? [{ id: "week", title: tab === "today" ? "Plus tard cette semaine" : "Cette semaine", events: restOfWeek }]
+    ? [{ id: "week", title: tab === "today" ? "Plus tard cette semaine" : "Cette semaine", events: restOfWeek, from: today }]
     : [];
-  return withOverflow(list, later, tab === "today" ? "Aussi aujourd'hui" : "Aussi ce week-end");
+  return withOverflow(list, from, later, tab === "today" ? "Aussi aujourd'hui" : "Aussi ce week-end");
 }
 
-function withOverflow(list: Event[], sections: Section[], overflowTitle: string): TabContent {
+function withOverflow(list: Event[], from: string, sections: Section[], overflowTitle: string): TabContent {
   const overflow = list.slice(FEATURED_COUNT);
   return {
     featured: list.slice(0, FEATURED_COUNT),
-    sections: overflow.length ? [{ id: "more", title: overflowTitle, events: overflow }, ...sections] : sections,
+    featuredFrom: from,
+    sections: overflow.length ? [{ id: "more", title: overflowTitle, events: overflow, from }, ...sections] : sections,
     total: list.length,
   };
 }
@@ -202,10 +216,13 @@ export function formatUntil(e: Event, today: string): string {
   return `Jusqu'au ${formatShortDate(end, today)}`;
 }
 
-/** Short label above titles: "Aujourd'hui · 18h00", "Sam 12 · 20h00", "Mer 16 déc.", "Jusqu'au 30 déc.". */
-export function formatKicker(e: Event, today: string): string {
-  if (isLongRunning(e)) return formatUntil(e, today);
-  const day = effectiveDay(e, today);
+/**
+ * Short label above titles: "Aujourd'hui · 18h00", "Sam 12 · 20h00", "Mer 16 déc.", "Jusqu'au 30 déc.".
+ * `from` is the first day of the list the event is shown in (Saturday in the weekend tab).
+ */
+export function formatKicker(e: Event, today: string, from: string = today): string {
+  if (isOngoing(e, today)) return formatUntil(e, today);
+  const day = effectiveDay(e, from);
   let label: string;
   if (day === today) label = "Aujourd'hui";
   else if (day === addDays(today, 1)) label = "Demain";
@@ -223,7 +240,6 @@ export function formatWhen(e: Event, today: string): string {
     const withYear = sameYear(e.date_start, today) ? day : `${day} ${e.date_start.slice(0, 4)}`;
     return e.time ? `${withYear} à ${e.time.replace(":", "h")}` : withYear;
   }
-  // Already running (JDS "Jusqu'au" events carry the build day as a placeholder start).
-  if (e.date_start <= today) return `Jusqu'au ${formatShortDate(end, today)}`;
+  if (e.date_start < today) return `Jusqu'au ${formatShortDate(end, today)}`;
   return `Du ${formatShortDate(e.date_start, today)} au ${formatShortDate(end, today)}`;
 }

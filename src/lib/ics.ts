@@ -29,25 +29,30 @@ function fold(line: string): string {
   return parts.join("\r\n ");
 }
 
+/** DTSTART/DTEND in UTC for a timed slot, or null if the time can't be resolved (bad format, old browser). */
+function timedSlot(day: string, time: string): string[] | null {
+  if (!/^\d{2}:\d{2}$/.test(time)) return null;
+  try {
+    const start = new Date(`${day}T${time}:00${parisOffset(day, time)}`);
+    const finish = new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000);
+    return [`DTSTART:${compactUtc(start)}`, `DTEND:${compactUtc(finish)}`];
+  } catch {
+    // Intl "longOffset" throws a RangeError on Safari < 15.4.
+    return null;
+  }
+}
+
 /**
- * Single-day events with a time get a 2-hour slot, written in UTC so no VTIMEZONE block is needed.
+ * Single-day events with a valid time get a 2-hour slot, written in UTC so no VTIMEZONE block is needed.
  * Everything else is an all-day event (DTEND is exclusive).
  */
 export function buildIcs(event: Event, now: Date = new Date()): string {
   const end = event.date_end ?? event.date_start;
-  const timed = event.time && end === event.date_start;
-
-  let dates: string[];
-  if (timed) {
-    const start = new Date(`${event.date_start}T${event.time}:00${parisOffset(event.date_start)}`);
-    const finish = new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000);
-    dates = [`DTSTART:${compactUtc(start)}`, `DTEND:${compactUtc(finish)}`];
-  } else {
-    dates = [
-      `DTSTART;VALUE=DATE:${compactDate(event.date_start)}`,
-      `DTEND;VALUE=DATE:${compactDate(addDays(end, 1))}`,
-    ];
-  }
+  const slot = event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null;
+  const dates = slot ?? [
+    `DTSTART;VALUE=DATE:${compactDate(event.date_start)}`,
+    `DTEND;VALUE=DATE:${compactDate(addDays(end, 1))}`,
+  ];
 
   const location = [event.location, event.address].filter(Boolean).join(", ");
   const lines = [

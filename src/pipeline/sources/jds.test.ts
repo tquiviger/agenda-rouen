@@ -32,9 +32,9 @@ describe("parseDateText", () => {
     });
   });
 
-  it("uses the page day as start for Jusqu'au", () => {
+  it("starts Jusqu'au events the day before the page day (already running)", () => {
     expect(parseDateText("Jusqu'au 27/12/2026", "2026-12-12")).toEqual({
-      start: "2026-12-12",
+      start: "2026-12-11",
       end: "2026-12-27",
     });
   });

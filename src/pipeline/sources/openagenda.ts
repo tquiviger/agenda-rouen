@@ -49,8 +49,8 @@ async function scrapeAgenda(name: string, uid: number, window: DateWindow): Prom
     url.searchParams.set("detailed", "1");
     url.searchParams.set("limit", String(PAGE_SIZE));
     url.searchParams.set("monolingual", "fr");
-    url.searchParams.set("timings[gte]", `${window.today}T00:00:00${parisOffset(window.today)}`);
-    url.searchParams.set("timings[lte]", `${lastDay}T23:59:59${parisOffset(lastDay)}`);
+    url.searchParams.set("timings[gte]", `${window.today}T00:00:00${parisOffset(window.today, "00:00")}`);
+    url.searchParams.set("timings[lte]", `${lastDay}T23:59:59${parisOffset(lastDay, "23:59")}`);
     for (const value of after ?? []) url.searchParams.append("after[]", String(value));
 
     const data = await fetchJson<OaPage>(url);
@@ -73,11 +73,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string): RawEvent | n
   if (!title || !dateStart) return null;
 
   const loc = raw.location ?? {};
-  // `address` often already ends with "76000 Rouen": only append the parts it lacks.
-  const street = loc.address ?? "";
-  const address = [street, ...[loc.postalCode, loc.city].filter((part) => part && !street.includes(part))]
-    .filter(Boolean)
-    .join(", ");
+  const address = fullAddress(loc.address ?? "", loc.postalCode ?? "", loc.city ?? "");
 
   // `base` alone is a directory prefix ("https://img.openagenda.com/main/"), not an image.
   const image = raw.image;
@@ -99,6 +95,18 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string): RawEvent | n
     source,
     raw_category: "",
   };
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * `address` often already ends with "76000 Rouen": append postal code and city only when the street
+ * does not already end with them ("12 rue de Rouen" in Rouen keeps its city).
+ */
+export function fullAddress(street: string, postalCode: string, city: string): string {
+  const tail = [postalCode, city].filter(Boolean).map(escapeRegExp).join("[\\s,]+");
+  if (tail && new RegExp(`(^|[^\\p{L}\\p{N}])${tail}[\\s.,]*$`, "iu").test(street)) return street;
+  return [street, postalCode, city].filter(Boolean).join(", ");
 }
 
 function eventUrl(raw: OaEvent): string {

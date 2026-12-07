@@ -102,7 +102,9 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
 
 /**
  * Formats seen on JDS: "Le 24/03/2026", "08/12/2026 → 31/12/2026", "Du 18/03/2026 au 04/11/2026",
- * and "Jusqu'au 27/12/2026" (no start given: the page day is the earliest we know it runs).
+ * and "Jusqu'au 27/12/2026". JDS uses "Jusqu'au" only for events already running on the page day
+ * (one starting that day shows "08/12/2026 → …"), so the start is set to the day before: unknown,
+ * but in the past.
  */
 export function parseDateText(
   text: string,
@@ -112,7 +114,7 @@ export function parseDateText(
   if (dates.some((d) => d === null) || dates.length === 0 || dates.length > 2) return null;
   const [first, second] = dates as string[];
 
-  if (/jusqu/i.test(text)) return { start: pageDay, end: first };
+  if (/jusqu/i.test(text)) return { start: addDays(pageDay, -1), end: first };
   if (second) return { start: first, end: second };
   return { start: first, end: null };
 }

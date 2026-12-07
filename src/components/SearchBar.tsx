@@ -1,7 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 interface Props {
   value: string;
@@ -11,11 +11,25 @@ interface Props {
 /** A search button in the header that expands into a field. */
 export default function SearchBar({ value, onChange }: Props) {
   const [open, setOpen] = useState(false);
+  // Closing unmounts the field; focus goes back to the search button instead of <body>.
+  const returnFocus = useRef(false);
   const expanded = open || value !== "";
+
+  const close = () => {
+    onChange("");
+    setOpen(false);
+    returnFocus.current = true;
+  };
 
   if (!expanded) {
     return (
       <button
+        ref={(el) => {
+          if (el && returnFocus.current) {
+            returnFocus.current = false;
+            el.focus();
+          }
+        }}
         type="button"
         aria-label="Rechercher un événement ou un lieu"
         onClick={() => setOpen(true)}
@@ -34,7 +48,7 @@ export default function SearchBar({ value, onChange }: Props) {
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => e.key === "Escape" && (onChange(""), setOpen(false))}
+        onKeyDown={(e) => e.key === "Escape" && close()}
         placeholder="Concert, expo, lieu…"
         aria-label="Rechercher un événement ou un lieu"
         enterKeyHint="search"
@@ -42,10 +56,7 @@ export default function SearchBar({ value, onChange }: Props) {
       />
       <button
         type="button"
-        onClick={() => {
-          onChange("");
-          setOpen(false);
-        }}
+        onClick={close}
         aria-label="Fermer la recherche"
         className="absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink"
       >

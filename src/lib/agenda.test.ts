@@ -107,6 +107,23 @@ describe("buildTab", () => {
     expect(titles(buildTab(all, "ongoing", NO_FILTER, TODAY).featured)).toEqual(["Expo courte", "Expo longue"]);
   });
 
+  it("keeps long-running events out of En cours until they open, and lists their opening", () => {
+    const opensSaturday = event({ title: "Expo samedi", date_start: "2026-12-12", date_end: "2027-02-01" });
+    const opensLater = event({ title: "Expo janvier", date_start: "2026-12-20", date_end: "2027-03-01" });
+    const events = [expoSoon, opensSaturday, opensLater];
+    expect(titles(buildTab(events, "ongoing", NO_FILTER, TODAY).featured)).toEqual(["Expo courte"]);
+    expect(titles(buildTab(events, "weekend", NO_FILTER, TODAY).featured)).toEqual(["Expo samedi"]);
+    expect(titles(buildTab(events, "upcoming", NO_FILTER, TODAY).featured)).toEqual(["Expo janvier"]);
+    expect(formatKicker(opensLater, TODAY)).toBe("Dim 20 déc.");
+  });
+
+  it("dates weekend entries from Saturday, not from today", () => {
+    const festival = event({ title: "Festival", date_start: "2026-12-08", date_end: "2026-12-12", time: "20:00" });
+    const tab = buildTab([festival], "weekend", NO_FILTER, TODAY);
+    expect(tab.featuredFrom).toBe("2026-12-12");
+    expect(formatKicker(festival, TODAY, tab.featuredFrom)).toBe("Sam 12");
+  });
+
   it("moves events beyond the featured ones to a list section", () => {
     const many = Array.from({ length: FEATURED_COUNT + 2 }, (_, i) => event({ title: `E${String(i).padStart(2, "0")}` }));
     const tab = buildTab(many, "today", NO_FILTER, TODAY);
@@ -138,6 +155,12 @@ describe("withHeroFirst", () => {
     expect(titles(withHeroFirst([soldOut, cancelled, ok]))[0]).toBe("Spectacle");
   });
 
+  it("matches availability flags as whole words only", () => {
+    const show = event({ title: "Complètement à l'Ouest", category: "spectacles", image_url: "a.jpg" });
+    const postponed = event({ title: "REPORTÉ - Concert X", image_url: "b.jpg" });
+    expect(titles(withHeroFirst([postponed, show]))[0]).toBe("Complètement à l'Ouest");
+  });
+
   it("falls back to any event with an image, then keeps the order", () => {
     const noImage = event({ title: "Sans image" });
     const atelier = event({ title: "Atelier", category: "ateliers", image_url: "a.jpg" });
@@ -149,9 +172,9 @@ describe("withHeroFirst", () => {
 describe("limitSections", () => {
   it("cuts after the limit and reports hidden events", () => {
     const sections = [
-      { id: "a", title: "A", events: [event(), event()] },
-      { id: "b", title: "B", events: [event(), event()] },
-      { id: "c", title: "C", events: [event()] },
+      { id: "a", title: "A", events: [event(), event()], from: TODAY },
+      { id: "b", title: "B", events: [event(), event()], from: TODAY },
+      { id: "c", title: "C", events: [event()], from: TODAY },
     ];
     const { sections: shown, hidden } = limitSections(sections, 3);
     expect(shown.map((s) => [s.id, s.events.length])).toEqual([["a", 2], ["b", 1]]);
@@ -172,7 +195,7 @@ describe("formatting", () => {
   it("describes when an event happens", () => {
     expect(formatWhen(event({ date_start: "2026-12-12", time: "20:30" }), TODAY)).toBe("Samedi 12 décembre à 20h30");
     expect(formatWhen(event({ date_start: "2026-12-12", date_end: "2027-01-03" }), TODAY)).toBe("Du 12 déc. au 3 janv. 2027");
-    expect(formatWhen(event({ date_start: TODAY, date_end: "2026-12-31" }), TODAY)).toBe("Jusqu'au 31 déc.");
+    expect(formatWhen(event({ date_start: TODAY, date_end: "2026-12-31" }), TODAY)).toBe("Du 9 déc. au 31 déc.");
   });
 
   it("flags last days of long-running events", () => {

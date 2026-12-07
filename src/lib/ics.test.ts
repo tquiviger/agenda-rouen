@@ -50,6 +50,12 @@ describe("buildIcs", () => {
     expect(lines.some((l) => l.startsWith(" é"))).toBe(true);
   });
 
+  it("falls back to an all-day event when the time is malformed", () => {
+    const ics = buildIcs({ ...base, time: "9:00" }, NOW);
+    expect(ics).toContain("DTSTART;VALUE=DATE:20261212");
+    expect(ics).toContain("DTEND;VALUE=DATE:20261213");
+  });
+
   it("uses summer time offsets", () => {
     const ics = buildIcs({ ...base, date_start: "2026-07-14", time: "22:30" }, NOW);
     expect(ics).toContain("DTSTART:20260714T203000Z");

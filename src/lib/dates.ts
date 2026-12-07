@@ -30,10 +30,20 @@ function isValidIsoDate(iso: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
 }
 
-/** Europe/Paris UTC offset ("+01:00" or "+02:00") in effect at noon on the given day. */
-export function parisOffset(isoDate: string): string {
+function offsetAt(instant: Date): string {
   const name = new Intl.DateTimeFormat("en", { timeZone: "Europe/Paris", timeZoneName: "longOffset" })
-    .formatToParts(new Date(`${isoDate}T12:00:00Z`))
+    .formatToParts(instant)
     .find((p) => p.type === "timeZoneName")?.value;
   return name?.replace("GMT", "") || "+00:00";
+}
+
+/**
+ * Europe/Paris UTC offset ("+01:00" or "+02:00") in effect at a local wall-clock time, which matters
+ * on the two daylight-saving change days. A time skipped by the spring change gets the winter offset.
+ */
+export function parisOffset(isoDate: string, time = "12:00"): string {
+  for (const candidate of ["+02:00", "+01:00"]) {
+    if (offsetAt(new Date(`${isoDate}T${time}:00${candidate}`)) === candidate) return candidate;
+  }
+  return "+01:00";
 }

@@ -72,8 +72,13 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
   const share = async () => {
     if (!mainUrl) return;
     if (navigator.share) {
-      await navigator.share({ title: event.title, url: mainUrl }).catch(() => {});
-      return;
+      try {
+        await navigator.share({ title: event.title, url: mainUrl });
+        return;
+      } catch (err) {
+        // The user closed the share sheet; any other failure falls back to copying the link.
+        if ((err as Error).name === "AbortError") return;
+      }
     }
     try {
       await navigator.clipboard.writeText(mainUrl);

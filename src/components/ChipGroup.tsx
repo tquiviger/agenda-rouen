@@ -14,10 +14,13 @@ interface Props<T> {
   onChange: (value: T) => void;
   /** "tabs": a segmented tab bar; "chips": a scrollable row of filter chips. */
   variant: "tabs" | "chips";
+  /** Tabs only: id prefix for the tabs, and the id of the panel they control. */
+  idPrefix?: string;
+  panelId?: string;
 }
 
 /** One tab stop, arrow keys move the selection (WAI-ARIA tabs / radio group pattern). */
-export default function ChipGroup<T>({ label, options, value, onChange, variant }: Props<T>) {
+export default function ChipGroup<T>({ label, options, value, onChange, variant, idPrefix, panelId }: Props<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
   const tabs = variant === "tabs";
@@ -55,6 +58,8 @@ export default function ChipGroup<T>({ label, options, value, onChange, variant 
             }}
             type="button"
             role={tabs ? "tab" : "radio"}
+            id={tabs && idPrefix ? `${idPrefix}-${String(option.value)}` : undefined}
+            aria-controls={tabs ? panelId : undefined}
             aria-selected={tabs ? selected : undefined}
             aria-checked={tabs ? undefined : selected}
             tabIndex={selected ? 0 : -1}

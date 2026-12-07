@@ -23,6 +23,15 @@ describe("dates", () => {
     expect(parisOffset("2026-07-01")).toBe("+02:00");
   });
 
+  it("uses the offset at the given local time on daylight-saving change days", () => {
+    // 2026-10-25: clocks go back from 03:00 (+02:00) to 02:00 (+01:00)
+    expect(parisOffset("2026-10-25", "01:30")).toBe("+02:00");
+    expect(parisOffset("2026-10-25", "12:00")).toBe("+01:00");
+    // 2026-03-29: clocks go forward from 02:00 (+01:00) to 03:00 (+02:00)
+    expect(parisOffset("2026-03-29", "01:00")).toBe("+01:00");
+    expect(parisOffset("2026-03-29", "12:00")).toBe("+02:00");
+  });
+
   it("extracts the date part of ISO strings", () => {
     expect(isoDatePart("2026-12-05T10:00:00.000+01:00")).toBe("2026-12-05");
     expect(isoDatePart(undefined)).toBeNull();

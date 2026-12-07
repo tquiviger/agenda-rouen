@@ -43,6 +43,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Optimized hero images change daily: leave them to the HTTP cache instead of caching forever.
+  if (url.pathname.startsWith("/_next/image")) {
+    return;
+  }
+
   // Next.js static assets (_next/static) → cache-first
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(request));

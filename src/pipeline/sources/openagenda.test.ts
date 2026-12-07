@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseOpenAgendaEvent } from "./openagenda";
+import { fullAddress, parseOpenAgendaEvent } from "./openagenda";
 
 const page = JSON.parse(
   readFileSync(new URL("./__fixtures__/openagenda-page.json", import.meta.url), "utf8"),
@@ -72,6 +72,13 @@ describe("parseOpenAgendaEvent edge cases", () => {
       "x",
     );
     expect(event?.address).toBe("166, place Henry IV, 76000 Rouen");
+  });
+
+  it("only skips postal code and city when the street already ends with them", () => {
+    expect(fullAddress("166, place Henry IV, 76000 Rouen", "76000", "Rouen")).toBe("166, place Henry IV, 76000 Rouen");
+    expect(fullAddress("12 rue de Rouen", "76000", "Rouen")).toBe("12 rue de Rouen, 76000, Rouen");
+    expect(fullAddress("3 rue Eugène Varlin", "76260", "Eu")).toBe("3 rue Eugène Varlin, 76260, Eu");
+    expect(fullAddress("", "76000", "Rouen")).toBe("76000, Rouen");
   });
 
   it("reads multilingual fields", () => {

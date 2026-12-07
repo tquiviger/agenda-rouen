@@ -1,15 +1,17 @@
 import EventImage from "@/components/EventImage";
-import { dayOfMonth, dayOfWeek, effectiveDay, formatKicker, isLongRunning, formatUntil } from "@/lib/agenda";
+import { dayOfMonth, dayOfWeek, effectiveDay, formatKicker, formatUntil, isOngoing } from "@/lib/agenda";
 import type { Event } from "@/lib/types";
 
 interface Props {
   event: Event;
   today: string;
+  /** First day of the list the card is in: earlier-starting events are dated from it. */
+  from: string;
   onOpen: (event: Event) => void;
 }
 
 /** The featured event at the top of a tab. */
-export function HeroCard({ event, today, onOpen }: Props) {
+export function HeroCard({ event, today, from, onOpen }: Props) {
   return (
     <button
       type="button"
@@ -26,7 +28,7 @@ export function HeroCard({ event, today, onOpen }: Props) {
         />
       </div>
       <div className="flex flex-col gap-2 lg:pb-4">
-        <span className="label-caps text-[13px] text-accent">{formatKicker(event, today)}</span>
+        <span className="label-caps text-[13px] text-accent">{formatKicker(event, today, from)}</span>
         <h2 className="headline text-[2.5rem] sm:text-6xl">{event.title}</h2>
         {event.location && <span className="text-[15px] text-ink-3 sm:text-base">{event.location}</span>}
       </div>
@@ -34,7 +36,7 @@ export function HeroCard({ event, today, onOpen }: Props) {
   );
 }
 
-export function CarouselCard({ event, today, onOpen }: Props) {
+export function CarouselCard({ event, today, from, onOpen }: Props) {
   return (
     <button
       type="button"
@@ -48,17 +50,19 @@ export function CarouselCard({ event, today, onOpen }: Props) {
           className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.03]"
         />
       </div>
-      <span className="label-caps mt-2 block text-xs text-accent">{formatKicker(event, today)}</span>
+      <span className="label-caps mt-2 block text-xs text-accent">{formatKicker(event, today, from)}</span>
       <span className="mt-0.5 line-clamp-2 block font-bold leading-tight">{event.title}</span>
     </button>
   );
 }
 
 /** Compact row: date block, title and place, thumbnail. */
-export function EventRow({ event, today, onOpen }: Props) {
-  const day = effectiveDay(event, today);
-  const long = isLongRunning(event);
-  const meta = [long ? formatUntil(event, today) : event.time.replace(":", "h"), event.location].filter(Boolean).join(" · ");
+export function EventRow({ event, today, from, onOpen }: Props) {
+  const day = effectiveDay(event, from);
+  const long = isOngoing(event, today);
+  const singleDay = (event.date_end ?? event.date_start) === event.date_start;
+  const when = long ? formatUntil(event, today) : singleDay ? event.time.replace(":", "h") : "";
+  const meta = [when, event.location].filter(Boolean).join(" · ");
   return (
     <li className="cv-auto border-b border-line-soft">
       <button

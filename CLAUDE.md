@@ -18,16 +18,16 @@ npm run lint
 
 Everything runs on Vercel, no database, no storage. Vercel Cron calls `/api/cron/refresh` daily, which POSTs the production Deploy Hook. The build runs `scripts/build-data.ts` (scrape, classify, merge) and writes `data/events.json` (gitignored). The page `src/app/page.tsx` is statically rendered from that file.
 
-Failing the build is the error-handling strategy: `runPipeline` throws `PipelineError` if any enabled source throws or returns 0 events, if Gemini fails, or if fewer than `MIN_EVENTS` remain. Vercel then keeps the previous deployment. Do not swallow source or LLM errors.
+Failing the build is the error-handling strategy: `runPipeline` throws `PipelineError` if any enabled source throws or returns 0 events, if Gemini fails, or if fewer than `MIN_EVENTS` remain. Vercel then keeps the previous deployment. Do not swallow source or LLM errors. The only tolerated degradations, all logged as warnings in the build output: up to 3 failed JDS day pages (`MAX_FAILED_DAYS`), and items the LLM leaves unclassified (they become "autre").
 
 ## Pipeline (`src/pipeline/`)
 
 - `sources/`: each exports a `Source` (`name`, `enabled`, `scrape(window)`). Window is 30 days from today in Europe/Paris.
   - `openagenda.ts`: 3 agendas via the public v2 JSON API, cursor pagination with `after[]`. Image URL is `image.base + image.filename`.
-  - `jds.ts`: one HTML page per day, parsed with cheerio; up to 3 failed day pages are tolerated. Month names in URLs must be unaccented (`decembre`): accented URLs return an empty page with a 200. Date formats: `Le DD/MM/YYYY`, `DD/MM/YYYY → DD/MM/YYYY`, `Du … au …`, `Jusqu'au DD/MM/YYYY`.
+  - `jds.ts`: one HTML page per day, parsed with cheerio; up to 3 failed day pages are tolerated. "Jusqu'au X" means already running, so the start is set to the day before the page day (a placeholder). Month names in URLs must be unaccented (`decembre`): accented URLs return an empty page with a 200. Date formats: `Le DD/MM/YYYY`, `DD/MM/YYYY → DD/MM/YYYY`, `Du … au …`, `Jusqu'au DD/MM/YYYY`.
 - `classify.ts`: source overrides, then static raw-category mapping (null drops the event), then the LLM for unknown categories and for events without a category (by title, batches of 100).
 - `gemini.ts`: `@google/genai`, items sent and answered by index (`{"0": …}`), retries only on 429/5xx/network, 60 s timeout. Default model `gemini-3.5-flash-lite` (newer flash models were overloaded); `GEMINI_MODEL` overrides it.
-- `merge.ts`: dedup by normalized title (accents, punctuation, years ignored) + start day, or + end day for multi-day events (JDS "Jusqu'au" starts are placeholders). Merges urls/sources, keeps the earliest start, id stable across builds.
+- `merge.ts`: dedup by normalized title (accents, punctuation, years ignored), then same single day, or overlapping ranges sharing a start or an end with compatible locations. A group is dropped only if all its entries have a dropped category. Merges urls/sources/images, keeps the earliest start. The id (used as ICS UID) hashes title + end day + location, so it stays stable while JDS placeholder starts move.
 
 Shared types (`Event`, `EventsFile`, `Category`, `CATEGORIES`) live in `src/lib/types.ts`. Date helpers shared by pipeline and UI live in `src/lib/dates.ts`; all dates are `YYYY-MM-DD` strings, never `Date` objects in local time.
 
