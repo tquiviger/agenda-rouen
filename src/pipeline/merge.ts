@@ -8,7 +8,7 @@ import type { MergedEvent, RawEvent } from "./types";
  * their normalized titles are equal and either both are on the same single day, or their date ranges
  * overlap, share a start or an end, and their locations do not contradict each other (two
  * "Marché de Noël" ending the same day in Rouen and Elbeuf stay apart). A single-day entry also
- * matches an entry whose sessions include that day, when locations are compatible.
+ * matches a non-continuous entry whose sessions include that day, when locations are compatible.
  *
  * A group is dropped only if every entry in it has a dropped category. The kept entry is the first
  * non-dropped one from an overridden source, else the one with the richest description.
@@ -75,9 +75,9 @@ function sameEvent(a: RawEvent, b: RawEvent): boolean {
   return overlap && sharedBound && locationsCompatible(a, b);
 }
 
-/** A JDS card for one session of an OpenAgenda event that lists all its sessions. */
+/** Only events with sessions in the glossary sense: a continuous event's sessions are opening days. */
 const isSessionDayOf = (single: RawEvent, other: RawEvent) =>
-  isSingleDay(single) && !!other.sessions?.some((s) => s.date === single.date_start);
+  isSingleDay(single) && other.continuous === false && !!other.sessions?.some((s) => s.date === single.date_start);
 
 /**
  * Words of 4+ characters from the venue and address, so a JDS card that only says "Rouen" matches an

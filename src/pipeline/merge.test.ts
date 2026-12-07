@@ -100,7 +100,7 @@ describe("mergeEvents", () => {
       expect(event.sources).toEqual(expect.arrayContaining(["openagenda_metropole", "jds"]));
     });
 
-    it("keep the id of the event with sessions, whichever session day the card is for", () => {
+    it("keep the id of the event with sessions when the card is kept for its text", () => {
       // The card has the longer description, so it is the kept entry.
       const card = rawEvent({ title: "Sorcellerie", source: "jds", location: "Rouen", date_start: "2026-12-12", description: "description JDS bien plus longue" });
       const alone = mergeEvents([withSessions], categorized([withSessions]))[0];
@@ -112,6 +112,13 @@ describe("mergeEvents", () => {
     it("stay apart when the card's day is not a session day", () => {
       const card = rawEvent({ title: "Sorcellerie", source: "jds", location: "Rouen", date_start: "2026-12-15" });
       expect(mergeEvents([card, withSessions], categorized([card, withSessions]))).toHaveLength(2);
+    });
+
+    it("stay apart when the event with sessions is continuous", () => {
+      // Continuous events (exhibitions with opening hours) are out of the spec's matching rule.
+      const exhibition = { ...withSessions, continuous: true };
+      const card = rawEvent({ title: "Sorcellerie", source: "jds", location: "Rouen", date_start: "2026-12-12" });
+      expect(mergeEvents([card, exhibition], categorized([card, exhibition]))).toHaveLength(2);
     });
 
     it("stay apart when the locations are incompatible", () => {
