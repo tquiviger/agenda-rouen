@@ -43,3 +43,11 @@ _Avoid_ : horizon, période de scraping
 **Sortie gardée** :
 Un événement que le visiteur a marqué d'une étoile pour le retrouver dans « Mes sorties ». La liste reste dans son navigateur. Dans le code : *saved*.
 _Avoid_ : favori, kept
+
+**Lieu** :
+L'endroit où se tient un événement ou une de ses séances : un nom, une adresse et, quand on la connaît, une position sur la carte.
+_Avoid_ : salle, venue, location
+
+**Secteur** :
+La partie du territoire où se trouve un lieu, parmi quatre : Rouen rive droite, Rouen rive gauche, Métropole (les 70 autres communes de la Métropole Rouen Normandie) et Hors métropole.
+_Avoid_ : quartier, zone, rive (seule)
