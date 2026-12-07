@@ -109,7 +109,7 @@ const seriesKey = (e: MergedEvent) =>
 
 function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   const byDate = [...members].sort((a, b) => a.date_start.localeCompare(b.date_start) || a.time.localeCompare(b.time));
-  // A place without address is a JDS card, often just the city: it never gives the event its place or links.
+  // A place without address is usually a JDS card whose detail page failed or gave none, often just the city: it never gives the event its place or links.
   const isVague = (e: MergedEvent) => !e.address && byDate.some((other) => other.address);
   const first = byDate.find((e) => !isVague(e)) ?? byDate[0];
   const dateStart = byDate[0].date_start;
@@ -240,10 +240,11 @@ function normalize(text: string): string {
 
 /**
  * Stable across daily builds (calendar exports use it as ICS UID). Built from the end day, which every
- * source agrees on, not the start, which is a placeholder for JDS "Jusqu'au" events.
+ * source agrees on, and from `id_basis` when set.
  */
 function eventId(e: RawEvent): string {
-  return shortHash(`${normalize(e.title)}|${endOf(e)}|${normalize(e.location)}`);
+  const basis = e.id_basis ?? { location: e.location, end: endOf(e) };
+  return shortHash(`${normalize(e.title)}|${basis.end}|${normalize(basis.location)}`);
 }
 
 const shortHash = (raw: string) => createHash("sha256").update(raw).digest("hex").slice(0, 16);

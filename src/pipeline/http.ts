@@ -8,14 +8,17 @@ export const USER_AGENT = "AgendaRouen/1.0";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** GET with exponential backoff on timeouts, network errors, 429 and 5xx gateway errors. */
-export async function fetchWithRetry(url: string | URL): Promise<Response> {
+export async function fetchWithRetry(
+  url: string | URL,
+  { retries = MAX_RETRIES, timeoutMs = TIMEOUT_MS }: { retries?: number; timeoutMs?: number } = {},
+): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
-    const isLast = attempt === MAX_RETRIES;
+    const isLast = attempt === retries;
     let res: Response;
     try {
       res = await fetch(url, {
         headers: { "User-Agent": USER_AGENT },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
       if (isLast) throw err;

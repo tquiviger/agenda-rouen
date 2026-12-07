@@ -458,4 +458,27 @@ describe("mergeEvents", () => {
     expect(first.map((e) => e.id)).toEqual(second.map((e) => e.id));
     expect(first[0].id).toMatch(/^[0-9a-f]{16}$/);
   });
+
+  it("merges a JDS exhibition at its real start with the same exhibition on OpenAgenda", () => {
+    const jds = rawEvent({
+      title: "Art nouveau, art déco en Seine-Maritime",
+      source: "jds",
+      date_start: "2026-10-13",
+      date_end: "2027-01-17",
+      location: "Tour des Archives de Rouen",
+      address: "42 Rue Henri II Plantagenêt, 76100 Rouen",
+      id_basis: { location: "Rouen", end: "2027-01-17" },
+    });
+    const oa = rawEvent({
+      title: "Art nouveau, Art déco en Seine-Maritime",
+      source: "openagenda_metropole",
+      date_start: "2026-10-13",
+      date_end: "2027-01-16",
+      location: "Archives départementales de la Seine-Maritime",
+      address: "42 rue Henri-II-Plantagenêt, 76100, Rouen",
+    });
+    const [event, ...rest] = mergeEvents([jds, oa], categorized([jds, oa]));
+    expect(rest).toHaveLength(0);
+    expect(event.sources).toEqual(expect.arrayContaining(["jds", "openagenda_metropole"]));
+  });
 });

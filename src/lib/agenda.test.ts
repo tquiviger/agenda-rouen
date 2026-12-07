@@ -5,6 +5,7 @@ import {
   FEATURED_COUNT,
   formatKicker,
   formatNextDates,
+  formatTimeAndMoreDates,
   formatTodayStatus,
   formatUntil,
   formatWhen,
@@ -155,6 +156,18 @@ describe("buildTab", () => {
     const tab = buildTab([...all, sport], "weekend", { category: "sport", query: "" }, TODAY);
     expect(titles(tab.featured)).toEqual(["Match"]);
     expect(tab.sections).toEqual([]);
+  });
+});
+
+describe("JDS events completed by their detail page", () => {
+  it("lists an exhibition at its real start in En cours", () => {
+    const expo = event({ title: "Art nouveau, art déco en Seine-Maritime", category: "expositions", date_start: "2026-10-13", date_end: "2027-01-17", sources: ["jds"] });
+    expect(titles(buildTab([expo], "ongoing", NO_FILTER, TODAY).featured)).toEqual([expo.title]);
+  });
+
+  it("shows the time of a one-day event", () => {
+    const cineclub = event({ title: "Cinéclub de décembre", date_start: TODAY, time: "20:00", sources: ["jds"] });
+    expect(formatTimeAndMoreDates(cineclub, TODAY, TODAY)).toBe("20h00");
   });
 });
 

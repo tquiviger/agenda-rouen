@@ -1,8 +1,13 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { dayUrl, parseDateText, parseDayPage } from "./jds";
+import * as cheerio from "cheerio";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mergeEvents } from "../merge";
+import { createJdsSource, dayUrl, parseDateText, parseDayPage, parseDetailPage } from "./jds";
 
-const fixture = readFileSync(new URL("./__fixtures__/jds-day.html", import.meta.url), "utf8");
+const read = (name: string) => readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url), "utf8");
+const fixture = read("jds-day.html");
+const expoDetail = read("jds-detail-expo.html");
+const cineclubDetail = read("jds-detail-cineclub.html");
 
 describe("dayUrl", () => {
   it("uses unaccented French month names", () => {
@@ -76,5 +81,241 @@ describe("parseDayPage", () => {
 
   it("returns nothing when the list markup is gone", () => {
     expect(parseDayPage("<html><body><p>Refonte du site</p></body></html>", "2026-12-12")).toEqual([]);
+  });
+});
+
+describe("parseDetailPage", () => {
+  it("reads the real start, the venue and its address from an exhibition page", () => {
+    expect(parseDetailPage(expoDetail)).toEqual({
+      date_start: "2026-10-13",
+      date_end: "2027-01-17",
+      location: "Tour des Archives de Rouen",
+      address: "42 Rue Henri II Plantagenêt, 76100 Rouen",
+      image_url: "https://www.jds.fr/medias/image/expositions-1-127052-1200-630.webp",
+    });
+  });
+
+  it("reads the time of a one-day event and splits a venue from its street at the comma", () => {
+    expect(parseDetailPage(cineclubDetail)).toEqual({
+      date_start: "2026-12-08",
+      date_end: null,
+      time: "20:00",
+      location: "Maison Pour Tous",
+      address: "2 Rue du Sergent Major Tiremberg, 76300 Sotteville-lès-Rouen",
+      image_url:
+        "https://www.jds.fr/medias/image/d88acb5db3fc9718bcf7698d9f19083c2a1459026665dc83-1165866-1200-630.webp",
+    });
+  });
+
+  it("splits at the line break first and keeps the street as written", () => {
+    const twoNumbers = expoDetail.replace("42 Rue Henri II Plantagen", "40, 42 Rue Henri II Plantagen");
+    expect(parseDetailPage(twoNumbers)).toMatchObject({
+      location: "Tour des Archives de Rouen",
+      address: "40, 42 Rue Henri II Plantagenêt, 76100 Rouen",
+    });
+  });
+
+  it("decodes HTML entities in the place name", () => {
+    const encoded = cineclubDetail.replace('"name":"Maison Pour Tous ,', '"name":"Th&eacute;&acirc;tre de l&#039;&Eacute;cho ,');
+    expect(parseDetailPage(encoded)?.location).toBe("Théâtre de l'Écho");
+  });
+
+  it("splits the street at a comma before a street word", () => {
+    const named = cineclubDetail.replace("Maison Pour Tous , 2 Rue du Sergent Major Tiremberg", "Le 106, Quai Jean de B\\u00e9thencourt");
+    expect(parseDetailPage(named)).toMatchObject({
+      location: "Le 106",
+      address: "Quai Jean de Béthencourt, 76300 Sotteville-lès-Rouen",
+    });
+  });
+
+  it("reads the event in Paris time when JSON-LD writes another offset", () => {
+    const utc = cineclubDetail.replace('"startDate":"2026-12-08T20:00:00+01:00"', '"startDate":"2026-12-08T23:30:00Z"');
+    expect(parseDetailPage(utc)).toMatchObject({ date_start: "2026-12-09", time: "00:30" });
+  });
+
+  it("prefers the Event of the card's URL and reads @graph blocks", () => {
+    const cineclubUrl =
+      "https://www.jds.fr/rouen/spectacles/cinema/cineclub-de-decembre-a-la-maison-pour-tous-de-sotteville-les-rouen-1849181_A";
+    const other = `<script type="application/ld+json">{"@graph":[{"@type":["Event", 5],"url":"https://www.jds.fr/autre_A","startDate":"2026-12-01"}]}</script>`;
+    const withOther = cineclubDetail.replace("<head>", `<head>${other}`);
+    expect(parseDetailPage(withOther)?.date_start).toBe("2026-12-01");
+    expect(parseDetailPage(withOther, cineclubUrl)?.date_start).toBe("2026-12-08");
+  });
+
+  it("reads Event subtypes, as JDS types its shows", () => {
+    for (const type of ["ComedyEvent", "Festival", ["MusicEvent", "Thing"]]) {
+      const subtyped = cineclubDetail.replace('"@type":"Event"', `"@type":${JSON.stringify(type)}`);
+      expect(parseDetailPage(subtyped)).toMatchObject({ date_start: "2026-12-08", location: "Maison Pour Tous" });
+    }
+  });
+
+  it("fails on a page without a readable Event block", () => {
+    const withoutEvent = expoDetail.replaceAll('"@type":"Event"', '"@type":"Thing"');
+    expect(parseDetailPage(withoutEvent)).toBeNull();
+    expect(parseDetailPage(fixture)).toBeNull();
+  });
+});
+
+describe("jds source", () => {
+  const window = { today: "2026-12-12", days: 1 };
+  const listed = parseDayPage(fixture, window.today);
+  const [marche, , quevilly] = listed;
+  afterEach(() => vi.restoreAllMocks());
+
+  type Page = string | number | Error;
+  const fakeFetch = (pages: Record<string, Page>) => async (url: string) => {
+    const page = pages[url] ?? 404;
+    if (page instanceof Error) throw page;
+    return typeof page === "number" ? new Response("", { status: page }) : new Response(page);
+  };
+
+  /** The real day page with its cards repeated under distinct links, to reach the failure threshold. */
+  function dayPageWithCopies(copies: number): string {
+    const $ = cheerio.load(fixture);
+    const list = $("ul.list-articles-v2");
+    const cards = list.children("li").toArray();
+    for (let i = 1; i < copies; i++) {
+      for (const card of cards) {
+        const copy = $(card).clone();
+        copy.find('a[href$="_A"]').each((_, a) => {
+          $(a).attr("href", ($(a).attr("href") ?? "").replace(/_A$/, `-${i}_A`));
+        });
+        list.append(copy);
+      }
+    }
+    return $.html();
+  }
+
+  const detailsFor = (html: string, detail: string) =>
+    Object.fromEntries(parseDayPage(html, window.today).map((e) => [e.url, detail]));
+
+  it("completes each day-list card with its detail page", async () => {
+    const cineclubOnListedDay = cineclubDetail.replaceAll("2026-12-08", window.today);
+    const source = createJdsSource(
+      fakeFetch({ [dayUrl(window.today)]: fixture, ...detailsFor(fixture, expoDetail), [quevilly.url]: cineclubOnListedDay }),
+    );
+    const events = await source.scrape(window);
+
+    expect(events.find((e) => e.url === marche.url)).toMatchObject({
+      title: marche.title,
+      description: marche.description,
+      date_start: "2026-10-13",
+      date_end: "2027-01-17",
+      time: "",
+      location: "Tour des Archives de Rouen",
+      address: "42 Rue Henri II Plantagenêt, 76100 Rouen",
+      image_url: "https://www.jds.fr/medias/image/expositions-1-127052-1200-630.webp",
+      raw_category: marche.raw_category,
+    });
+    expect(events.find((e) => e.url === quevilly.url)).toMatchObject({
+      date_start: window.today,
+      date_end: null,
+      time: "20:00",
+      location: "Maison Pour Tous",
+    });
+  });
+
+  it("keeps the time only for a one-day event", async () => {
+    const overSeveralDays = cineclubDetail.replace('"endDate":"2026-12-08"', '"endDate":"2026-12-20"');
+    const source = createJdsSource(
+      fakeFetch({ [dayUrl(window.today)]: fixture, ...detailsFor(fixture, overSeveralDays) }),
+    );
+    const events = await source.scrape(window);
+    expect(events[0]).toMatchObject({ date_start: "2026-12-08", date_end: "2026-12-20", time: "" });
+  });
+
+  it("keeps the day-list dates when the detail dates miss the listed day or end before they start", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const beforeListedDay = cineclubDetail.replace(',"endDate":"2026-12-08"', "");
+    const afterListedEnd = cineclubDetail.replace('"startDate":"2026-12-08T20:00:00+01:00","endDate":"2026-12-08"', '"startDate":"2026-12-30"');
+    const source = createJdsSource(
+      fakeFetch({ [dayUrl(window.today)]: fixture, ...detailsFor(fixture, expoDetail), [quevilly.url]: beforeListedDay, [marche.url]: afterListedEnd }),
+    );
+    const events = await source.scrape(window);
+
+    expect(events.find((e) => e.url === quevilly.url)).toMatchObject({
+      date_start: quevilly.date_start,
+      date_end: null,
+      time: "",
+      location: "Maison Pour Tous",
+    });
+    expect(events.find((e) => e.url === marche.url)).toMatchObject({ date_start: marche.date_start, date_end: marche.date_end });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("2 detail page(s)"), expect.any(Array));
+  });
+
+  it("keeps the day-list data of an event whose detail page fails, and warns", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const dayPage = dayPageWithCopies(3);
+    const source = createJdsSource(
+      fakeFetch({ [dayUrl(window.today)]: dayPage, ...detailsFor(dayPage, expoDetail), [quevilly.url]: 500 }),
+    );
+    const events = await source.scrape(window);
+
+    expect(events).toHaveLength(12);
+    expect(events.find((e) => e.url === quevilly.url)).toEqual(quevilly);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("1 detail page(s)"), [expect.stringContaining(quevilly.url)]);
+  });
+
+  it("fails when more than 10% of the detail pages fail", async () => {
+    const dayPage = dayPageWithCopies(3);
+    const source = createJdsSource(
+      fakeFetch({
+        [dayUrl(window.today)]: dayPage,
+        ...detailsFor(dayPage, expoDetail),
+        [quevilly.url]: 500,
+        [marche.url]: new TypeError("fetch failed"),
+      }),
+    );
+    await expect(source.scrape(window)).rejects.toThrow(/2\/12 detail pages failed/);
+  });
+
+  it("fails when most detail pages lose their Event JSON-LD", async () => {
+    const source = createJdsSource(fakeFetch({ [dayUrl(window.today)]: fixture, ...detailsFor(fixture, fixture) }));
+    await expect(source.scrape(window)).rejects.toThrow(/4\/4 detail pages have no Event JSON-LD/);
+  });
+
+  it("keeps cards whose detail page is gone or has no Event without counting them as failures", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const dayPage = dayPageWithCopies(3);
+    const [, vikings, , expo] = listed;
+    const source = createJdsSource(
+      fakeFetch({
+        [dayUrl(window.today)]: dayPage,
+        ...detailsFor(dayPage, expoDetail),
+        [quevilly.url]: 404,
+        [marche.url]: 410,
+        [vikings.url]: fixture,
+        [expo.url]: 500,
+      }),
+    );
+    const events = await source.scrape(window);
+
+    expect(events.find((e) => e.url === quevilly.url)).toEqual(quevilly);
+    expect(events.find((e) => e.url === vikings.url)).toEqual(vikings);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("3 detail page(s) gone or without an Event"), expect.any(Array));
+  });
+
+  it("keeps the day-list data of the cards left when the detail time budget runs out", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const source = createJdsSource(fakeFetch({ [dayUrl(window.today)]: fixture, ...detailsFor(fixture, expoDetail) }), {
+      detailBudgetMs: 0,
+    });
+    expect(await source.scrape(window)).toEqual(listed);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("time budget"));
+  });
+
+  it("gives an event the same id whether its detail page answers or not", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const dayPage = dayPageWithCopies(3);
+    const pages = { [dayUrl(window.today)]: dayPage, ...detailsFor(dayPage, expoDetail) };
+    const ids = async (pages: Record<string, Page>) => {
+      const raw = await createJdsSource(fakeFetch(pages)).scrape(window);
+      return mergeEvents(raw, new Map()).find((e) => e.urls.includes(marche.url))?.id;
+    };
+    const withDetail = await ids(pages);
+    const withoutDetail = await ids({ ...pages, [marche.url]: 404 });
+
+    expect(withDetail).toBeDefined();
+    expect(withDetail).toBe(withoutDetail);
   });
 });

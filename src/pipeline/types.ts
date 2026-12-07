@@ -19,6 +19,11 @@ export interface RawEvent {
   sessions?: Session[];
   sessions_until?: string;
   continuous?: boolean;
+  /**
+   * Place and last day the id is built from, when not `location` and the end: JDS keeps those of its
+   * day list, so a detail page answering or failing does not change the id (ICS UID).
+   */
+  id_basis?: { location: string; end: string };
 }
 
 /** Event after merge, still pointing at the source's image. */
