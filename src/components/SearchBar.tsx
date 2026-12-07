@@ -1,23 +1,25 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 interface Props {
   value: string;
   onChange: (value: string) => void;
+  /** Opened by the user. A non-empty value also expands the field (a search restored from the URL). */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }
 
 /** A search button in the header that expands into a field. */
-export default function SearchBar({ value, onChange }: Props) {
-  const [open, setOpen] = useState(false);
+export default function SearchBar({ value, onChange, open, onOpenChange }: Props) {
   // Closing unmounts the field; focus goes back to the search button instead of <body>.
   const returnFocus = useRef(false);
   const expanded = open || value !== "";
 
   const close = () => {
     onChange("");
-    setOpen(false);
+    onOpenChange(false);
     returnFocus.current = true;
   };
 
@@ -32,7 +34,7 @@ export default function SearchBar({ value, onChange }: Props) {
         }}
         type="button"
         aria-label="Rechercher un événement ou un lieu"
-        onClick={() => setOpen(true)}
+        onClick={() => onOpenChange(true)}
         className="grid size-11 shrink-0 place-items-center rounded-full border border-line text-ink transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
       >
         <Search className="size-5" aria-hidden />
@@ -46,6 +48,8 @@ export default function SearchBar({ value, onChange }: Props) {
       <input
         // Not when a URL search expanded it: a shared link must not grab focus and open the keyboard.
         autoFocus={open}
+        // Once edited, the field stays open when emptied, so deleting the last character keeps the keyboard up.
+        onFocus={() => onOpenChange(true)}
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}

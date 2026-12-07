@@ -50,6 +50,7 @@ export default function Magazine({ events, buildDay }: Props) {
   const [category, setCategory] = useState<Category | null>(null);
   const [free, setFree] = useState(false);
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const deferredQuery = useDeferredValue(query);
   const [paging, setPaging] = useState({ key: "", limit: PAGE_SIZE });
   const [selected, setSelected] = useState<Event | null>(null);
@@ -68,12 +69,18 @@ export default function Magazine({ events, buildDay }: Props) {
     setCategory(state.category);
     setFree(state.free);
     setQuery(state.query);
+    // A search cleared from outside (Back, logo, reset) collapses the field instead of leaving it open and empty.
+    if (!state.query) setSearchOpen(false);
     // Written at once with the other filters, so the change makes a single history entry.
     setUrlQuery(state.query);
   };
 
   // The page is static: the URL state is read after hydration, and again on Back/Forward.
-  const showUrl = useEffectEvent(() => applyUrlState(parseUrlState(window.location.search)));
+  const showUrl = useEffectEvent(() => {
+    // Back/Forward changes the filters: the detail opened over the previous ones is closed.
+    setOpen(false);
+    applyUrlState(parseUrlState(window.location.search));
+  });
   useEffect(() => {
     const restore = () => {
       showUrl();
@@ -202,7 +209,7 @@ export default function Magazine({ events, buildDay }: Props) {
         >
           Rouen<span className="text-accent">/</span>Sorties
         </Link>
-        <SearchBar value={query} onChange={setQuery} />
+        <SearchBar value={query} onChange={setQuery} open={searchOpen} onOpenChange={setSearchOpen} />
       </header>
 
       <div className="mt-3 space-y-3">
