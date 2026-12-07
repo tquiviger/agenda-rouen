@@ -7,6 +7,7 @@ import {
   formatOngoing,
   formatTimeAndMoreDates,
   isOngoing,
+  placeOn,
 } from "@/lib/agenda";
 import type { Event } from "@/lib/types";
 
@@ -20,6 +21,7 @@ interface Props {
 
 /** The featured event at the top of a tab. */
 export function HeroCard({ event, today, from, onOpen }: Props) {
+  const { location } = placeOn(event, effectiveDay(event, from));
   return (
     <button
       type="button"
@@ -38,7 +40,7 @@ export function HeroCard({ event, today, from, onOpen }: Props) {
       <div className="flex flex-col gap-2 lg:pb-4">
         <span className="label-caps text-[13px] text-accent">{formatKicker(event, today, from)}</span>
         <h2 className="headline text-[2.5rem] sm:text-6xl">{event.title}</h2>
-        {event.location && <span className="text-[15px] text-ink-3 sm:text-base">{event.location}</span>}
+        {location && <span className="text-[15px] text-ink-3 sm:text-base">{location}</span>}
       </div>
     </button>
   );
@@ -71,7 +73,7 @@ export function EventRow({ event, today, from, onOpen }: Props) {
   const day = effectiveDay(event, from);
   const long = isOngoing(event, today);
   const when = long ? formatOngoing(event, today) : formatTimeAndMoreDates(event, today, day);
-  const meta = [when, event.location].filter(Boolean).join(" · ");
+  const meta = [when, placeOn(event, day).location].filter(Boolean).join(" · ");
   return (
     <li className="cv-auto border-b border-line-soft">
       <button

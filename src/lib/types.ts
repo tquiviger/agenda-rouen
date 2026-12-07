@@ -17,6 +17,16 @@ export interface Session {
   end: string;
   /** Day `end` falls on, only when it differs from `date` (kept off same-day sessions to spare page weight). */
   end_date?: string;
+  /** Place of a series session held elsewhere than the event's `location`, kept off the others to spare page weight. */
+  location?: string;
+  /** Address of that place, "" when the source gives none; set only with `location`. */
+  address?: string;
+}
+
+/** Where an event or one of its sessions takes place. */
+export interface Place {
+  location: string;
+  address: string;
 }
 
 export interface Event {

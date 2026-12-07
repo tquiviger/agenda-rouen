@@ -139,6 +139,17 @@ describe("buildIcs", () => {
       expect(buildIcs(e, new Date("2026-12-10T10:00:00Z"))).toContain("DTSTART;VALUE=DATE:20261216");
     });
 
+    it("exports the next session of a series over several places at that session's place", () => {
+      const e = withSessions([
+        { date: "2026-12-05", start: "14:00", end: "14:45" },
+        { date: "2026-12-10", start: "15:45", end: "16:30", location: "Bibliothèque Amélie-Bosquet", address: "21, rue des Capucins, 76000 Rouen" },
+      ]);
+      const unfolded = buildIcs(e, NOW).replaceAll("\r\n ", "");
+      expect(unfolded).toContain("LOCATION:Bibliothèque Amélie-Bosquet\\, 21\\, rue des Capucins\\, 76000 Rouen");
+      const atEventPlace = withSessions([{ date: "2026-12-10", start: "14:00", end: "14:45" }]);
+      expect(buildIcs(atEventPlace, NOW)).toContain("LOCATION:Le 106\\, Quai Jean de Béthencourt\\, Rouen");
+    });
+
     it("falls back to the rest of the date range, from today, once every session has ended", () => {
       const ics = buildIcs(withSessions([{ date: "2026-12-05", start: "15:00", end: "16:00" }]), NOW);
       expect(ics).toContain("DTSTART;VALUE=DATE:20261209");

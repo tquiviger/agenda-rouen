@@ -3,7 +3,7 @@
 import { CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import EventImage from "@/components/EventImage";
-import { formatNextDates, formatTodayStatus, formatWhen } from "@/lib/agenda";
+import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
 import { buildIcs } from "@/lib/ics";
 import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
@@ -66,7 +66,8 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
   const mainUrl = event.urls[0];
   const status = formatTodayStatus(event, today);
   const nextDates = formatNextDates(event, today);
-  const place = [event.location, event.address].filter(Boolean).join(", ");
+  const { location, address } = placeOn(event, effectiveDay(event, today));
+  const place = [location, address].filter(Boolean).join(", ");
   const mapsUrl = place
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.includes("Rouen") ? place : `${place}, Rouen`)}`
     : null;
@@ -134,12 +135,10 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
             )}
             {status && <span className="block text-ink-2">{status}</span>}
           </DetailRow>
-          {event.location && (
+          {location && (
             <DetailRow icon={<MapPin className="size-[1.125rem]" aria-hidden />} label="Lieu">
-              <span className="font-medium text-ink">{event.location}</span>
-              {event.address && event.address !== event.location && (
-                <span className="block text-ink-3">{event.address}</span>
-              )}
+              <span className="font-medium text-ink">{location}</span>
+              {address && address !== location && <span className="block text-ink-3">{address}</span>}
             </DetailRow>
           )}
         </dl>
