@@ -13,6 +13,7 @@ import {
   limitSections,
   mondayOf,
   normalizeText,
+  savedEvents,
   placeOn,
   sundayOf,
   upcomingEvents,
@@ -186,6 +187,61 @@ describe("buildTab", () => {
     const tab = buildTab([...all, sport], "weekend", { ...NO_FILTER, category: "sport" as const }, TODAY);
     expect(titles(tab.featured)).toEqual(["Match"]);
     expect(tab.sections).toEqual([]);
+  });
+});
+
+describe("Mes sorties", () => {
+  const sessions = (dates: [string, string, string][]) =>
+    dates.map(([date, start, end]) => ({ date, start, end }));
+
+  it("lists the kept events only, by date then time, past ones left out", () => {
+    const later = event({ id: "later", title: "Plus tard", date_start: "2026-12-20" });
+    const evening = event({ id: "evening", title: "Ce soir", time: "20:00" });
+    const morning = event({ id: "morning", title: "Ce matin", time: "10:00" });
+    const expo = event({ id: "expo", title: "Expo", date_start: "2026-11-01", date_end: "2027-01-31" });
+    const past = event({ id: "past", title: "Passé", date_start: "2026-12-01" });
+    const notKept = event({ id: "other", title: "Pas gardé" });
+    const ids = new Set(["later", "evening", "morning", "expo", "past", "gone"]);
+    expect(titles(savedEvents([later, evening, morning, expo, past, notKept], ids, NO_FILTER, TODAY))).toEqual([
+      "Ce matin",
+      "Ce soir",
+      "Expo",
+      "Plus tard",
+    ]);
+  });
+
+  it("leaves out what is over today, and dates an event with sessions by its next session", () => {
+    const done = event({ id: "done", title: "Fini", time: "09:00" });
+    const atelier = event({
+      id: "atelier",
+      title: "Atelier",
+      date_start: "2026-12-09",
+      date_end: "2026-12-16",
+      continuous: false,
+      sessions: sessions([
+        ["2026-12-09", "09:00", "10:00"],
+        ["2026-12-16", "09:00", "10:00"],
+      ]),
+    });
+    const tomorrow = event({ id: "tomorrow", title: "Demain", date_start: "2026-12-10" });
+    const ids = new Set(["done", "atelier", "tomorrow"]);
+    expect(titles(savedEvents([done, atelier, tomorrow], ids, NO_FILTER, TODAY, "12:00"))).toEqual(["Demain", "Atelier"]);
+  });
+
+  it("applies the filters", () => {
+    const free = event({ id: "free", title: "Gratuit", free: true });
+    const priced = event({ id: "priced", title: "Payant", free: false });
+    const ids = new Set(["free", "priced"]);
+    expect(titles(savedEvents([free, priced], ids, { ...NO_FILTER, free: true }, TODAY))).toEqual(["Gratuit"]);
+  });
+
+  it("is a tab with a single list and no cover", () => {
+    const kept = event({ id: "kept", title: "Gardé", image_id: "img" });
+    const content = buildTab([kept, event()], "saved", NO_FILTER, TODAY, "", new Set(["kept"]));
+    expect(content.featured).toEqual([]);
+    expect(content.total).toBe(1);
+    expect(content.sections).toEqual([{ id: "saved", title: "Mes sorties", events: [kept], from: TODAY }]);
+    expect(buildTab([kept], "saved", NO_FILTER, TODAY).sections).toEqual([]);
   });
 });
 
