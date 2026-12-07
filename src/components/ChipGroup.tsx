@@ -5,6 +5,8 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 export interface ChipOption<T> {
   value: T;
   label: ReactNode;
+  /** Tabs only: sized to its label instead of sharing the width with the others (an icon tab). */
+  narrow?: boolean;
 }
 
 interface Props<T> {
@@ -50,7 +52,7 @@ export default function ChipGroup<T>({ label, options, value, onChange, variant,
       role={tabs ? "tablist" : "radiogroup"}
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={tabs ? "grid grid-cols-4 gap-1 rounded-full bg-surface p-1 sm:inline-grid sm:min-w-[32rem]" : "flex gap-2"}
+      className={tabs ? "flex gap-1 rounded-full bg-surface p-1 sm:inline-flex sm:min-w-[40rem]" : "flex gap-2"}
     >
       {options.map((option, i) => {
         const selected = i === selectedIndex;
@@ -70,9 +72,9 @@ export default function ChipGroup<T>({ label, options, value, onChange, variant,
             onClick={() => onChange(option.value)}
             className={
               tabs
-                ? `h-11 whitespace-nowrap rounded-full px-1 text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:text-sm ${
-                    selected ? "bg-accent text-accent-ink" : "text-ink hover:bg-surface-2"
-                  }`
+                ? `inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:text-sm ${
+                    option.narrow ? "shrink-0 px-3.5" : "flex-1 basis-0 px-1"
+                  } ${selected ? "bg-accent text-accent-ink" : "text-ink hover:bg-surface-2"}`
                 : chipClass(selected ? "border-ink bg-ink text-bg" : "")
             }
           >

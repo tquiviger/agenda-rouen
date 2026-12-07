@@ -1,15 +1,28 @@
 "use client";
 
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, CalendarPlus, ChevronDown, Star } from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
 import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
 import SearchBar from "@/components/SearchBar";
-import { buildTab, eventAt, formatShortDate, limitSections, TABS, upcomingSummary, type Tab } from "@/lib/agenda";
+import {
+  buildTab,
+  eventAt,
+  formatShortDate,
+  limitSections,
+  savedEvents,
+  TABS,
+  upcomingSummary,
+  type Filters,
+  type Tab,
+} from "@/lib/agenda";
+import { downloadIcs } from "@/lib/download";
+import { buildCalendar } from "@/lib/ics";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Event } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
+import { toggleSavedEvent, useSaved } from "@/lib/use-saved";
 
 const PAGE_SIZE = 20;
 
@@ -18,7 +31,10 @@ const PERIOD_LABELS: Record<Tab, string> = {
   weekend: "ce week-end",
   upcoming: "dans les semaines suivantes",
   ongoing: "en cours",
+  saved: "dans Mes sorties",
 };
+
+const NO_FILTERS: Filters = { category: null, query: "", free: false };
 
 interface Props {
   events: Event[];
@@ -36,19 +52,42 @@ export default function Magazine({ events, buildDay }: Props) {
   const [selected, setSelected] = useState<Event | null>(null);
   const [open, setOpen] = useState(false);
 
+  const saved = useSaved(events, today);
+  const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
+  // Every kept event still ahead, whatever the filters: the tab count and the export.
+  const allSaved = useMemo(() => savedEvents(events, savedIds, NO_FILTERS, today, time), [events, savedIds, today, time]);
+
   const filters = useMemo(() => ({ category, query: deferredQuery, free }), [category, deferredQuery, free]);
-  const content = useMemo(() => buildTab(events, tab, filters, today, time), [events, tab, filters, today, time]);
+  const content = useMemo(
+    () => buildTab(events, tab, filters, today, time, savedIds),
+    [events, tab, filters, today, time, savedIds],
+  );
   const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
-    const all = buildTab(events, tab, { ...filters, category: null }, today, time);
+    const all = buildTab(events, tab, { ...filters, category: null }, today, time, savedIds);
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
-  }, [events, tab, filters, today, time]);
+  }, [events, tab, filters, today, time, savedIds]);
 
   const filterKey = `${tab}|${JSON.stringify(filters)}|${today}`;
   const limit = paging.key === filterKey ? paging.limit : PAGE_SIZE;
   const visible = limitSections(content.sections, limit);
   const [hero, ...carousel] = content.featured;
+
+  const tabOptions: ChipOption<Tab>[] = [
+    ...TABS,
+    {
+      value: "saved",
+      narrow: true,
+      label: (
+        <>
+          <Star className={`size-4 ${tab === "saved" ? "fill-current" : ""}`} aria-hidden />
+          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Mes sorties</span>
+          {allSaved.length > 0 && <span className="tabular-nums">{allSaved.length}</span>}
+        </>
+      ),
+    },
+  ];
 
   const categoryOptions: ChipOption<Category | null>[] = [
     { value: null, label: "Tout" },
@@ -66,6 +105,8 @@ export default function Magazine({ events, buildDay }: Props) {
     setSelected(event);
     setOpen(true);
   };
+
+  const cardProps = (event: Event) => ({ onOpen: openEvent, saved: event.id in saved, onToggleSave: toggleSavedEvent });
 
   const searchTerm = deferredQuery.trim();
   const hasContent = content.featured.length > 0 || content.sections.length > 0;
@@ -87,7 +128,7 @@ export default function Magazine({ events, buildDay }: Props) {
         <ChipGroup
           variant="tabs"
           label="Période"
-          options={TABS}
+          options={tabOptions}
           value={tab}
           onChange={setTab}
           idPrefix="period-tab"
@@ -127,11 +168,36 @@ export default function Magazine({ events, buildDay }: Props) {
           </p>
         )}
 
-        {!hero && hasContent && (
+        {tab === "saved" && allSaved.length > 0 && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-ink-3">
+              {allSaved.length} sortie{allSaved.length > 1 ? "s" : ""} gardée{allSaved.length > 1 ? "s" : ""} sur cet appareil
+            </p>
+            <button
+              type="button"
+              onClick={() => downloadIcs(buildCalendar(allSaved), "mes-sorties")}
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <CalendarPlus className="size-4" aria-hidden />
+              Tout ajouter à l&apos;agenda
+            </button>
+          </div>
+        )}
+
+        {!hero && hasContent && tab !== "saved" && (
           <p className="mt-6 text-ink-2">{emptyLabel}.</p>
         )}
 
-        {!hasContent && (
+        {!hasContent && tab === "saved" && allSaved.length === 0 && (
+          <div className="flex flex-col items-start gap-3 py-14">
+            <p className="headline max-w-md text-3xl">Aucune sortie gardée</p>
+            <p className="max-w-md text-ink-2">
+              Touchez l&apos;étoile d&apos;une sortie pour la retrouver ici et l&apos;ajouter à votre agenda.
+            </p>
+          </div>
+        )}
+
+        {!hasContent && (tab !== "saved" || allSaved.length > 0) && (
           <div className="flex flex-col items-start gap-4 py-14">
             <p className="headline max-w-md text-3xl">{emptyLabel}</p>
             {filtered && (
@@ -152,7 +218,7 @@ export default function Magazine({ events, buildDay }: Props) {
 
         {hero && (
           <div className="mt-5 sm:mt-8">
-            <HeroCard key={hero.id} event={hero} today={today} from={content.featuredFrom} onOpen={openEvent} />
+            <HeroCard key={hero.id} event={hero} today={today} from={content.featuredFrom} {...cardProps(hero)} />
           </div>
         )}
 
@@ -163,7 +229,7 @@ export default function Magazine({ events, buildDay }: Props) {
             </h2>
             <div className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-8 sm:scroll-px-8 sm:gap-5 sm:px-8">
               {carousel.map((event) => (
-                <CarouselCard key={event.id} event={event} today={today} from={content.featuredFrom} onOpen={openEvent} />
+                <CarouselCard key={event.id} event={event} today={today} from={content.featuredFrom} {...cardProps(event)} />
               ))}
             </div>
           </section>
@@ -176,7 +242,7 @@ export default function Magazine({ events, buildDay }: Props) {
             </h2>
             <ul className="grid lg:grid-cols-2 lg:gap-x-10">
               {section.events.map((event) => (
-                <EventRow key={event.id} event={event} today={today} from={section.from} onOpen={openEvent} />
+                <EventRow key={event.id} event={event} today={today} from={section.from} {...cardProps(event)} />
               ))}
             </ul>
           </section>
@@ -195,7 +261,7 @@ export default function Magazine({ events, buildDay }: Props) {
           </div>
         )}
 
-        {tab !== "upcoming" && upcoming.lastDay && (
+        {tab !== "upcoming" && tab !== "saved" && upcoming.lastDay && (
           <button
             type="button"
             onClick={() => {
@@ -215,7 +281,14 @@ export default function Magazine({ events, buildDay }: Props) {
         )}
       </div>
 
-      <EventModal event={shown} open={open} today={today} onClose={() => setOpen(false)} />
+      <EventModal
+        event={shown}
+        open={open}
+        today={today}
+        onClose={() => setOpen(false)}
+        saved={!!shown && shown.id in saved}
+        onToggleSave={toggleSavedEvent}
+      />
     </>
   );
 }

@@ -1,9 +1,10 @@
 "use client";
 
-import { CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, X } from "lucide-react";
+import { CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, Star, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import EventImage from "@/components/EventImage";
 import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
+import { downloadIcs, slugify } from "@/lib/download";
 import { buildIcs } from "@/lib/ics";
 import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
@@ -12,6 +13,9 @@ interface Props {
   open: boolean;
   today: string;
   onClose: () => void;
+  /** Kept in "Mes sorties". */
+  saved: boolean;
+  onToggleSave: (event: Event) => void;
 }
 
 const hostname = (url: string) => {
@@ -22,23 +26,11 @@ const hostname = (url: string) => {
   }
 };
 
-function slugify(text: string): string {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
-}
-
-function downloadIcs(event: Event) {
-  const blob = new Blob([buildIcs(event)], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement("a"), { href: url, download: `${slugify(event.title)}.ics` });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 /**
  * Native <dialog>: focus trap, Escape and inert background come from the browser.
  * `event` stays set while closing so the exit transition still has content.
  */
-export default function EventModal({ event, open, today, onClose }: Props) {
+export default function EventModal({ event, open, today, onClose, saved, onToggleSave }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -56,12 +48,14 @@ export default function EventModal({ event, open, today, onClose }: Props) {
       aria-labelledby="event-dialog-title"
       className="event-dialog overflow-y-auto overscroll-contain bg-surface p-0 text-ink shadow-2xl backdrop:bg-transparent"
     >
-      {event && <EventDetails key={event.id} event={event} today={today} onClose={onClose} />}
+      {event && (
+        <EventDetails key={event.id} event={event} today={today} onClose={onClose} saved={saved} onToggleSave={onToggleSave} />
+      )}
     </dialog>
   );
 }
 
-function EventDetails({ event, today, onClose }: { event: Event; today: string; onClose: () => void }) {
+function EventDetails({ event, today, onClose, saved, onToggleSave }: Omit<Props, "event" | "open"> & { event: Event }) {
   const [shareState, setShareState] = useState<"idle" | "copied" | "failed">("idle");
   const mainUrl = event.urls[0];
   const status = formatTodayStatus(event, today);
@@ -158,7 +152,17 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
             </a>
           )}
           <div className="flex gap-2 *:flex-1">
-            <ActionButton onClick={() => downloadIcs(event)} icon={<CalendarPlus className="size-5" aria-hidden />}>
+            <ActionButton
+              onClick={() => onToggleSave(event)}
+              pressed={saved}
+              icon={<Star className={`size-5 ${saved ? "fill-accent text-accent" : ""}`} aria-hidden />}
+            >
+              Garder
+            </ActionButton>
+            <ActionButton
+              onClick={() => downloadIcs(buildIcs(event), slugify(event.title))}
+              icon={<CalendarPlus className="size-5" aria-hidden />}
+            >
               Agenda
             </ActionButton>
             {mapsUrl ? (
@@ -198,9 +202,17 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
 const ACTION_CLASS =
   "flex flex-col items-center justify-center gap-1 rounded-2xl bg-surface-2 py-3 text-xs font-medium text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
 
-function ActionButton({ onClick, icon, children }: { onClick: () => void; icon: ReactNode; children: ReactNode }) {
+interface ActionProps {
+  onClick: () => void;
+  icon: ReactNode;
+  children: ReactNode;
+  /** Toggle buttons only. */
+  pressed?: boolean;
+}
+
+function ActionButton({ onClick, icon, children, pressed }: ActionProps) {
   return (
-    <button type="button" onClick={onClick} className={ACTION_CLASS}>
+    <button type="button" onClick={onClick} aria-pressed={pressed} className={ACTION_CLASS}>
       {icon}
       {children}
     </button>
