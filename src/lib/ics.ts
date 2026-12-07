@@ -1,5 +1,6 @@
 import { addDays, parisOffset, parisToday } from "./dates";
 import { hasSessionDays, sessionPlace } from "./agenda";
+import { OVER_AFTER_MINUTES } from "./over";
 import type { Event, Place, Session } from "./types";
 
 const DEFAULT_DURATION_HOURS = 2;
@@ -35,6 +36,8 @@ const TIME = /^\d{2}:\d{2}$/;
 interface Slot {
   start: Date;
   finish: Date;
+  /** First instant the slot counts as over; keep in step with `isOverAt`, which the page applies to the minute. */
+  over: Date;
 }
 
 /**
@@ -46,10 +49,15 @@ function timedSlot(day: string, startTime: string, endTime = "", endDate?: strin
   try {
     const start = new Date(`${day}T${startTime}:00${parisOffset(day, startTime)}`);
     if (!TIME.test(endTime) || (!endDate && endTime === startTime)) {
-      return { start, finish: new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000) };
+      const finish = new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000);
+      const nextDay = addDays(day, 1);
+      const midnight = new Date(`${nextDay}T00:00:00${parisOffset(nextDay, "00:00")}`);
+      const afterStart = new Date(start.getTime() + (OVER_AFTER_MINUTES + 1) * 60_000);
+      return { start, finish, over: afterStart < midnight ? afterStart : midnight };
     }
     const endDay = endDate ?? (endTime < startTime ? addDays(day, 1) : day);
-    return { start, finish: new Date(`${endDay}T${endTime}:00${parisOffset(endDay, endTime)}`) };
+    const finish = new Date(`${endDay}T${endTime}:00${parisOffset(endDay, endTime)}`);
+    return { start, finish, over: finish };
   } catch {
     // Intl "longOffset" throws a RangeError on Safari < 15.4.
     return null;
@@ -78,7 +86,7 @@ const sessionExport = (event: Event, session: Session, slot: Slot | null): Expor
   place: sessionPlace(event, session),
 });
 
-/** The first session that has not ended at `now`; relies on sessions being sorted, as the pipeline writes them. */
+/** The first session not over at `now` (the rule the page applies, see `isOverAt`); relies on sessions being sorted, as the pipeline writes them. */
 function nextSessionExport(event: Event, now: Date): Export | null {
   if (!hasSessionDays(event)) return null;
   const today = parisToday(now);
@@ -88,7 +96,7 @@ function nextSessionExport(event: Event, now: Date): Export | null {
       continue;
     }
     const slot = timedSlot(s.date, s.start, s.end, s.end_date);
-    if (slot && slot.finish > now) return sessionExport(event, s, slot);
+    if (slot && now < slot.over) return sessionExport(event, s, slot);
   }
   return null;
 }

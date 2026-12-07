@@ -3,6 +3,13 @@ export function parisToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
 }
 
+const PARIS_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Now in Europe/Paris to the minute, as "YYYY-MM-DDTHH:MM". */
+export function parisNow(now: Date = new Date()): string {
+  return `${parisToday(now)}T${PARIS_TIME.format(now)}`;
+}
+
 export function addDays(isoDate: string, days: number): string {
   const d = new Date(`${isoDate}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);

@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { addDays, isoDatePart, parisOffset, parisToday, parseFrDate } from "./dates";
+import { addDays, isoDatePart, parisNow, parisOffset, parisToday, parseFrDate } from "./dates";
 
 describe("dates", () => {
   it("computes today in Paris, not UTC", () => {
     expect(parisToday(new Date("2026-12-07T23:30:00Z"))).toBe("2026-12-08");
     expect(parisToday(new Date("2026-07-07T21:30:00Z"))).toBe("2026-07-07");
+  });
+
+  it("gives now in Paris as a day and a 24-hour time", () => {
+    expect(parisNow(new Date("2026-12-07T23:05:00Z"))).toBe("2026-12-08T00:05");
+    expect(parisNow(new Date("2026-07-07T11:30:59Z"))).toBe("2026-07-07T13:30");
   });
 
   it("adds days across month and year boundaries", () => {

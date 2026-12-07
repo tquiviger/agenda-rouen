@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildTab,
   effectiveDay,
+  eventAt,
   FEATURED_COUNT,
   formatKicker,
   formatNextDates,
@@ -386,6 +387,123 @@ describe("events with sessions", () => {
     const later = event({ title: "Réveillon", date_start: "2026-12-22" });
     expect(upcomingSummary([nuitsPolaires(), later], NO_FILTER, TODAY)).toEqual({ count: 2, lastDay: "2026-12-22" });
     expect(upcomingSummary([], NO_FILTER, TODAY)).toEqual({ count: 0, lastDay: null });
+  });
+});
+
+describe("what is already over in Aujourd'hui", () => {
+  const featuredAt = (events: Event[], time: string, tab: Tab = "today") =>
+    titles(buildTab(events, tab, NO_FILTER, TODAY, time).featured);
+
+  it("hides a 10:00 event at 12:00, an hour after its start when its end is unknown", () => {
+    const atelier = event({ title: "Atelier", time: "10:00" });
+    expect(featuredAt([atelier], "11:00")).toEqual(["Atelier"]);
+    expect(featuredAt([atelier], "11:01")).toEqual([]);
+    expect(featuredAt([atelier], "12:00")).toEqual([]);
+    expect(buildTab([atelier], "today", NO_FILTER, TODAY, "12:00").sections).toEqual([]);
+  });
+
+  it("hides an event with a single timing after its end", () => {
+    const film = event({ title: "Avant-première", time: "20:15", sessions: [{ date: TODAY, start: "20:15", end: "23:15" }] });
+    expect(featuredAt([film], "23:00")).toEqual(["Avant-première"]);
+    expect(featuredAt([film], "23:15")).toEqual([]);
+  });
+
+  it("takes the end of its single session today whatever its start (merged sources)", () => {
+    const merged = event({ title: "Concert", time: "20:00", sessions: [{ date: TODAY, start: "20:30", end: "23:30" }] });
+    expect(featuredAt([merged], "22:00")).toEqual(["Concert"]);
+    expect(featuredAt([merged], "23:30")).toEqual([]);
+    const noTime = event({ title: "Concert", sessions: [{ date: TODAY, start: "20:30", end: "23:30" }] });
+    expect(featuredAt([noTime], "23:30")).toEqual([]);
+  });
+
+  it("gives the detail the event as it stands now", () => {
+    const e = event({
+      title: "Les Nuits Polaires",
+      date_start: "2026-12-01",
+      date_end: "2026-12-19",
+      continuous: false,
+      sessions: [
+        { date: TODAY, start: "15:00", end: "16:00" },
+        { date: TODAY, start: "19:00", end: "20:00" },
+      ],
+    });
+    expect(eventAt([e], e.id, TODAY, "14:00")?.sessions).toHaveLength(2);
+    expect(eventAt([e], e.id, TODAY, "17:00")?.sessions).toEqual([{ date: TODAY, start: "19:00", end: "20:00" }]);
+    expect(eventAt([e], e.id, TODAY, "21:00")).toBeNull();
+    expect(eventAt([e], "unknown", TODAY, "14:00")).toBeNull();
+  });
+
+  it("hides nothing without a time (the prerendered page)", () => {
+    expect(featuredAt([event({ title: "Atelier", time: "10:00" })], "")).toEqual(["Atelier"]);
+  });
+
+  it("keeps events without a time and events over several days", () => {
+    const untimed = event({ title: "Sans heure" });
+    const festival = event({ title: "Festival", date_start: "2026-12-08", date_end: "2026-12-10", time: "10:00" });
+    expect(featuredAt([untimed, festival], "23:00")).toEqual(["Festival", "Sans heure"]);
+  });
+
+  it("leaves Week-end too once over, on a Saturday", () => {
+    const saturday = "2026-12-12";
+    const morning = event({ title: "Marché", date_start: saturday, time: "09:00" });
+    const sunday = event({ title: "Brocante", date_start: "2026-12-13", time: "09:00" });
+    expect(titles(buildTab([morning, sunday], "weekend", NO_FILTER, saturday, "15:00").featured)).toEqual(["Brocante"]);
+  });
+
+  describe("events with sessions", () => {
+    const withSessions = (sessions: Session[]) =>
+      event({ title: "Les Nuits Polaires", date_start: "2026-12-01", date_end: "2026-12-19", continuous: false, sessions });
+    const nuitsPolaires = () =>
+      withSessions([
+        { date: TODAY, start: "15:00", end: "16:00" },
+        { date: TODAY, start: "19:00", end: "20:00" },
+        { date: "2026-12-12", start: "11:00", end: "12:00" },
+      ]);
+
+    it("stays while a session is left today, shown at that session's time", () => {
+      const [shown] = buildTab([nuitsPolaires()], "today", NO_FILTER, TODAY, "16:00").featured;
+      expect(formatKicker(shown, TODAY)).toBe("Aujourd'hui · 19h00 · +1 date");
+      expect(formatTimeAndMoreDates(shown, TODAY, TODAY)).toBe("19h00 · +1 date");
+    });
+
+    it("lists today's next session first in the detail, as the calendar export does", () => {
+      const [shown] = buildTab([nuitsPolaires()], "today", NO_FILTER, TODAY, "16:00").featured;
+      expect(formatNextDates(shown, TODAY).dates).toEqual(["mer. 9 déc. · 19h00", "sam. 12 déc. · 11h00"]);
+    });
+
+    it("leaves Aujourd'hui once today's sessions are over, for its next session day later this week", () => {
+      const tab = buildTab([nuitsPolaires()], "today", NO_FILTER, TODAY, "20:00");
+      expect(tab.featured).toEqual([]);
+      expect(tab.sections.map((s) => [s.title, titles(s.events)])).toEqual([["Plus tard cette semaine", ["Les Nuits Polaires"]]]);
+      expect(formatKicker(tab.sections[0].events[0], TODAY, tab.sections[0].from)).toBe("Sam 12 · 11h00");
+      expect(featuredAt([nuitsPolaires()], "20:00", "weekend")).toEqual(["Les Nuits Polaires"]);
+    });
+
+    it("disappears once its last session is over", () => {
+      const lastDay = withSessions([{ date: TODAY, start: "15:00", end: "16:00" }]);
+      expect(buildTab([lastDay], "today", NO_FILTER, TODAY, "16:30")).toMatchObject({ featured: [], sections: [] });
+    });
+
+    it("judges a session without an end an hour after its start, and keeps untimed and overnight ones", () => {
+      const noEnd = withSessions([{ date: TODAY, start: "15:00", end: "" }]);
+      expect(featuredAt([noEnd], "16:00")).toEqual(["Les Nuits Polaires"]);
+      expect(featuredAt([noEnd], "16:01")).toEqual([]);
+      expect(featuredAt([withSessions([{ date: TODAY, start: "", end: "" }])], "23:00")).toEqual(["Les Nuits Polaires"]);
+      expect(featuredAt([withSessions([{ date: TODAY, start: "22:00", end: "02:00" }])], "23:30")).toEqual(["Les Nuits Polaires"]);
+      const severalDays = withSessions([{ date: TODAY, start: "10:00", end: "09:00", end_date: "2026-12-11" }]);
+      expect(featuredAt([severalDays], "23:30")).toEqual(["Les Nuits Polaires"]);
+    });
+  });
+
+  it("keeps continuous events in En cours", () => {
+    const expo = event({
+      title: "S'emparer du paysage",
+      date_start: "2026-11-02",
+      date_end: TODAY,
+      continuous: true,
+      sessions: [{ date: TODAY, start: "08:45", end: "17:00" }],
+    });
+    expect(featuredAt([expo], "18:00", "ongoing")).toEqual(["S'emparer du paysage"]);
   });
 });
 

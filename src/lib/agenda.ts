@@ -1,5 +1,6 @@
 import { isSpreadOut } from "./continuity";
 import { addDays, daysBetween } from "./dates";
+import { isOverAt } from "./over";
 import type { Category, Event, Place, Session } from "./types";
 
 /** Hero + carousel; the rest of a tab goes to a list section. */
@@ -81,12 +82,35 @@ export function normalizeText(text: string): string {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }
 
+/** What is left of an event at `time` on `today`, null once over. Without `time` (the prerendered page), nothing is over. */
+function remaining(e: Event, today: string, time: string): Event | null {
+  if (!time) return e;
+  if (hasSessionDays(e)) {
+    if (!e.sessions.some((s) => s.date === today && isOverAt(s, time))) return e;
+    const sessions = e.sessions.filter((s) => s.date !== today || !isOverAt(s, time));
+    return sessions.length ? { ...e, sessions } : null;
+  }
+  if (e.date_start !== today || endOf(e) !== today) return e;
+  // An event with a single session (no continuity flag) keeps it; merged with another source, its time may differ.
+  const slot = e.sessions?.find((s) => s.date === today) ?? { start: e.time, end: "" };
+  return isOverAt(slot, time) ? null : e;
+}
+
+/** The event `id` as it stands at `time` on `today` (for a detail left open), null when unknown or over. */
+export function eventAt(events: Event[], id: string, today: string, time: string): Event | null {
+  const e = events.find((x) => x.id === id);
+  return e ? remaining(e, today, time) : null;
+}
+
 const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? "") ?? []).join(" ");
 
-/** Not ended yet, and matching the category, the free filter and the search query. */
-export function visibleEvents(events: Event[], filters: Filters, today: string): Event[] {
+/**
+ * Not ended yet, and matching the category, the free filter and the search query. With `time` ("HH:MM", Paris),
+ * today's events and sessions already over are left out (see `remaining`).
+ */
+export function visibleEvents(events: Event[], filters: Filters, today: string, time = ""): Event[] {
   const query = normalizeText(filters.query);
-  return events.filter(
+  return events.flatMap((e) => remaining(e, today, time) ?? []).filter(
     (e) =>
       endOf(e) >= today &&
       (!filters.category || e.category === filters.category) &&
@@ -152,9 +176,9 @@ const byEndDate = (a: Event, b: Event) => endOf(a).localeCompare(endOf(b)) || a.
 export const upcomingFrom = (today: string) => addDays(sundayOf(today), 1);
 
 /** What "À venir" shows: events with a session after this week, others starting after it (continuous ones included). */
-export function upcomingEvents(events: Event[], filters: Filters, today: string): Event[] {
+export function upcomingEvents(events: Event[], filters: Filters, today: string, time = ""): Event[] {
   const from = upcomingFrom(today);
-  return visibleEvents(events, filters, today)
+  return visibleEvents(events, filters, today, time)
     .filter((e) => (hasSessionDays(e) ? e.sessions.some((s) => s.date >= from) : e.date_start >= from))
     .sort(byDate(from));
 }
@@ -169,9 +193,14 @@ function upcomingDays(e: Event, from: string): string[] {
 const upcomingMondays = (e: Event, from: string) => new Set(upcomingDays(e, from).map(mondayOf));
 
 /** For the "following weeks" teaser: how many events "À venir" holds, and its last listed day. */
-export function upcomingSummary(events: Event[], filters: Filters, today: string): { count: number; lastDay: string | null } {
+export function upcomingSummary(
+  events: Event[],
+  filters: Filters,
+  today: string,
+  time = "",
+): { count: number; lastDay: string | null } {
   const from = upcomingFrom(today);
-  const list = upcomingEvents(events, filters, today);
+  const list = upcomingEvents(events, filters, today, time);
   const lastDay = list.flatMap((e) => upcomingDays(e, from)).sort().at(-1) ?? null;
   return { count: list.length, lastDay };
 }
@@ -206,8 +235,9 @@ export function withHeroFirst(list: Event[], preferred?: (e: Event) => boolean):
   return [list[pick], ...list.slice(0, pick), ...list.slice(pick + 1)];
 }
 
-export function buildTab(events: Event[], tab: Tab, filters: Filters, today: string): TabContent {
-  const visible = visibleEvents(events, filters, today);
+/** `time` is now in Paris ("HH:MM"): what is already over today is left out. */
+export function buildTab(events: Event[], tab: Tab, filters: Filters, today: string, time = ""): TabContent {
+  const visible = visibleEvents(events, filters, today, time);
   const sunday = sundayOf(today);
 
   if (tab === "ongoing") {
@@ -220,7 +250,7 @@ export function buildTab(events: Event[], tab: Tab, filters: Filters, today: str
 
   if (tab === "upcoming") {
     const from = upcomingFrom(today);
-    const list = upcomingEvents(events, filters, today);
+    const list = upcomingEvents(events, filters, today, time);
     const [first] = withHeroFirst(list);
     const heroWeek = first && mondayOf(effectiveDay(first, from));
     const byWeek = new Map<string, Event[]>();

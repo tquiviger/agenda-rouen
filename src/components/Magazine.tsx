@@ -7,9 +7,9 @@ import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
 import SearchBar from "@/components/SearchBar";
-import { buildTab, formatShortDate, limitSections, TABS, upcomingSummary, type Tab } from "@/lib/agenda";
+import { buildTab, eventAt, formatShortDate, limitSections, TABS, upcomingSummary, type Tab } from "@/lib/agenda";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Event } from "@/lib/types";
-import { useToday } from "@/lib/use-today";
+import { useNow } from "@/lib/use-now";
 
 const PAGE_SIZE = 20;
 
@@ -26,7 +26,7 @@ interface Props {
 }
 
 export default function Magazine({ events, buildDay }: Props) {
-  const today = useToday(buildDay);
+  const { today, time } = useNow(buildDay);
   const [tab, setTab] = useState<Tab>("today");
   const [category, setCategory] = useState<Category | null>(null);
   const [free, setFree] = useState(false);
@@ -37,13 +37,13 @@ export default function Magazine({ events, buildDay }: Props) {
   const [open, setOpen] = useState(false);
 
   const filters = useMemo(() => ({ category, query: deferredQuery, free }), [category, deferredQuery, free]);
-  const content = useMemo(() => buildTab(events, tab, filters, today), [events, tab, filters, today]);
-  const upcoming = useMemo(() => upcomingSummary(events, filters, today), [events, filters, today]);
+  const content = useMemo(() => buildTab(events, tab, filters, today, time), [events, tab, filters, today, time]);
+  const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
-    const all = buildTab(events, tab, { ...filters, category: null }, today);
+    const all = buildTab(events, tab, { ...filters, category: null }, today, time);
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
-  }, [events, tab, filters, today]);
+  }, [events, tab, filters, today, time]);
 
   const filterKey = `${tab}|${JSON.stringify(filters)}|${today}`;
   const limit = paging.key === filterKey ? paging.limit : PAGE_SIZE;
@@ -58,6 +58,9 @@ export default function Magazine({ events, buildDay }: Props) {
       label: CATEGORY_LABELS[c],
     })),
   ];
+
+  // A detail left open follows the clock; once the event is over it keeps what it showed.
+  const shown = selected && (eventAt(events, selected.id, today, time) ?? selected);
 
   const openEvent = (event: Event) => {
     setSelected(event);
@@ -212,7 +215,7 @@ export default function Magazine({ events, buildDay }: Props) {
         )}
       </div>
 
-      <EventModal event={selected} open={open} today={today} onClose={() => setOpen(false)} />
+      <EventModal event={shown} open={open} today={today} onClose={() => setOpen(false)} />
     </>
   );
 }
