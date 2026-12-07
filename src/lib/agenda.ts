@@ -63,8 +63,14 @@ export function isLongRunning(e: Event): boolean {
   return daysBetween(e.date_start, endOf(e)) > LONG_RUNNING_DAYS;
 }
 
-/** Long-running and already started: what the "En cours" tab lists. */
-export const isOngoing = (e: Event, today: string) => isLongRunning(e) && e.date_start <= today;
+/** The build's continuity flag (sources with sessions), else the duration rule (sources without). */
+export const isContinuous = (e: Event) => e.continuous ?? isLongRunning(e);
+
+/** Shown at the days of its sessions rather than over its whole date range. */
+const hasSessionDays = (e: Event) => !isContinuous(e) && !!e.sessions?.length;
+
+/** Continuous and already started: what the "En cours" tab lists. */
+export const isOngoing = (e: Event, today: string) => isContinuous(e) && e.date_start <= today;
 
 /** Lowercase, accents stripped: "Théâtre" matches "theatre". */
 export function normalizeText(text: string): string {
@@ -84,32 +90,63 @@ export function visibleEvents(events: Event[], filters: Filters, today: string):
 
 const overlaps = (e: Event, from: string, to: string) => e.date_start <= to && endOf(e) >= from;
 
-/** The day an event shows up under, given it is not listed before `from`. */
-export const effectiveDay = (e: Event, from: string) => (e.date_start < from ? from : e.date_start);
+/** The day an event shows up under in a list starting on `from`: its first session day from then on, else max(start, from). */
+export function effectiveDay(e: Event, from: string): string {
+  if (hasSessionDays(e)) {
+    const next = e.sessions!.find((s) => s.date >= from);
+    if (next) return next.date;
+  }
+  return e.date_start < from ? from : e.date_start;
+}
+
+/** "HH:MM" shown for an event on a given day: its first session that day, else its own time if single-day, else "". */
+export function timeOn(e: Event, day: string): string {
+  if (hasSessionDays(e)) return e.sessions!.find((s) => s.date === day)?.start ?? "";
+  return endOf(e) === e.date_start ? e.time : "";
+}
+
+/** "+2 dates": other session days from today on, counting days rather than sessions. "" when there are none. */
+export function formatMoreDates(e: Event, today: string, day: string): string {
+  if (!hasSessionDays(e)) return "";
+  const others = new Set(e.sessions!.filter((s) => s.date >= today && s.date !== day).map((s) => s.date)).size;
+  if (others === 0) return "";
+  return others === 1 ? "+1 date" : `+${others} dates`;
+}
 
 function byDate(from: string) {
-  return (a: Event, b: Event) =>
-    effectiveDay(a, from).localeCompare(effectiveDay(b, from)) ||
-    (a.time || "99").localeCompare(b.time || "99") ||
-    a.title.localeCompare(b.title, "fr");
+  return (a: Event, b: Event) => {
+    const dayA = effectiveDay(a, from);
+    const dayB = effectiveDay(b, from);
+    return (
+      dayA.localeCompare(dayB) ||
+      (timeOn(a, dayA) || "99").localeCompare(timeOn(b, dayB) || "99") ||
+      a.title.localeCompare(b.title, "fr")
+    );
+  };
 }
 
 const byEndDate = (a: Event, b: Event) => endOf(a).localeCompare(endOf(b)) || a.title.localeCompare(b.title, "fr");
 
-/** Events starting after the current week (long-running ones included), which "À venir" shows. */
+/** First day of "À venir": the Monday after the current week. */
+export const upcomingFrom = (today: string) => addDays(sundayOf(today), 1);
+
+/** What "À venir" shows: events with a session after this week, others starting after it (continuous ones included). */
 export function upcomingEvents(events: Event[], filters: Filters, today: string): Event[] {
-  const sunday = sundayOf(today);
+  const from = upcomingFrom(today);
   return visibleEvents(events, filters, today)
-    .filter((e) => e.date_start > sunday)
-    .sort(byDate(today));
+    .filter((e) => (hasSessionDays(e) ? e.sessions!.some((s) => s.date >= from) : e.date_start >= from))
+    .sort(byDate(from));
 }
 
 /**
- * Listed for a day range: short events overlapping it, and long-running ones opening in it
- * (once open, those live in "En cours").
+ * Listed for a day range: events with sessions on one of their session days, continuous ones on
+ * their opening day (once open, they live in "En cours"), others when they overlap it.
  */
-const listedIn = (e: Event, from: string, to: string) =>
-  isLongRunning(e) ? e.date_start >= from && e.date_start <= to : overlaps(e, from, to);
+function listedIn(e: Event, from: string, to: string): boolean {
+  if (hasSessionDays(e)) return e.sessions!.some((s) => s.date >= from && s.date <= to);
+  if (isContinuous(e)) return e.date_start >= from && e.date_start <= to;
+  return overlaps(e, from, to);
+}
 
 /** Categories that make a weak cover (recurring classes, misc). */
 const LOW_KEY_CATEGORIES = new Set<Category>(["ateliers", "autre"]);
@@ -139,20 +176,21 @@ export function buildTab(events: Event[], tab: Tab, filters: Filters, today: str
   }
 
   if (tab === "upcoming") {
+    const from = upcomingFrom(today);
     const list = upcomingEvents(events, filters, today);
     const [first, ...rest] = withHeroFirst(list);
     const byWeek = new Map<string, Event[]>();
     for (const e of rest) {
-      const monday = mondayOf(e.date_start);
+      const monday = mondayOf(effectiveDay(e, from));
       byWeek.set(monday, [...(byWeek.get(monday) ?? []), e]);
     }
     const sections = [...byWeek.entries()].map(([monday, weekEvents]) => ({
       id: `week-${monday}`,
       title: `Semaine du ${formatShortDate(monday, today)}`,
       events: weekEvents,
-      from: today,
+      from,
     }));
-    return { featured: first ? [first] : [], featuredFrom: today, sections, total: list.length };
+    return { featured: first ? [first] : [], featuredFrom: from, sections, total: list.length };
   }
 
   const { from, to } = tab === "today" ? { from: today, to: today } : weekendRange(today);
@@ -228,8 +266,8 @@ export function formatKicker(e: Event, today: string, from: string = today): str
   else if (day === addDays(today, 1)) label = "Demain";
   else if (day <= sundayOf(today)) label = `${dayOfWeek(day)} ${dayOfMonth(day)}`;
   else label = `${dayOfWeek(day)} ${formatShortDate(day, today)}`;
-  const singleDay = endOf(e) === e.date_start;
-  return e.time && singleDay ? `${label} · ${e.time.replace(":", "h")}` : label;
+  const time = timeOn(e, day);
+  return [label, time && time.replace(":", "h"), formatMoreDates(e, today, day)].filter(Boolean).join(" · ");
 }
 
 /** Full human description of when an event happens, for the detail view. */

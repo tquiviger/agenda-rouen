@@ -39,6 +39,8 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
 
 function toEvent(kept: RawEvent, group: RawEvent[], category: Category): Event {
   const withImage = [kept, ...group].find((e) => e.image_url);
+  // Only OpenAgenda lists sessions: its entry gives them, whichever entry is kept for the text.
+  const withSessions = [kept, ...group].find((e) => e.sessions);
   return {
     id: eventId(kept),
     title: kept.title,
@@ -53,6 +55,7 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): Event {
     image_url: withImage?.image_url ?? "",
     thumb_url: withImage?.thumb_url ?? "",
     sources: unique([kept, ...group].map((e) => e.source)),
+    ...(withSessions ? { sessions: withSessions.sessions, continuous: withSessions.continuous } : {}),
   };
 }
 

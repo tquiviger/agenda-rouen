@@ -68,6 +68,21 @@ describe("mergeEvents", () => {
     expect(mergeEvents([overnight, card], categorized([overnight, card]))).toHaveLength(1);
   });
 
+  it("keeps the sessions and continuity of the entry that has them, even when another entry is kept", () => {
+    const sessions = [
+      { date: "2026-12-09", start: "15:00", end: "16:00" },
+      { date: "2026-12-12", start: "11:00", end: "12:00" },
+    ];
+    // JDS has the longer description, so its entry is the kept one.
+    const jds = rawEvent({ title: "Les Nuits Polaires", source: "jds", date_start: "2026-12-09", date_end: "2026-12-12", description: "description JDS bien plus longue" });
+    const oa = rawEvent({ title: "Les Nuits Polaires", source: "openagenda_metropole", date_start: "2026-12-09", date_end: "2026-12-12", sessions, continuous: false });
+    const [event, ...rest] = mergeEvents([jds, oa], categorized([jds, oa]));
+    expect(rest).toHaveLength(0);
+    expect(event.description).toBe("description JDS bien plus longue");
+    expect(event.sessions).toEqual(sessions);
+    expect(event.continuous).toBe(false);
+  });
+
   it("drops events categorized as null", () => {
     const a = rawEvent();
     expect(mergeEvents([a], categorized([a], null))).toEqual([]);

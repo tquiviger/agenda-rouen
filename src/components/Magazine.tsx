@@ -7,7 +7,7 @@ import ChipGroup, { type ChipOption } from "@/components/ChipGroup";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
 import SearchBar from "@/components/SearchBar";
-import { buildTab, formatShortDate, limitSections, TABS, upcomingEvents, type Tab } from "@/lib/agenda";
+import { buildTab, effectiveDay, formatShortDate, limitSections, TABS, upcomingEvents, upcomingFrom, type Tab } from "@/lib/agenda";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Event } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 
@@ -184,7 +184,7 @@ export default function Magazine({ events, buildDay }: Props) {
               <span className="headline text-2xl">Les semaines suivantes</span>
               <span className="text-[13px] text-ink-3">
                 {upcoming.length} sortie{upcoming.length > 1 ? "s" : ""} jusqu&apos;au{" "}
-                {formatShortDate(upcoming[upcoming.length - 1].date_start, today)}
+                {formatShortDate(effectiveDay(upcoming[upcoming.length - 1], upcomingFrom(today)), today)}
               </span>
             </span>
             <ArrowRight className="size-6 shrink-0 text-accent" aria-hidden />

@@ -169,6 +169,79 @@ describe("withHeroFirst", () => {
   });
 });
 
+describe("événements à séances", () => {
+  // Séances le mercredi 9 (deux), le samedi 12 et le mercredi 16 : étalé sur 18 jours mais non continu.
+  const nuitsPolaires = () =>
+    event({
+      title: "Les Nuits Polaires",
+      date_start: "2026-12-01",
+      date_end: "2026-12-19",
+      continuous: false,
+      sessions: [
+        { date: "2026-12-09", start: "15:00", end: "16:00" },
+        { date: "2026-12-09", start: "19:00", end: "20:00" },
+        { date: "2026-12-12", start: "11:00", end: "12:00" },
+        { date: "2026-12-16", start: "15:00", end: "16:00" },
+      ],
+    });
+
+  it("apparaît dans Aujourd'hui quand il a une séance aujourd'hui, et plus dans En cours", () => {
+    const e = nuitsPolaires();
+    expect(titles(buildTab([e], "today", NO_FILTER, TODAY).featured)).toEqual(["Les Nuits Polaires"]);
+    expect(buildTab([e], "ongoing", NO_FILTER, TODAY).featured).toEqual([]);
+  });
+
+  it("est daté de la séance du jour, avec son heure et le nombre d'autres jours de séance", () => {
+    expect(formatKicker(nuitsPolaires(), TODAY)).toBe("Aujourd'hui · 15h00 · +2 dates");
+  });
+
+  it("n'apparaît qu'une fois dans Week-end, daté de sa séance du samedi", () => {
+    const e = nuitsPolaires();
+    const tab = buildTab([e], "weekend", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Les Nuits Polaires"]);
+    expect(tab.sections).toEqual([]);
+    expect(formatKicker(e, TODAY, tab.featuredFrom)).toBe("Sam 12 · 11h00 · +2 dates");
+  });
+
+  it("apparaît une fois dans À venir, daté de sa première séance après dimanche", () => {
+    const e = nuitsPolaires();
+    const tab = buildTab([e], "upcoming", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Les Nuits Polaires"]);
+    expect(tab.sections).toEqual([]);
+    expect(formatKicker(e, TODAY, tab.featuredFrom)).toBe("Mer 16 déc. · 15h00 · +2 dates");
+  });
+
+  it("figure dans « Plus tard cette semaine » à son prochain jour de séance", () => {
+    const fridayOnly = event({
+      title: "Atelier du vendredi",
+      date_start: "2026-12-04",
+      date_end: "2026-12-18",
+      continuous: false,
+      sessions: [
+        { date: "2026-12-04", start: "10:00", end: "12:00" },
+        { date: "2026-12-11", start: "10:00", end: "12:00" },
+        { date: "2026-12-18", start: "10:00", end: "12:00" },
+      ],
+    });
+    const tab = buildTab([fridayOnly], "today", NO_FILTER, TODAY);
+    expect(tab.featured).toEqual([]);
+    expect(tab.sections.map((s) => [s.title, titles(s.events)])).toEqual([["Plus tard cette semaine", ["Atelier du vendredi"]]]);
+    expect(formatKicker(fridayOnly, TODAY, tab.sections[0].from)).toBe("Ven 11 · 10h00 · +1 date");
+  });
+
+  it("reste dans En cours quand il est continu", () => {
+    const expo = event({
+      title: "S'emparer du paysage",
+      date_start: "2026-11-02",
+      date_end: "2026-12-18",
+      continuous: true,
+      sessions: [{ date: "2026-12-09", start: "08:45", end: "17:00" }],
+    });
+    expect(titles(buildTab([expo], "ongoing", NO_FILTER, TODAY).featured)).toEqual(["S'emparer du paysage"]);
+    expect(buildTab([expo], "today", NO_FILTER, TODAY).featured).toEqual([]);
+  });
+});
+
 describe("limitSections", () => {
   it("cuts after the limit and reports hidden events", () => {
     const sections = [

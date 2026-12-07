@@ -1,5 +1,14 @@
 import EventImage from "@/components/EventImage";
-import { dayOfMonth, dayOfWeek, effectiveDay, formatKicker, formatUntil, isOngoing } from "@/lib/agenda";
+import {
+  dayOfMonth,
+  dayOfWeek,
+  effectiveDay,
+  formatKicker,
+  formatMoreDates,
+  formatUntil,
+  isOngoing,
+  timeOn,
+} from "@/lib/agenda";
 import type { Event } from "@/lib/types";
 
 interface Props {
@@ -60,9 +69,8 @@ export function CarouselCard({ event, today, from, onOpen }: Props) {
 export function EventRow({ event, today, from, onOpen }: Props) {
   const day = effectiveDay(event, from);
   const long = isOngoing(event, today);
-  const singleDay = (event.date_end ?? event.date_start) === event.date_start;
-  const when = long ? formatUntil(event, today) : singleDay ? event.time.replace(":", "h") : "";
-  const meta = [when, event.location].filter(Boolean).join(" · ");
+  const when = long ? formatUntil(event, today) : timeOn(event, day).replace(":", "h");
+  const meta = [when, long ? "" : formatMoreDates(event, today, day), event.location].filter(Boolean).join(" · ");
   return (
     <li className="cv-auto border-b border-line-soft">
       <button

@@ -1,3 +1,5 @@
+import type { Session } from "../lib/types";
+
 /** Event as scraped from a source, before classification. Dates are YYYY-MM-DD. */
 export interface RawEvent {
   title: string;
@@ -15,6 +17,8 @@ export interface RawEvent {
   source: string;
   /** Category as labeled by the source site, "" when the source has none. */
   raw_category: string;
+  sessions?: Session[];
+  continuous?: boolean;
 }
 
 export interface Source {
