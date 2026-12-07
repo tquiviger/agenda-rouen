@@ -28,6 +28,14 @@ _Avoid_ : événement récurrent
 Des annonces distinctes qu'une source publie, une par date, pour un même événement, par exemple un atelier repris chaque semaine dans plusieurs bibliothèques. Le site présente une série comme un seul événement à séances.
 _Avoid_ : doublon, récurrence
 
+**Fiche** :
+Le détail d'un événement tel que le site l'affiche quand on ouvre sa carte.
+_Avoid_ : modale, popup, page détail (pour le site)
+
+**Page détail** :
+La page qu'une source consacre à un seul événement, distincte de ses listes par jour.
+_Avoid_ : fiche (pour la source), page événement
+
 **Fenêtre** :
 La période de 30 jours, à partir du jour du build, que couvre chaque mise à jour du site.
 _Avoid_ : horizon, période de scraping
