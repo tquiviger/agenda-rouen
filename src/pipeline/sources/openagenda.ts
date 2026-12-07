@@ -138,9 +138,15 @@ function sessionFields(
 function sessionsInWindow(timings: Timing[], window: DateWindow): Session[] {
   const windowEnd = windowLastDay(window);
   return timings
-    .map((t) => ({ date: t.begin!.slice(0, 10), start: t.begin!.slice(11, 16), end: t.end?.slice(11, 16) ?? "" }))
+    .map((t) => toSession(t.begin!, t.end))
     .filter((s) => s.date >= window.today && s.date <= windowEnd)
     .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+}
+
+function toSession(begin: string, end: string | undefined): Session {
+  const session: Session = { date: begin.slice(0, 10), start: begin.slice(11, 16), end: end?.slice(11, 16) ?? "" };
+  const endDay = isoDatePart(end);
+  return endDay && endDay !== session.date ? { ...session, end_date: endDay } : session;
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -361,6 +361,28 @@ describe("next dates in the detail view", () => {
     );
   });
 
+  it("says other dates follow when the event runs past the days its sessions cover", () => {
+    const sessions = [{ date: "2026-12-12", start: "20:00", end: "22:00" }, { date: "2026-12-19", start: "20:00", end: "22:00" }];
+    const e = { ...withSessions(sessions), date_end: "2027-01-08", sessions_until: "2027-01-07" };
+    expect(formatNextDates(e, TODAY)).toEqual({
+      dates: ["sam. 12 déc. · 20h00", "sam. 19 déc. · 20h00"],
+      more: "et d'autres dates jusqu'au 8 janv. 2027",
+    });
+    const days = ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16"];
+    const many = { ...withSessions(days.map((date) => ({ date, start: "20:00", end: "" }))), sessions_until: "2027-01-07" };
+    expect(formatNextDates(many, TODAY).more).toBe("et d'autres dates jusqu'au 8 janv. 2027");
+    expect(formatNextDates({ ...e, sessions_until: "2027-01-08" }, TODAY).more).toBe("");
+  });
+
+  it("skips empty session times, and shows only the day when it has none", () => {
+    const e = withSessions([
+      { date: "2026-12-12", start: "", end: "" },
+      { date: "2026-12-13", start: "", end: "" },
+      { date: "2026-12-13", start: "15:00", end: "" },
+    ]);
+    expect(formatNextDates(e, TODAY).dates).toEqual(["sam. 12 déc.", "dim. 13 déc. · 15h00"]);
+  });
+
   it("lists nothing for continuous events or events without sessions", () => {
     const expo = event({ continuous: true, sessions: [{ date: TODAY, start: "10:00", end: "18:00" }] });
     expect(formatNextDates(expo, TODAY)).toEqual({ dates: [], more: "" });

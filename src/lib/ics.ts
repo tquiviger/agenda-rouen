@@ -1,4 +1,4 @@
-import { addDays, parisOffset } from "./dates";
+import { addDays, parisOffset, parisToday } from "./dates";
 import { hasSessionDays } from "./agenda";
 import type { Event } from "./types";
 
@@ -39,16 +39,16 @@ interface Slot {
 
 /**
  * A timed slot in Paris time, or null if it can't be resolved (bad format, old browser).
- * An end earlier than the start falls on the next day; no usable end means the default duration.
+ * Without `endDate`, an end earlier than the start falls on the next day; no usable end means the default duration.
  */
-function timedSlot(day: string, startTime: string, endTime = ""): Slot | null {
+function timedSlot(day: string, startTime: string, endTime = "", endDate?: string): Slot | null {
   if (!TIME.test(startTime)) return null;
   try {
     const start = new Date(`${day}T${startTime}:00${parisOffset(day, startTime)}`);
-    if (!TIME.test(endTime) || endTime === startTime) {
+    if (!TIME.test(endTime) || (!endDate && endTime === startTime)) {
       return { start, finish: new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000) };
     }
-    const endDay = endTime < startTime ? addDays(day, 1) : day;
+    const endDay = endDate ?? (endTime < startTime ? addDays(day, 1) : day);
     return { start, finish: new Date(`${endDay}T${endTime}:00${parisOffset(endDay, endTime)}`) };
   } catch {
     // Intl "longOffset" throws a RangeError on Safari < 15.4.
@@ -60,10 +60,17 @@ function timedSlot(day: string, startTime: string, endTime = ""): Slot | null {
 function nextSessionSlot(event: Event, now: Date): Slot | null {
   if (!hasSessionDays(event)) return null;
   for (const s of event.sessions) {
-    const slot = timedSlot(s.date, s.start, s.end);
+    const slot = timedSlot(s.date, s.start, s.end, s.end_date);
     if (slot && slot.finish > now) return slot;
   }
   return null;
+}
+
+/** An event with sessions whose sessions have all ended keeps only the rest of its range; others keep their whole range. */
+function rangeStart(event: Event, now: Date): string {
+  const today = parisToday(now);
+  const end = event.date_end ?? event.date_start;
+  return hasSessionDays(event) && event.date_start < today && today <= end ? today : event.date_start;
 }
 
 /**
@@ -72,12 +79,13 @@ function nextSessionSlot(event: Event, now: Date): Slot | null {
  */
 export function buildIcs(event: Event, now: Date = new Date()): string {
   const end = event.date_end ?? event.date_start;
-  const slot =
-    nextSessionSlot(event, now) ??
-    (event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null);
+  const session = nextSessionSlot(event, now);
+  const slot = session ?? (event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null);
+  // Calendars replace an entry with the same UID: each exported session needs its own.
+  const uid = session ? `${event.id}-${compactUtc(session.start)}` : event.id;
   const dates = slot
     ? [`DTSTART:${compactUtc(slot.start)}`, `DTEND:${compactUtc(slot.finish)}`]
-    : [`DTSTART;VALUE=DATE:${compactDate(event.date_start)}`, `DTEND;VALUE=DATE:${compactDate(addDays(end, 1))}`];
+    : [`DTSTART;VALUE=DATE:${compactDate(rangeStart(event, now))}`, `DTEND;VALUE=DATE:${compactDate(addDays(end, 1))}`];
 
   const location = [event.location, event.address].filter(Boolean).join(", ");
   const lines = [
@@ -86,7 +94,7 @@ export function buildIcs(event: Event, now: Date = new Date()): string {
     "PRODID:-//Agenda Rouen//FR",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
-    `UID:${event.id}@agenda-rouen`,
+    `UID:${uid}@agenda-rouen`,
     `DTSTAMP:${compactUtc(now)}`,
     ...dates,
     `SUMMARY:${escapeText(event.title)}`,

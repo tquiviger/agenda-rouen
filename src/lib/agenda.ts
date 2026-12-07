@@ -350,7 +350,8 @@ export const NEXT_DATES_SHOWN = 6;
 
 /**
  * Next session days of an event with sessions, from today on: "sam. 12 déc. · 15h00, 17h00",
- * then "et 2 autres dates" past `NEXT_DATES_SHOWN`. Empty for other events.
+ * then "et 2 autres dates" past `NEXT_DATES_SHOWN`, or "et d'autres dates jusqu'au…" when it runs past
+ * the days its sessions cover. Empty for other events.
  */
 export function formatNextDates(e: Event, today: string): { dates: string[]; more: string } {
   if (!hasSessionDays(e)) return { dates: [], more: "" };
@@ -360,9 +361,13 @@ export function formatNextDates(e: Event, today: string): { dates: string[]; mor
   }
   const days = [...startsByDay.keys()].sort();
   const dates = days.slice(0, NEXT_DATES_SHOWN).map((day) => {
-    const times = [...startsByDay.get(day)!].sort().map(formatTime);
-    return `${formatDayShort(day, today)} · ${times.join(", ")}`;
+    const times = [...startsByDay.get(day)!].filter(Boolean).sort().map(formatTime);
+    return [formatDayShort(day, today), times.join(", ")].filter(Boolean).join(" · ");
   });
+  // Past `sessions_until` the sessions are unknown, so the count would be wrong.
+  if (e.sessions_until && endOf(e) > e.sessions_until) {
+    return { dates, more: `et d'autres dates jusqu'au ${formatShortDate(endOf(e), today)}` };
+  }
   const others = days.length - dates.length;
   const more = others === 0 ? "" : others === 1 ? "et 1 autre date" : `et ${others} autres dates`;
   return { dates, more };
