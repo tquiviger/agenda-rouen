@@ -22,7 +22,11 @@ _Avoid_ : expo (comme type de donnée), événement long
 
 **Événement à séances** :
 Un événement non continu qui a plusieurs séances.
-_Avoid_ : événement récurrent, série
+_Avoid_ : événement récurrent
+
+**Série** :
+Des annonces distinctes qu'une source publie, une par date, pour un même événement, par exemple un atelier repris chaque semaine dans plusieurs bibliothèques. Le site présente une série comme un seul événement à séances.
+_Avoid_ : doublon, récurrence
 
 **Fenêtre** :
 La période de 30 jours, à partir du jour du build, que couvre chaque mise à jour du site.
