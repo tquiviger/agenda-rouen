@@ -83,6 +83,43 @@ describe("mergeEvents", () => {
     expect(event.continuous).toBe(false);
   });
 
+  describe("a single-day card and an event with sessions", () => {
+    const sessions = [
+      { date: "2026-12-09", start: "20:00", end: "22:00" },
+      { date: "2026-12-12", start: "20:00", end: "22:00" },
+      { date: "2026-12-19", start: "20:00", end: "22:00" },
+    ];
+    const withSessions = rawEvent({ title: "Sorcellerie", source: "openagenda_metropole", url: "https://oa.fr/s", location: "Théâtre des Arts", address: "7 rue du Docteur Rambert, 76000 Rouen", date_start: "2026-12-09", date_end: "2026-12-19", sessions, continuous: false });
+
+    it("merge when the card's day is a session day", () => {
+      const card = rawEvent({ title: "Sorcellerie !", source: "jds", url: "https://jds.fr/s", location: "Rouen", date_start: "2026-12-12" });
+      const [event, ...rest] = mergeEvents([card, withSessions], categorized([card, withSessions]));
+      expect(rest).toHaveLength(0);
+      expect(event).toMatchObject({ date_start: "2026-12-09", date_end: "2026-12-19", sessions, continuous: false });
+      expect(event.urls).toEqual(expect.arrayContaining(["https://oa.fr/s", "https://jds.fr/s"]));
+      expect(event.sources).toEqual(expect.arrayContaining(["openagenda_metropole", "jds"]));
+    });
+
+    it("keep the id of the event with sessions, whichever session day the card is for", () => {
+      // The card has the longer description, so it is the kept entry.
+      const card = rawEvent({ title: "Sorcellerie", source: "jds", location: "Rouen", date_start: "2026-12-12", description: "description JDS bien plus longue" });
+      const alone = mergeEvents([withSessions], categorized([withSessions]))[0];
+      const [merged] = mergeEvents([card, withSessions], categorized([card, withSessions]));
+      expect(merged.description).toBe("description JDS bien plus longue");
+      expect(merged.id).toBe(alone.id);
+    });
+
+    it("stay apart when the card's day is not a session day", () => {
+      const card = rawEvent({ title: "Sorcellerie", source: "jds", location: "Rouen", date_start: "2026-12-15" });
+      expect(mergeEvents([card, withSessions], categorized([card, withSessions]))).toHaveLength(2);
+    });
+
+    it("stay apart when the locations are incompatible", () => {
+      const card = rawEvent({ title: "Sorcellerie", source: "jds", location: "Elbeuf-sur-Seine", date_start: "2026-12-12" });
+      expect(mergeEvents([card, withSessions], categorized([card, withSessions]))).toHaveLength(2);
+    });
+  });
+
   it("takes the latest end date across merged entries", () => {
     // The JDS card is kept for its text but only covers December 9-12; OpenAgenda runs to December 19.
     const jds = rawEvent({ title: "Les Nuits Polaires", source: "jds", date_start: "2026-12-09", date_end: "2026-12-12", description: "description JDS bien plus longue" });

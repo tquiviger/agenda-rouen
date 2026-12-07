@@ -7,7 +7,8 @@ import type { MergedEvent, RawEvent } from "./types";
  * Dedups events across sources, merging their URLs and sources. Two entries are the same event when
  * their normalized titles are equal and either both are on the same single day, or their date ranges
  * overlap, share a start or an end, and their locations do not contradict each other (two
- * "Marché de Noël" ending the same day in Rouen and Elbeuf stay apart).
+ * "Marché de Noël" ending the same day in Rouen and Elbeuf stay apart). A single-day entry also
+ * matches an entry whose sessions include that day, when locations are compatible.
  *
  * A group is dropped only if every entry in it has a dropped category. The kept entry is the first
  * non-dropped one from an overridden source, else the one with the richest description.
@@ -45,7 +46,8 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
   // The entry kept for its text may cover fewer days than another source (e.g. remaining sessions).
   const lastEnd = group.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(kept));
   return {
-    id: eventId(kept),
+    // A JDS card for one session day must not change the id (ICS UID) of the event with sessions.
+    id: eventId(withSessions ?? kept),
     title: kept.title,
     description: kept.description,
     date_start: dateStart,
@@ -67,10 +69,15 @@ const isSingleDay = (e: RawEvent) => endOf(e) === e.date_start;
 
 function sameEvent(a: RawEvent, b: RawEvent): boolean {
   if (isSingleDay(a) && isSingleDay(b)) return a.date_start === b.date_start;
+  if (isSessionDayOf(a, b) || isSessionDayOf(b, a)) return locationsCompatible(a, b);
   const overlap = a.date_start <= endOf(b) && b.date_start <= endOf(a);
   const sharedBound = a.date_start === b.date_start || endOf(a) === endOf(b);
   return overlap && sharedBound && locationsCompatible(a, b);
 }
+
+/** A JDS card for one session of an OpenAgenda event that lists all its sessions. */
+const isSessionDayOf = (single: RawEvent, other: RawEvent) =>
+  isSingleDay(single) && !!other.sessions?.some((s) => s.date === single.date_start);
 
 /**
  * Words of 4+ characters from the venue and address, so a JDS card that only says "Rouen" matches an
