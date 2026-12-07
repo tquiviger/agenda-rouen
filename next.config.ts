@@ -10,6 +10,14 @@ const nextConfig: NextConfig = {
         source: "/img/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      // Open data, replaced by each daily build: keep browser copies short-lived.
+      {
+        source: "/events.json",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=300" },
+          { key: "Access-Control-Allow-Origin", value: "*" },
+        ],
+      },
       // Security headers on all routes
       {
         source: "/(.*)",
