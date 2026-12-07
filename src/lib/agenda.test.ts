@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildTab,
+  effectiveDay,
   FEATURED_COUNT,
   formatKicker,
   formatNextDates,
@@ -10,6 +11,7 @@ import {
   limitSections,
   mondayOf,
   normalizeText,
+  placeOn,
   sundayOf,
   upcomingEvents,
   upcomingSummary,
@@ -68,6 +70,20 @@ describe("visibleEvents", () => {
     expect(titles(visibleEvents(all, NO_FILTER, TODAY))).toEqual(["Théâtre de l'Écho", "Gala"]);
     expect(titles(visibleEvents(all, { category: "spectacles", query: "" }, TODAY))).toEqual(["Théâtre de l'Écho"]);
     expect(titles(visibleEvents(all, { category: null, query: "OPERA" }, TODAY))).toEqual(["Gala"]);
+  });
+
+  it("finds a series by the place of any of its sessions", () => {
+    const declics = event({
+      title: "Déclics",
+      location: "Bibliothèque Parment",
+      date_end: "2026-12-17",
+      continuous: false,
+      sessions: [
+        { date: TODAY, start: "14:00", end: "14:45" },
+        { date: "2026-12-17", start: "15:45", end: "16:30", location: "Bibliothèque Amélie-Bosquet", address: "21, rue des Capucins, 76000 Rouen" },
+      ],
+    });
+    expect(titles(visibleEvents([declics], { category: null, query: "amelie" }, TODAY))).toEqual(["Déclics"]);
   });
 });
 
@@ -328,6 +344,55 @@ describe("events with sessions", () => {
     const later = event({ title: "Réveillon", date_start: "2026-12-22" });
     expect(upcomingSummary([nuitsPolaires(), later], NO_FILTER, TODAY)).toEqual({ count: 2, lastDay: "2026-12-22" });
     expect(upcomingSummary([], NO_FILTER, TODAY)).toEqual({ count: 0, lastDay: null });
+  });
+});
+
+describe("a series over several places", () => {
+  // "Déclics" from the data of December 7, 2026: the event's place is its first date's.
+  const declics = () =>
+    event({
+      title: "Déclics",
+      location: "Bibliothèque Parment",
+      address: "8 All. Eugène Delacroix, 76000 Rouen",
+      date_start: "2026-12-08",
+      date_end: "2026-12-22",
+      continuous: false,
+      sessions: [
+        { date: "2026-12-08", start: "14:00", end: "14:45" },
+        { date: "2026-12-17", start: "15:45", end: "16:30", location: "Bibliothèque Amélie-Bosquet", address: "21, rue des Capucins, 76000 Rouen" },
+        { date: "2026-12-22", start: "14:00", end: "14:45" },
+      ],
+    });
+
+  it("is listed once a week in À venir, each row at the place of the date it shows", () => {
+    const { featured, featuredFrom, sections } = buildTab([declics()], "upcoming", NO_FILTER, TODAY);
+    const shownPlace = (from: string) => (e: Event) => placeOn(e, effectiveDay(e, from)).location;
+    // The hero shows the week of December 14, the week of December 21 lists it again.
+    expect(featured.map(shownPlace(featuredFrom))).toEqual(["Bibliothèque Amélie-Bosquet"]);
+    expect(sections.flatMap((section) => section.events.map(shownPlace(section.from)))).toEqual(["Bibliothèque Parment"]);
+  });
+
+  it("is at the place of the next date in the detail view", () => {
+    expect(placeOn(declics(), effectiveDay(declics(), TODAY))).toEqual({ location: "Bibliothèque Amélie-Bosquet", address: "21, rue des Capucins, 76000 Rouen" });
+  });
+
+  it("lists each next date with its place in the detail view", () => {
+    const e = declics();
+    e.sessions!.push({ date: "2026-12-22", start: "", end: "", location: "Bibliothèque Amélie-Bosquet" });
+    expect(formatNextDates(e, TODAY).dates).toEqual([
+      "jeu. 17 déc. · 15h45, Bibliothèque Amélie-Bosquet",
+      "mar. 22 déc. · 14h00, Bibliothèque Parment · Bibliothèque Amélie-Bosquet",
+    ]);
+  });
+
+  it("lists next dates without place once they all take place at the same one", () => {
+    const e = { ...declics(), sessions: declics().sessions!.filter((s) => s.date !== "2026-12-22") };
+    expect(formatNextDates(e, TODAY).dates).toEqual(["jeu. 17 déc. · 15h45"]);
+  });
+
+  it("keeps its own place for an event without sessions", () => {
+    const concert = event({ location: "Le 106", address: "Quai Jean de Béthencourt, Rouen" });
+    expect(placeOn(concert, TODAY)).toEqual({ location: "Le 106", address: "Quai Jean de Béthencourt, Rouen" });
   });
 });
 

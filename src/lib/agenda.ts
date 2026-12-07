@@ -35,6 +35,7 @@ export interface TabContent {
   total: number;
 }
 
+const unique = <T,>(values: T[]) => [...new Set(values)];
 const endOf = (e: Event) => e.date_end ?? e.date_start;
 const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -78,6 +79,8 @@ export function normalizeText(text: string): string {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }
 
+const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? "") ?? []).join(" ");
+
 /** Not ended yet, and matching the category and search query. */
 export function visibleEvents(events: Event[], filters: Filters, today: string): Event[] {
   const query = normalizeText(filters.query);
@@ -85,7 +88,7 @@ export function visibleEvents(events: Event[], filters: Filters, today: string):
     (e) =>
       endOf(e) >= today &&
       (!filters.category || e.category === filters.category) &&
-      (!query || normalizeText(`${e.title} ${e.location} ${e.description}`).includes(query)),
+      (!query || normalizeText(`${e.title} ${e.location} ${sessionPlaces(e)} ${e.description}`).includes(query)),
   );
 }
 
@@ -104,6 +107,21 @@ export function effectiveDay(e: Event, from: string): string {
 export function timeOn(e: Event, day: string): string {
   if (hasSessionDays(e)) return e.sessions.find((s) => s.date === day)?.start ?? "";
   return endOf(e) === e.date_start ? e.time : "";
+}
+
+export interface Place {
+  location: string;
+  address: string;
+}
+
+/** Where a session takes place: its own place in a series over several places, else the event's. */
+export const sessionPlace = (e: Event, s: Session): Place =>
+  s.location === undefined ? { location: e.location, address: e.address } : { location: s.location, address: s.address ?? "" };
+
+/** Place shown for an event on a given day: that of its first session that day, else its own. */
+export function placeOn(e: Event, day: string): Place {
+  const session = hasSessionDays(e) ? e.sessions.find((s) => s.date === day) : undefined;
+  return session ? sessionPlace(e, session) : { location: e.location, address: e.address };
 }
 
 /** "+2 dates": other session days from today on, counting days rather than sessions. "" when there are none. */
@@ -351,18 +369,27 @@ export const NEXT_DATES_SHOWN = 6;
 /**
  * Next session days of an event with sessions, from today on: "sam. 12 déc. · 15h00, 17h00",
  * then "et 2 autres dates" past `NEXT_DATES_SHOWN`, or "et d'autres dates jusqu'au…" when it runs past
- * the days its sessions cover. Empty for other events.
+ * the days its sessions cover. When those sessions take place in several places, each day's times are
+ * followed by their place: "mar. 15 déc. · 14h00, Bibliothèque Parment". Empty for other events.
  */
 export function formatNextDates(e: Event, today: string): { dates: string[]; more: string } {
   if (!hasSessionDays(e)) return { dates: [], more: "" };
-  const startsByDay = new Map<string, Set<string>>();
-  for (const s of e.sessions) {
-    if (s.date >= today) startsByDay.set(s.date, (startsByDay.get(s.date) ?? new Set()).add(s.start));
+  const next = e.sessions.filter((s) => s.date >= today);
+  const severalPlaces = unique(next.map((s) => sessionPlace(e, s).location)).length > 1;
+  // Day, then place (in session order), then its distinct start times.
+  const startsByDay = new Map<string, Map<string, Set<string>>>();
+  for (const s of next) {
+    const byPlace = startsByDay.get(s.date) ?? new Map<string, Set<string>>();
+    const place = severalPlaces ? sessionPlace(e, s).location : "";
+    byPlace.set(place, (byPlace.get(place) ?? new Set()).add(s.start));
+    startsByDay.set(s.date, byPlace);
   }
   const days = [...startsByDay.keys()].sort();
   const dates = days.slice(0, NEXT_DATES_SHOWN).map((day) => {
-    const times = [...startsByDay.get(day)!].filter(Boolean).sort().map(formatTime);
-    return [formatDayShort(day, today), times.join(", ")].filter(Boolean).join(" · ");
+    const slots = [...startsByDay.get(day)!].map(([place, starts]) =>
+      [...[...starts].filter(Boolean).sort().map(formatTime), place].filter(Boolean).join(", "),
+    );
+    return [formatDayShort(day, today), ...slots.filter(Boolean)].join(" · ");
   });
   // Past `sessions_until` the sessions are unknown, so the count would be wrong.
   if (e.sessions_until && endOf(e) > e.sessions_until) {
