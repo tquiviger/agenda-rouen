@@ -38,11 +38,12 @@ async function main(): Promise<void> {
   const { file, skipped } = await runPipeline(sources, classifier, copyImages);
 
   const json = JSON.stringify(file);
+  // Open data at /events.json. A public/ file rather than a route handler: Vercel keeps the
+  // next.config Cache-Control on static files, not on prerendered routes. Written first so a
+  // failure leaves the page's source untouched.
+  await writeFile(PUBLIC_DATA_FILE, json);
   await mkdir("data", { recursive: true });
   await writeFile(DATA_FILE, json);
-  // Open data at /events.json. A public/ file rather than a route handler: Vercel keeps the
-  // next.config Cache-Control on static files, not on prerendered routes.
-  await writeFile(PUBLIC_DATA_FILE, json);
 
   console.log(`Wrote ${file.events.length} events to ${DATA_FILE} and ${PUBLIC_DATA_FILE} in ${Date.now() - started} ms`);
   console.log("Raw events per source:", file.sources);

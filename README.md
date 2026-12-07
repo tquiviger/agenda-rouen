@@ -30,6 +30,8 @@ Les données du dernier build sont publiées à `/events.json`, en accès libre 
 
 Les dates sont au format `YYYY-MM-DD`, les heures en heure de Paris.
 
+L'image d'un événement se trouve à `https://agenda-rouen.vercel.app/img/<image_id>-<largeur>.<format>`, avec une largeur de `320` ou `1200` et un format `avif` ou `webp`. Un `image_id` vide signifie que l'événement n'a pas d'image.
+
 Les images sont téléchargées au build et servies par le site, jamais par les sites sources. Chacune est encodée en AVIF et en WebP, en 320 et 1200 px de large. Les images déjà encodées sont conservées dans `.next/cache`, que Vercel restaure d'un build à l'autre : seules les nouvelles images sont téléchargées. Une image impossible à copier est remplacée par le visuel par défaut.
 
 Le build échoue si une source renvoie 0 événement, si une source plante, si Gemini échoue, si le total passe sous 50 événements ou si plus de la moitié des images ne peuvent pas être copiées. Dans ce cas, Vercel garde le déploiement précédent en ligne. Vercel envoie un mail en cas d'échec de build. La page affiche la date de dernière mise à jour.
