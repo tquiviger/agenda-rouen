@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CalendarPlus, ChevronDown, List, Map as MapIcon, Star } from "lucide-react";
+import { ArrowRight, CalendarPlus, ChevronDown, Map as MapIcon, Star } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
@@ -145,7 +145,7 @@ export default function Magazine({ events, buildDay }: Props) {
     [events, tab, filters, today, time, listedIds],
   );
   const showMap = view === "map";
-  const mapData = useMemo(() => (showMap ? mapPoints(content, today) : null), [showMap, content, today]);
+  const mapData = useMemo(() => (showMap ? mapPoints(content, tab, today) : null), [showMap, content, tab, today]);
   const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
@@ -297,11 +297,11 @@ export default function Magazine({ events, buildDay }: Props) {
               <button
                 type="button"
                 onClick={toggleView}
-                aria-label={showMap ? "Afficher la liste" : "Afficher la carte"}
-                className={chipClass("border-line text-ink hover:border-ink-3") + " inline-flex items-center gap-1.5"}
+                aria-pressed={showMap}
+                className={`${chipClass(showMap ? "border-accent bg-accent text-accent-ink" : "")} inline-flex items-center gap-1.5`}
               >
-                {showMap ? <List className="size-4" aria-hidden /> : <MapIcon className="size-4" aria-hidden />}
-                {showMap ? "Liste" : "Carte"}
+                <MapIcon className="size-4" aria-hidden />
+                Carte
               </button>
               <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
             </>

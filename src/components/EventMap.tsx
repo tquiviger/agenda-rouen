@@ -35,6 +35,9 @@ const LOCALE = {
   "NavigationControl.ZoomIn": "Zoomer",
   "NavigationControl.ZoomOut": "Dézoomer",
   "NavigationControl.ResetBearing": "Réorienter vers le nord",
+  "CooperativeGesturesHandler.MobileHelpText": "Utilisez deux doigts pour déplacer la carte",
+  "CooperativeGesturesHandler.MacHelpText": "Utilisez ⌘ + molette pour zoomer sur la carte",
+  "CooperativeGesturesHandler.WindowsHelpText": "Utilisez Ctrl + molette pour zoomer sur la carte",
 };
 
 interface Props {
@@ -154,6 +157,7 @@ export default function EventMap({ className, points, onOpen }: Props) {
   const framedRef = useRef<string | null>(null);
 
   const selected = points.find((p) => mapPointKey(p) === selectedKey) ?? null;
+  const severalPlaces = !!selected && new Set(selected.events.map((e) => e.location)).size > 1;
 
   const selectPoint = useEffectEvent((index: number) => {
     const point = points[index];
@@ -171,19 +175,24 @@ export default function EventMap({ className, points, onOpen }: Props) {
       zoom: 12,
       attributionControl: { compact: true },
       locale: LOCALE,
+      // The page scrolls past the map with one finger or the wheel.
+      cooperativeGestures: true,
     });
     mapRef.current = map;
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
-    // Only errors before the first load are fatal (the style); a tile in error later leaves a gap MapLibre retries.
+    // Fatal: the style, or a source's TileJSON, never loading. A tile, sprite or glyph in error only leaves a gap.
     // Not `isStyleLoaded()`: it is also false while tiles load.
     let ready = false;
+    let styleLoaded = false;
     map.on("load", () => {
       ready = true;
       setLoaded(true);
     });
-    map.on("error", () => {
-      if (!ready) setFailed(true);
+    map.on("styledata", () => (styleLoaded = true));
+    map.on("error", (e) => {
+      const { sourceId, tile } = e as { sourceId?: string; tile?: unknown };
+      if (!ready && (!styleLoaded || (sourceId && !tile))) setFailed(true);
     });
 
     map.on("click", "clusters", async (e) => {
@@ -203,6 +212,8 @@ export default function EventMap({ className, points, onOpen }: Props) {
       if (typeof index === "number") selectPoint(index);
     });
     map.on("click", (e) => {
+      // Before the first data the layers do not exist, and querying them is an error.
+      if (!map.getLayer("points")) return;
       if (!map.queryRenderedFeatures(e.point, { layers: ["points", "clusters"] }).length) setSelectedKey(null);
     });
     for (const layer of ["clusters", "points"]) {
@@ -251,7 +262,7 @@ export default function EventMap({ className, points, onOpen }: Props) {
       {selected && (
         <div className="absolute inset-x-3 bottom-11 max-h-[60%] overflow-y-auto rounded-2xl border border-line bg-bg/95 p-4 shadow-lg sm:right-auto sm:w-96">
           <div className="mb-2 flex items-start justify-between gap-3">
-            <p className="label-caps text-xs text-ink-3">{selected.location}</p>
+            <p className="label-caps text-xs text-ink-3">{severalPlaces ? `${selected.events.length} événements` : selected.location}</p>
             <button
               type="button"
               onClick={() => setSelectedKey(null)}
@@ -262,7 +273,7 @@ export default function EventMap({ className, points, onOpen }: Props) {
             </button>
           </div>
           <ul className="divide-y divide-line-soft">
-            {selected.events.map(({ event, when }) => (
+            {selected.events.map(({ event, when, location }) => (
               <li key={event.id}>
                 <button
                   type="button"
@@ -271,6 +282,7 @@ export default function EventMap({ className, points, onOpen }: Props) {
                 >
                   <span className="text-xs font-bold text-accent">{when}</span>
                   <span className="font-bold leading-snug">{event.title}</span>
+                  {severalPlaces && <span className="text-[13px] text-ink-3">{location}</span>}
                 </button>
               </li>
             ))}
