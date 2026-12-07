@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, CalendarPlus, ChevronDown, Star } from "lucide-react";
+import { ArrowRight, CalendarPlus, ChevronDown, List, Map as MapIcon, Star } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
 import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
@@ -12,6 +13,7 @@ import {
   eventAt,
   formatShortDate,
   limitSections,
+  mapPoints,
   savedEvents,
   tabSectors,
   TABS,
@@ -23,8 +25,14 @@ import { downloadIcs } from "@/lib/download";
 import { buildCalendar } from "@/lib/ics";
 import { CATEGORIES, CATEGORY_LABELS, SECTOR_LABELS, SECTORS, type Category, type Event, type Sector } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
-import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState } from "@/lib/url-state";
+import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState, type View } from "@/lib/url-state";
 import { currentSavedIds, toggleSavedEvent, useSaved } from "@/lib/use-saved";
+
+// MapLibre weighs more than the rest of the page: it is fetched only when the map opens.
+const EventMap = dynamic(() => import("@/components/EventMap"), {
+  ssr: false,
+  loading: () => <div className="mt-5 h-[calc(100dvh-16rem)] min-h-80 animate-pulse rounded-3xl border border-line bg-surface" />,
+});
 
 const PAGE_SIZE = 20;
 /** The URL follows the search once typing pauses (Safari throttles history updates). */
@@ -60,6 +68,7 @@ export default function Magazine({ events, buildDay }: Props) {
   const [free, setFree] = useState(false);
   const [sector, setSector] = useState<Sector | null>(null);
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<View>("list");
   const [searchOpen, setSearchOpen] = useState(false);
   const deferredQuery = useDeferredValue(query);
   const [paging, setPaging] = useState({ key: "", limit: PAGE_SIZE });
@@ -79,6 +88,7 @@ export default function Magazine({ events, buildDay }: Props) {
     setCategory(state.category);
     setFree(state.free);
     setSector(state.sector);
+    setView(state.view);
     setQuery(state.query);
     // A search cleared from outside (Back, logo, reset) collapses the field instead of leaving it open and empty.
     if (!state.query) setSearchOpen(false);
@@ -111,12 +121,12 @@ export default function Magazine({ events, buildDay }: Props) {
   useEffect(() => {
     if (!urlRestored) return;
     const { pathname, search, hash } = window.location;
-    const update = historyUpdate(search, { tab, category, free, sector, query: urlQuery });
+    const update = historyUpdate(search, { tab, category, free, sector, query: urlQuery, view });
     if (!update) return;
     const url = `${pathname}${update.search}${hash}`;
     if (update.mode === "push") window.history.pushState(null, "", url);
     else window.history.replaceState(null, "", url);
-  }, [urlRestored, tab, category, free, sector, urlQuery]);
+  }, [urlRestored, tab, category, free, sector, urlQuery, view]);
 
   const saved = useSaved(events, today);
   const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
@@ -132,6 +142,8 @@ export default function Magazine({ events, buildDay }: Props) {
     () => buildTab(events, tab, filters, today, time, listedIds),
     [events, tab, filters, today, time, listedIds],
   );
+  const map = view === "map";
+  const points = useMemo(() => (map ? mapPoints(content, today) : null), [map, content, today]);
   const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
@@ -195,6 +207,11 @@ export default function Magazine({ events, buildDay }: Props) {
 
   const changeSector = (next: Sector | null) => {
     setSector(next);
+    setUrlQuery(query);
+  };
+
+  const toggleView = () => {
+    setView(map ? "list" : "map");
     setUrlQuery(query);
   };
 
@@ -267,7 +284,27 @@ export default function Magazine({ events, buildDay }: Props) {
             </>
           }
         />
-        <ChipGroup variant="chips" label="Secteur" options={sectorOptions} value={sector} onChange={changeSector} />
+        <ChipGroup
+          variant="chips"
+          label="Secteur"
+          options={sectorOptions}
+          value={sector}
+          onChange={changeSector}
+          leading={
+            <>
+              <button
+                type="button"
+                onClick={toggleView}
+                aria-label={map ? "Afficher la liste" : "Afficher la carte"}
+                className={chipClass("border-line text-ink hover:border-ink-3") + " inline-flex items-center gap-1.5"}
+              >
+                {map ? <List className="size-4" aria-hidden /> : <MapIcon className="size-4" aria-hidden />}
+                {map ? "Liste" : "Carte"}
+              </button>
+              <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
+            </>
+          }
+        />
       </div>
 
       <div role="tabpanel" id="period-panel" aria-labelledby={`period-tab-${tab}`}>
@@ -326,13 +363,26 @@ export default function Magazine({ events, buildDay }: Props) {
           </div>
         )}
 
-        {hero && (
+        {points && hasContent && (
+          <>
+            <EventMap points={points.points} onOpen={openEvent} />
+            {points.unlocated > 0 && (
+              <p className="mt-3 text-sm text-ink-3">
+                {points.unlocated === 1
+                  ? "1 événement sans position n'est pas sur la carte."
+                  : `${points.unlocated} événements sans position ne sont pas sur la carte.`}
+              </p>
+            )}
+          </>
+        )}
+
+        {hero && !map && (
           <div className="mt-5 sm:mt-8">
             <HeroCard key={hero.id} event={hero} today={today} from={content.featuredFrom} {...cardProps(hero)} />
           </div>
         )}
 
-        {carousel.length > 0 && (
+        {carousel.length > 0 && !map && (
           <section aria-labelledby="next-title" className="mt-9">
             <h2 id="next-title" className="headline mb-3 text-lg tracking-wider sm:text-xl">
               À suivre
@@ -345,7 +395,7 @@ export default function Magazine({ events, buildDay }: Props) {
           </section>
         )}
 
-        {visible.sections.map((section) => (
+        {!map && visible.sections.map((section) => (
           <section key={section.id} aria-labelledby={`section-${section.id}`} className="mt-9">
             <h2 id={`section-${section.id}`} className="headline text-lg tracking-wider sm:text-xl">
               {section.title}
@@ -358,7 +408,7 @@ export default function Magazine({ events, buildDay }: Props) {
           </section>
         ))}
 
-        {visible.hidden > 0 && (
+        {visible.hidden > 0 && !map && (
           <div className="mt-8 flex justify-center">
             <button
               type="button"
