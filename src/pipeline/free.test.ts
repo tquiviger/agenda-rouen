@@ -53,6 +53,13 @@ describe("detectFree", () => {
     "Gratuit pour les moins de 12 ans",
     "Gratuit pour les adhérents",
     "Entrée libre le premier dimanche du mois",
+    "Gratuit (moins de 12 ans)",
+    "Entrée libre (enfants)",
+    "Gratuit - réservé aux adhérents",
+    "Moins de 12 ans : gratuit",
+    "Enfants : gratuit",
+    "Gratuit le dimanche",
+    "Gratuit sous conditions",
   ])("unknown: %j", (label) => {
     expect(detectFree(label)).toBeNull();
   });

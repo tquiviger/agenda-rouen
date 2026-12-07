@@ -3,7 +3,7 @@
 import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
-import ChipGroup, { type ChipOption } from "@/components/ChipGroup";
+import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
 import SearchBar from "@/components/SearchBar";
@@ -41,11 +41,11 @@ export default function Magazine({ events, buildDay }: Props) {
   const upcoming = useMemo(() => upcomingSummary(events, filters, today), [events, filters, today]);
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
-    const all = buildTab(events, tab, { category: null, query: deferredQuery, free }, today);
+    const all = buildTab(events, tab, { ...filters, category: null }, today);
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
-  }, [events, tab, deferredQuery, free, today]);
+  }, [events, tab, filters, today]);
 
-  const filterKey = `${tab}|${category}|${free}|${deferredQuery}|${today}`;
+  const filterKey = `${tab}|${JSON.stringify(filters)}|${today}`;
   const limit = paging.key === filterKey ? paging.limit : PAGE_SIZE;
   const visible = limitSections(content.sections, limit);
   const [hero, ...carousel] = content.featured;
@@ -102,9 +102,7 @@ export default function Magazine({ events, buildDay }: Props) {
                 type="button"
                 aria-pressed={free}
                 onClick={() => setFree(!free)}
-                className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-bold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                  free ? "border-accent bg-accent text-accent-ink" : "border-line text-ink hover:border-ink-3"
-                }`}
+                className={chipClass(free ? "border-accent bg-accent text-accent-ink" : "")}
               >
                 Gratuit
               </button>

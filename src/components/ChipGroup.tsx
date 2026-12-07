@@ -21,6 +21,12 @@ interface Props<T> {
   leading?: ReactNode;
 }
 
+/** Filter chip style; `selectedColors` empty for an unselected chip. */
+export const chipClass = (selectedColors: string) =>
+  `h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-bold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+    selectedColors || "border-line text-ink hover:border-ink-3"
+  }`;
+
 /** One tab stop, arrow keys move the selection (WAI-ARIA tabs / radio group pattern). */
 export default function ChipGroup<T>({ label, options, value, onChange, variant, idPrefix, panelId, leading }: Props<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -67,9 +73,7 @@ export default function ChipGroup<T>({ label, options, value, onChange, variant,
                 ? `h-11 whitespace-nowrap rounded-full px-1 text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:text-sm ${
                     selected ? "bg-accent text-accent-ink" : "text-ink hover:bg-surface-2"
                   }`
-                : `h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-bold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                    selected ? "border-ink bg-ink text-bg" : "border-line text-ink hover:border-ink-3"
-                  }`
+                : chipClass(selected ? "border-ink bg-ink text-bg" : "")
             }
           >
             {option.label}

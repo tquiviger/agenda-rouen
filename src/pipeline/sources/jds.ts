@@ -321,9 +321,9 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
   const status = own && parseEventStatus(own.eventStatus);
   if (status) detail.status = status;
 
-  const prices = $(".tarifs").first();
-  prices.find("br").replaceWith("\n");
-  const free = detectFree(prices.text());
+  const tarifs = $(".tarifs").first();
+  tarifs.find("br").replaceWith("\n");
+  const free = detectFree(tarifs.text());
   if (free !== null) detail.free = free;
   return detail;
 }
