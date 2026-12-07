@@ -29,30 +29,54 @@ function fold(line: string): string {
   return parts.join("\r\n ");
 }
 
-/** DTSTART/DTEND in UTC for a timed slot, or null if the time can't be resolved (bad format, old browser). */
-function timedSlot(day: string, time: string): string[] | null {
-  if (!/^\d{2}:\d{2}$/.test(time)) return null;
+const TIME = /^\d{2}:\d{2}$/;
+
+interface Slot {
+  start: Date;
+  finish: Date;
+}
+
+/**
+ * A timed slot in Paris time, or null if it can't be resolved (bad format, old browser).
+ * An end earlier than the start falls on the next day; no usable end means the default duration.
+ */
+function timedSlot(day: string, start: string, end = ""): Slot | null {
+  if (!TIME.test(start)) return null;
   try {
-    const start = new Date(`${day}T${time}:00${parisOffset(day, time)}`);
-    const finish = new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000);
-    return [`DTSTART:${compactUtc(start)}`, `DTEND:${compactUtc(finish)}`];
+    const from = new Date(`${day}T${start}:00${parisOffset(day, start)}`);
+    if (!TIME.test(end) || end === start) {
+      return { start: from, finish: new Date(from.getTime() + DEFAULT_DURATION_HOURS * 3_600_000) };
+    }
+    const endDay = end < start ? addDays(day, 1) : day;
+    return { start: from, finish: new Date(`${endDay}T${end}:00${parisOffset(endDay, end)}`) };
   } catch {
     // Intl "longOffset" throws a RangeError on Safari < 15.4.
     return null;
   }
 }
 
+/** Events with sessions (not continuous): the first session that has not ended at `now`. */
+function nextSessionSlot(event: Event, now: Date): Slot | null {
+  if (event.continuous !== false || !event.sessions) return null;
+  for (const s of event.sessions) {
+    const slot = timedSlot(s.date, s.start, s.end);
+    if (slot && slot.finish > now) return slot;
+  }
+  return null;
+}
+
 /**
- * Single-day events with a valid time get a 2-hour slot, written in UTC so no VTIMEZONE block is needed.
- * Everything else is an all-day event (DTEND is exclusive).
+ * Events with sessions export their next session; single-day events with a valid time get a 2-hour slot.
+ * Slots are written in UTC so no VTIMEZONE block is needed. Everything else is an all-day event (DTEND is exclusive).
  */
 export function buildIcs(event: Event, now: Date = new Date()): string {
   const end = event.date_end ?? event.date_start;
-  const slot = event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null;
-  const dates = slot ?? [
-    `DTSTART;VALUE=DATE:${compactDate(event.date_start)}`,
-    `DTEND;VALUE=DATE:${compactDate(addDays(end, 1))}`,
-  ];
+  const slot =
+    nextSessionSlot(event, now) ??
+    (event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null);
+  const dates = slot
+    ? [`DTSTART:${compactUtc(slot.start)}`, `DTEND:${compactUtc(slot.finish)}`]
+    : [`DTSTART;VALUE=DATE:${compactDate(event.date_start)}`, `DTEND;VALUE=DATE:${compactDate(addDays(end, 1))}`];
 
   const location = [event.location, event.address].filter(Boolean).join(", ");
   const lines = [

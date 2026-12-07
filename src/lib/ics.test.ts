@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildIcs } from "./ics";
-import type { Event } from "./types";
+import type { Event, Session } from "./types";
 
 const NOW = new Date("2026-12-09T10:00:00Z");
 
@@ -59,5 +59,62 @@ describe("buildIcs", () => {
     const ics = buildIcs({ ...base, date_start: "2026-07-14", time: "22:30" }, NOW);
     expect(ics).toContain("DTSTART:20260714T203000Z");
     expect(ics).toContain("DTEND:20260714T223000Z");
+  });
+
+  describe("events with sessions", () => {
+    const withSessions = (sessions: Session[]): Event => ({
+      ...base,
+      date_start: "2026-12-01",
+      date_end: "2026-12-19",
+      time: "",
+      continuous: false,
+      sessions,
+    });
+
+    it("exports the first session that has not ended, with its real start and end", () => {
+      const ics = buildIcs(
+        withSessions([
+          { date: "2026-12-05", start: "15:00", end: "16:00" },
+          { date: "2026-12-09", start: "08:00", end: "10:30" },
+          { date: "2026-12-09", start: "10:30", end: "12:00" },
+          { date: "2026-12-12", start: "15:00", end: "16:00" },
+        ]),
+        NOW,
+      );
+      expect(ics).toContain("DTSTART:20261209T093000Z");
+      expect(ics).toContain("DTEND:20261209T110000Z");
+      expect(ics).toContain("UID:abc123@agenda-rouen");
+    });
+
+    it("gives a session without an end the default 2 hours", () => {
+      const ics = buildIcs(withSessions([{ date: "2026-12-12", start: "20:30", end: "" }]), NOW);
+      expect(ics).toContain("DTSTART:20261212T193000Z");
+      expect(ics).toContain("DTEND:20261212T213000Z");
+    });
+
+    it("ends a session that runs past midnight on the next day", () => {
+      const ics = buildIcs(withSessions([{ date: "2026-12-12", start: "22:00", end: "02:00" }]), NOW);
+      expect(ics).toContain("DTSTART:20261212T210000Z");
+      expect(ics).toContain("DTEND:20261213T010000Z");
+    });
+
+    it("keeps an overnight session that has started but not ended", () => {
+      const lateNow = new Date("2026-12-12T23:30:00Z");
+      const ics = buildIcs(withSessions([{ date: "2026-12-12", start: "22:00", end: "02:00" }]), lateNow);
+      expect(ics).toContain("DTSTART:20261212T210000Z");
+    });
+
+    it("falls back to the date range once every session has ended", () => {
+      const ics = buildIcs(withSessions([{ date: "2026-12-05", start: "15:00", end: "16:00" }]), NOW);
+      expect(ics).toContain("DTSTART;VALUE=DATE:20261201");
+      expect(ics).toContain("DTEND;VALUE=DATE:20261220");
+    });
+
+    it("keeps the date range for continuous events", () => {
+      const expo = { ...withSessions([{ date: "2026-12-12", start: "10:00", end: "18:00" }]), continuous: true };
+      const ics = buildIcs(expo, NOW);
+      expect(ics).toContain("DTSTART;VALUE=DATE:20261201");
+      expect(ics).toContain("DTEND;VALUE=DATE:20261220");
+    });
   });
 });
