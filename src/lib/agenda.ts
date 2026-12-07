@@ -364,12 +364,14 @@ export const NEXT_DATES_SHOWN = 6;
 /**
  * Next session days of an event with sessions, from today on: "sam. 12 déc. · 15h00, 17h00",
  * then "et 2 autres dates" past `NEXT_DATES_SHOWN`, or "et d'autres dates jusqu'au…" when it runs past
- * the days its sessions cover. When those sessions take place in several places, each day's times are
+ * the days its sessions cover. When the days shown take place in several places, each day's times are
  * followed by their place: "mar. 15 déc. · 14h00, Bibliothèque Parment". Empty for other events.
  */
 export function formatNextDates(e: Event, today: string): { dates: string[]; more: string } {
   if (!hasSessionDays(e)) return { dates: [], more: "" };
-  const next = e.sessions.filter((s) => s.date >= today);
+  const upcomingDays = unique(e.sessions.filter((s) => s.date >= today).map((s) => s.date)).sort();
+  const shownDays = new Set(upcomingDays.slice(0, NEXT_DATES_SHOWN));
+  const next = e.sessions.filter((s) => shownDays.has(s.date));
   const severalPlaces = unique(next.map((s) => sessionPlace(e, s).location)).length > 1;
   const startsByDay = new Map<string, Map<string, Set<string>>>();
   for (const s of next) {
@@ -378,8 +380,7 @@ export function formatNextDates(e: Event, today: string): { dates: string[]; mor
     byPlace.set(place, (byPlace.get(place) ?? new Set()).add(s.start));
     startsByDay.set(s.date, byPlace);
   }
-  const days = [...startsByDay.keys()].sort();
-  const dates = days.slice(0, NEXT_DATES_SHOWN).map((day) => {
+  const dates = [...startsByDay.keys()].sort().map((day) => {
     const slots = [...startsByDay.get(day)!].map(([place, starts]) =>
       [...[...starts].filter(Boolean).sort().map(formatTime), place].filter(Boolean).join(", "),
     );
@@ -389,7 +390,7 @@ export function formatNextDates(e: Event, today: string): { dates: string[]; mor
   if (e.sessions_until && endOf(e) > e.sessions_until) {
     return { dates, more: `et d'autres dates jusqu'au ${formatShortDate(endOf(e), today)}` };
   }
-  const others = days.length - dates.length;
+  const others = upcomingDays.length - dates.length;
   const more = others === 0 ? "" : others === 1 ? "et 1 autre date" : `et ${others} autres dates`;
   return { dates, more };
 }

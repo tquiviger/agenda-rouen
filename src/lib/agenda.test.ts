@@ -390,6 +390,17 @@ describe("a series over several places", () => {
     expect(formatNextDates(e, TODAY).dates).toEqual(["jeu. 17 déc. · 15h45"]);
   });
 
+  it("lists next dates without place when only dates past the shown ones are elsewhere", () => {
+    const days = ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15"];
+    const sessions: Session[] = [
+      ...days.map((date) => ({ date, start: "14:00", end: "14:45" })),
+      { date: "2026-12-22", start: "14:00", end: "14:45", location: "Bibliothèque Amélie-Bosquet" },
+    ];
+    const { dates, more } = formatNextDates({ ...declics(), sessions }, TODAY);
+    expect(dates.at(-1)).toBe("mar. 15 déc. · 14h00");
+    expect(more).toBe("et 1 autre date");
+  });
+
   it("keeps its own place for an event without sessions", () => {
     const concert = event({ location: "Le 106", address: "Quai Jean de Béthencourt, Rouen" });
     expect(placeOn(concert, TODAY)).toEqual({ location: "Le 106", address: "Quai Jean de Béthencourt, Rouen" });
