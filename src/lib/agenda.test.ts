@@ -263,6 +263,18 @@ describe("events with sessions", () => {
     ]);
   });
 
+  it("extends the following-weeks teaser to its last session of À venir", () => {
+    expect(upcomingSummary([atelier()], NO_FILTER, TODAY)).toEqual({ count: 1, lastDay: "2027-01-02" });
+  });
+
+  it("is sorted by its session time among the other events of a later week", () => {
+    const morning = event({ title: "Matinée", date_start: "2026-12-22", time: "10:00" });
+    const evening = event({ title: "Soirée", date_start: "2026-12-22", time: "20:00" });
+    const cover = event({ title: "Couverture", date_start: "2026-12-15", image_id: "img" });
+    const tab = buildTab([evening, atelier(), morning, cover], "upcoming", NO_FILTER, TODAY);
+    expect(titles(tab.sections[1].events)).toEqual(["Matinée", "Atelier hebdo", "Soirée"]);
+  });
+
   it("shows in « Plus tard cette semaine » on its next session day", () => {
     const fridayOnly = event({
       title: "Atelier du vendredi",
