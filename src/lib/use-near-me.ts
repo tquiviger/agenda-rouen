@@ -9,6 +9,9 @@ export type NearMe =
   | { status: "on"; origin: Position };
 
 const OPTIONS: PositionOptions = { enableHighAccuracy: false, timeout: 10_000, maximumAge: 5 * 60_000 };
+/** The `timeout` above starts only once permission is given: an ignored or dismissed prompt never answers. */
+const WATCHDOG_MS = 20_000;
+const NO_ANSWER = "Pas de réponse pour la position. Réessayez, puis autorisez la localisation pour ce site.";
 
 function errorMessage(error: GeolocationPositionError): string {
   if (error.code === error.PERMISSION_DENIED) {
@@ -37,13 +40,17 @@ export function useNearMe(): { nearMe: NearMe; toggle: () => void } {
       return;
     }
     setNearMe({ status: "locating" });
+    const settle = (next: NearMe) => {
+      clearTimeout(watchdog);
+      if (request.current !== id) return;
+      // A late answer after the watchdog fired belongs to a request already reported as failed.
+      request.current++;
+      setNearMe(next);
+    };
+    const watchdog = setTimeout(() => settle({ status: "off", error: NO_ANSWER }), WATCHDOG_MS);
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (request.current === id) setNearMe({ status: "on", origin: { lat: coords.latitude, lng: coords.longitude } });
-      },
-      (error) => {
-        if (request.current === id) setNearMe({ status: "off", error: errorMessage(error) });
-      },
+      ({ coords }) => settle({ status: "on", origin: { lat: coords.latitude, lng: coords.longitude } }),
+      (error) => settle({ status: "off", error: errorMessage(error) }),
       OPTIONS,
     );
   };

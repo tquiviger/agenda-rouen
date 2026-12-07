@@ -193,7 +193,7 @@ export interface Position {
 const EARTH_RADIUS_KM = 6371;
 
 /** Haversine distance in km. */
-function distanceKm(a: Position, b: Position): number {
+export function distanceKm(a: Position, b: Position): number {
   const rad = (deg: number) => (deg * Math.PI) / 180;
   const h =
     Math.sin(rad(b.lat - a.lat) / 2) ** 2 +

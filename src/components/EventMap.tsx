@@ -12,7 +12,7 @@ import {
   type GeoJSONSourceSpecification,
 } from "maplibre-gl";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { mapPointKey, type MapPoint, type Position } from "@/lib/agenda";
+import { distanceKm, mapPointKey, type MapPoint, type Position } from "@/lib/agenda";
 import type { Event } from "@/lib/types";
 
 // Loaded by MapLibre from its own URL at runtime: the bundler only sees it through this reference.
@@ -22,6 +22,8 @@ setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url)
 const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 const ROUEN: [number, number] = [1.0993, 49.4431];
 const MAX_FIT_ZOOM = 15;
+/** Farther from Rouen (Le Havre is still in FRAME_AREA), the visitor's dot is shown but not framed. */
+const USER_FRAME_KM = 15;
 /** About 70 km around Rouen: a source's misplaced point (a namesake commune far away) is shown but not framed. */
 const FRAME_AREA = { south: 48.8, north: 50.1, west: 0, east: 2.2 };
 // MapLibre paints need literal colours: keep in step with --accent and --accent-ink in globals.css.
@@ -76,11 +78,11 @@ const inFrameArea = (p: Position) =>
 
 /**
  * Frames the points around Rouen (all of them when none is), Rouen itself when there are none. The visitor's
- * position, when around Rouen too, is kept in the frame.
+ * position, within USER_FRAME_KM of Rouen, is kept in the frame.
  */
 function frame(map: MapLibreMap, all: Position[], animate: boolean, user?: Position) {
   const near = all.filter(inFrameArea);
-  const points = [...(near.length ? near : all), ...(user && inFrameArea(user) ? [user] : [])];
+  const points = [...(near.length ? near : all), ...(user && distanceKm(user, { lat: ROUEN[1], lng: ROUEN[0] }) <= USER_FRAME_KM ? [user] : [])];
   if (!points.length) {
     map.jumpTo({ center: ROUEN, zoom: 12 });
     return;
