@@ -44,7 +44,8 @@ export default function SearchBar({ value, onChange }: Props) {
     <div className="relative min-w-0 flex-1 sm:max-w-sm">
       <Search className="pointer-events-none absolute left-4 top-1/2 size-[1.125rem] -translate-y-1/2 text-ink-3" aria-hidden />
       <input
-        autoFocus
+        // Not when a URL search expanded it: a shared link must not grab focus and open the keyboard.
+        autoFocus={open}
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}

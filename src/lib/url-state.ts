@@ -8,8 +8,10 @@ export interface UrlState extends Filters {
 
 export const DEFAULT_URL_STATE: UrlState = { tab: "today", category: null, free: false, query: "" };
 
-const TAB_VALUES: readonly string[] = [...TABS.map((t) => t.value), "saved"];
+const TAB_VALUES: readonly string[] = [...TABS.map((t) => t.value), "saved" satisfies Tab];
 const CATEGORY_VALUES: readonly string[] = CATEGORIES;
+const isTab = (value: string): value is Tab => TAB_VALUES.includes(value);
+const isCategory = (value: string): value is Category => CATEGORY_VALUES.includes(value);
 
 /** Unknown or invalid params fall back to the default. */
 export function parseUrlState(search: string): UrlState {
@@ -17,8 +19,8 @@ export function parseUrlState(search: string): UrlState {
   const tab = params.get("tab") ?? "";
   const category = params.get("cat") ?? "";
   return {
-    tab: TAB_VALUES.includes(tab) ? (tab as Tab) : DEFAULT_URL_STATE.tab,
-    category: CATEGORY_VALUES.includes(category) ? (category as Category) : null,
+    tab: isTab(tab) ? tab : DEFAULT_URL_STATE.tab,
+    category: isCategory(category) ? category : null,
     free: params.get("free") === "1",
     query: (params.get("q") ?? "").trim(),
   };
@@ -48,11 +50,11 @@ export interface HistoryUpdate {
 export function historyUpdate(current: string, next: UrlState): HistoryUpdate | null {
   const search = urlSearch(next);
   if (search === current) return null;
-  const shown = parseUrlState(current);
+  const inUrl = parseUrlState(current);
   const sameFilters =
-    shown.tab === next.tab &&
-    shown.category === next.category &&
-    shown.free === next.free &&
-    (shown.query === "") === (next.query.trim() === "");
+    inUrl.tab === next.tab &&
+    inUrl.category === next.category &&
+    inUrl.free === next.free &&
+    (inUrl.query === "") === (next.query.trim() === "");
   return { mode: sameFilters ? "replace" : "push", search };
 }

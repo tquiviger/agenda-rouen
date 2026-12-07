@@ -2,7 +2,7 @@
 
 import { ArrowRight, CalendarPlus, ChevronDown, Star } from "lucide-react";
 import Link from "next/link";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
 import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
@@ -61,16 +61,22 @@ export default function Magazine({ events, buildDay }: Props) {
   // The URL is only written once its state has been restored, or the default state would wipe it at hydration.
   const [urlRestored, setUrlRestored] = useState(false);
 
+  const applyUrlState = (state: UrlState) => {
+    // Storage is read directly: on the restore at hydration, `useSaved` is still empty.
+    if (state.tab === "saved" && tab !== "saved") setHeldIds(currentSavedIds());
+    setTab(state.tab);
+    setCategory(state.category);
+    setFree(state.free);
+    setQuery(state.query);
+    // Written at once with the other filters, so the change makes a single history entry.
+    setUrlQuery(state.query);
+  };
+
   // The page is static: the URL state is read after hydration, and again on Back/Forward.
+  const showUrl = useEffectEvent(() => applyUrlState(parseUrlState(window.location.search)));
   useEffect(() => {
     const restore = () => {
-      const state = parseUrlState(window.location.search);
-      if (state.tab === "saved") setHeldIds(currentSavedIds());
-      setTab(state.tab);
-      setCategory(state.category);
-      setFree(state.free);
-      setQuery(state.query);
-      setUrlQuery(state.query);
+      showUrl();
       setUrlRestored(true);
     };
     restore();
@@ -148,18 +154,21 @@ export default function Magazine({ events, buildDay }: Props) {
   // A detail left open follows the clock; once the event is over it keeps what it showed.
   const shown = selected && (eventAt(events, selected.id, today, time) ?? selected);
 
+  // A filter change also writes the pending search, so typing then clicking makes one history entry, not two.
   const changeTab = (next: Tab) => {
     if (next === "saved") setHeldIds(savedIds);
     setTab(next);
+    setUrlQuery(query);
   };
 
-  const showState = (state: UrlState) => {
-    changeTab(state.tab);
-    setCategory(state.category);
-    setFree(state.free);
-    setQuery(state.query);
-    // Written at once with the other filters, so the change makes a single history entry.
-    setUrlQuery(state.query);
+  const changeCategory = (next: Category | null) => {
+    setCategory(next);
+    setUrlQuery(query);
+  };
+
+  const toggleFree = () => {
+    setFree(!free);
+    setUrlQuery(query);
   };
 
   const openEvent = (event: Event) => {
@@ -183,9 +192,10 @@ export default function Magazine({ events, buildDay }: Props) {
           href="/"
           prefetch={false}
           onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
             // Back to the default view through the state, so the URL and the filters stay in step.
             e.preventDefault();
-            showState(DEFAULT_URL_STATE);
+            applyUrlState(DEFAULT_URL_STATE);
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
           className="headline shrink-0 text-2xl tracking-wide"
@@ -210,13 +220,13 @@ export default function Magazine({ events, buildDay }: Props) {
           label="Catégorie"
           options={categoryOptions}
           value={category}
-          onChange={setCategory}
+          onChange={changeCategory}
           leading={
             <>
               <button
                 type="button"
                 aria-pressed={free}
-                onClick={() => setFree(!free)}
+                onClick={toggleFree}
                 className={chipClass(free ? "border-accent bg-accent text-accent-ink" : "")}
               >
                 Gratuit
@@ -274,7 +284,7 @@ export default function Magazine({ events, buildDay }: Props) {
             {filtered && (
               <button
                 type="button"
-                onClick={() => showState({ ...DEFAULT_URL_STATE, tab })}
+                onClick={() => applyUrlState({ ...DEFAULT_URL_STATE, tab })}
                 className="h-11 rounded-full bg-accent px-5 text-sm font-extrabold text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Réinitialiser les filtres
