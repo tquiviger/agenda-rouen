@@ -13,6 +13,7 @@ import {
   formatShortDate,
   limitSections,
   savedEvents,
+  tabSectors,
   TABS,
   upcomingSummary,
   type Filters,
@@ -20,7 +21,7 @@ import {
 } from "@/lib/agenda";
 import { downloadIcs } from "@/lib/download";
 import { buildCalendar } from "@/lib/ics";
-import { CATEGORIES, CATEGORY_LABELS, type Category, type Event } from "@/lib/types";
+import { CATEGORIES, CATEGORY_LABELS, SECTOR_LABELS, SECTORS, type Category, type Event, type Sector } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState } from "@/lib/url-state";
 import { currentSavedIds, toggleSavedEvent, useSaved } from "@/lib/use-saved";
@@ -37,7 +38,15 @@ const PERIOD_LABELS: Record<Tab, string> = {
   saved: "dans Mes sorties",
 };
 
-const NO_FILTERS: Filters = { category: null, query: "", free: false };
+/** How the empty message names a sector: "Rien rive gauche ce week-end". */
+const SECTOR_PHRASES: Record<Sector, string> = {
+  "rive-droite": "rive droite",
+  "rive-gauche": "rive gauche",
+  metropole: "dans la métropole",
+  "hors-metropole": "hors métropole",
+};
+
+const NO_FILTERS: Filters = { category: null, query: "", free: false, sector: null };
 
 interface Props {
   events: Event[];
@@ -49,6 +58,7 @@ export default function Magazine({ events, buildDay }: Props) {
   const [tab, setTab] = useState<Tab>("today");
   const [category, setCategory] = useState<Category | null>(null);
   const [free, setFree] = useState(false);
+  const [sector, setSector] = useState<Sector | null>(null);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const deferredQuery = useDeferredValue(query);
@@ -68,6 +78,7 @@ export default function Magazine({ events, buildDay }: Props) {
     setTab(state.tab);
     setCategory(state.category);
     setFree(state.free);
+    setSector(state.sector);
     setQuery(state.query);
     // A search cleared from outside (Back, logo, reset) collapses the field instead of leaving it open and empty.
     if (!state.query) setSearchOpen(false);
@@ -100,12 +111,12 @@ export default function Magazine({ events, buildDay }: Props) {
   useEffect(() => {
     if (!urlRestored) return;
     const { pathname, search, hash } = window.location;
-    const update = historyUpdate(search, { tab, category, free, query: urlQuery });
+    const update = historyUpdate(search, { tab, category, free, sector, query: urlQuery });
     if (!update) return;
     const url = `${pathname}${update.search}${hash}`;
     if (update.mode === "push") window.history.pushState(null, "", url);
     else window.history.replaceState(null, "", url);
-  }, [urlRestored, tab, category, free, urlQuery]);
+  }, [urlRestored, tab, category, free, sector, urlQuery]);
 
   const saved = useSaved(events, today);
   const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
@@ -116,7 +127,7 @@ export default function Magazine({ events, buildDay }: Props) {
   // Every saved event still ahead, whatever the filters: the tab count and the export.
   const allSaved = useMemo(() => savedEvents(events, savedIds, NO_FILTERS, today, time), [events, savedIds, today, time]);
 
-  const filters = useMemo(() => ({ category, query: deferredQuery, free }), [category, deferredQuery, free]);
+  const filters = useMemo(() => ({ category, query: deferredQuery, free, sector }), [category, deferredQuery, free, sector]);
   const content = useMemo(
     () => buildTab(events, tab, filters, today, time, listedIds),
     [events, tab, filters, today, time, listedIds],
@@ -127,6 +138,10 @@ export default function Magazine({ events, buildDay }: Props) {
     const all = buildTab(events, tab, { ...filters, category: null }, today, time, listedIds);
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
   }, [events, tab, filters, today, time, listedIds]);
+  const presentSectors = useMemo(
+    () => new Set(tabSectors(events, tab, filters, today, time, listedIds)),
+    [events, tab, filters, today, time, listedIds],
+  );
 
   const filterKey = `${tab}|${JSON.stringify(filters)}|${today}`;
   const limit = paging.key === filterKey ? paging.limit : PAGE_SIZE;
@@ -158,6 +173,11 @@ export default function Magazine({ events, buildDay }: Props) {
     })),
   ];
 
+  const sectorOptions: ChipOption<Sector | null>[] = [
+    { value: null, label: "Tous" },
+    ...SECTORS.filter((s) => presentSectors.has(s) || s === sector).map((s) => ({ value: s, label: SECTOR_LABELS[s] })),
+  ];
+
   // A detail left open follows the clock; once the event is over it keeps what it showed.
   const shown = selected && (eventAt(events, selected.id, today, time) ?? selected);
 
@@ -170,6 +190,11 @@ export default function Magazine({ events, buildDay }: Props) {
 
   const changeCategory = (next: Category | null) => {
     setCategory(next);
+    setUrlQuery(query);
+  };
+
+  const changeSector = (next: Sector | null) => {
+    setSector(next);
     setUrlQuery(query);
   };
 
@@ -187,8 +212,8 @@ export default function Magazine({ events, buildDay }: Props) {
 
   const searchTerm = deferredQuery.trim();
   const hasContent = content.featured.length > 0 || content.sections.length > 0;
-  const filtered = category !== null || free || searchTerm !== "";
-  const emptyLabel = `Rien ${free ? "de gratuit " : ""}${PERIOD_LABELS[tab]}${
+  const filtered = category !== null || free || sector !== null || searchTerm !== "";
+  const emptyLabel = `Rien ${free ? "de gratuit " : ""}${sector ? `${SECTOR_PHRASES[sector]} ` : ""}${PERIOD_LABELS[tab]}${
     searchTerm ? ` pour « ${searchTerm} »` : category ? ` en ${CATEGORY_LABELS[category]}` : ""
   }`;
 
@@ -242,6 +267,7 @@ export default function Magazine({ events, buildDay }: Props) {
             </>
           }
         />
+        <ChipGroup variant="chips" label="Secteur" options={sectorOptions} value={sector} onChange={changeSector} />
       </div>
 
       <div role="tabpanel" id="period-panel" aria-labelledby={`period-tab-${tab}`}>

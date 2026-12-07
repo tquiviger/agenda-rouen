@@ -1,7 +1,7 @@
 import { isSpreadOut } from "./continuity";
 import { addDays, daysBetween } from "./dates";
 import { isOverAt } from "./over";
-import type { Category, Event, Place, Session } from "./types";
+import { SECTORS, type Category, type Event, type Place, type Sector, type Session } from "./types";
 
 /** Hero + carousel; the rest of a tab goes to a list section. */
 export const FEATURED_COUNT = 13;
@@ -21,6 +21,8 @@ export interface Filters {
   query: string;
   /** Only events known to be free; unknown ones are left out. */
   free: boolean;
+  /** Only events with a place in this sector (see `inSector`); events without sector are left out. */
+  sector: Sector | null;
 }
 
 export interface Section {
@@ -103,15 +105,30 @@ export function eventAt(events: Event[], id: string, today: string, time: string
   return e ? remaining(e, today, time) : null;
 }
 
+/**
+ * What is left of an event in `sector`, null when nothing. An event with sessions keeps only the sessions held
+ * there, so its rows and lists follow the first of them in their period (time, place, "+N dates").
+ */
+function inSector(e: Event, sector: Sector | null): Event | null {
+  if (!sector) return e;
+  if (!hasSessionDays(e)) return e.sector === sector ? e : null;
+  const sessions = e.sessions.filter((s) => sessionPlace(e, s).sector === sector);
+  if (sessions.length === e.sessions.length) return e;
+  return sessions.length ? { ...e, sessions } : null;
+}
+
 const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? "") ?? []).join(" ");
 
 /**
- * Not ended yet, and matching the category, the free filter and the search query. With `time` ("HH:MM", Paris),
- * today's events and sessions already over are left out (see `remaining`).
+ * Not ended yet, and matching the sector, the category, the free filter and the search query. With `time` ("HH:MM",
+ * Paris), today's events and sessions already over are left out (see `remaining`).
  */
 export function visibleEvents(events: Event[], filters: Filters, today: string, time = ""): Event[] {
   const query = normalizeText(filters.query);
-  return events.flatMap((e) => remaining(e, today, time) ?? []).filter(
+  return events.flatMap((e) => {
+    const left = remaining(e, today, time);
+    return (left && inSector(left, filters.sector)) ?? [];
+  }).filter(
     (e) =>
       endOf(e) >= today &&
       (!filters.category || e.category === filters.category) &&
@@ -137,14 +154,18 @@ export function timeOn(e: Event, day: string): string {
   return endOf(e) === e.date_start ? e.time : "";
 }
 
+const mainPlace = ({ location, address, lat, lng, sector }: Event): Place => ({ location, address, lat, lng, sector });
+
 /** Where a session takes place: its own place in a series over several places, else the event's. */
 export const sessionPlace = (e: Event, s: Session): Place =>
-  s.location === undefined ? { location: e.location, address: e.address } : { location: s.location, address: s.address ?? "" };
+  s.location === undefined
+    ? mainPlace(e)
+    : { location: s.location, address: s.address ?? "", lat: s.lat, lng: s.lng, sector: s.sector };
 
 /** Place shown for an event on a given day: that of its first session that day, else its own. */
 export function placeOn(e: Event, day: string): Place {
   const session = hasSessionDays(e) ? e.sessions.find((s) => s.date === day) : undefined;
-  return session ? sessionPlace(e, session) : { location: e.location, address: e.address };
+  return session ? sessionPlace(e, session) : mainPlace(e);
 }
 
 /** "+2 dates": other session days from today on, counting days rather than sessions. "" when there are none. */
@@ -239,6 +260,18 @@ export function withHeroFirst(list: Event[], preferred?: (e: Event) => boolean):
 /** Saved events ("Mes sorties") not over yet, by date. Ids missing from `events` are ignored. */
 export function savedEvents(events: Event[], ids: ReadonlySet<string>, filters: Filters, today: string, time = ""): Event[] {
   return visibleEvents(events.filter((e) => ids.has(e.id)), filters, today, time).sort(byDate(today));
+}
+
+/** Sectors the tab would list something in, the other filters applied: the sector chips offered. */
+export function tabSectors(
+  events: Event[],
+  tab: Tab,
+  filters: Filters,
+  today: string,
+  time = "",
+  savedIds: ReadonlySet<string> = new Set(),
+): Sector[] {
+  return SECTORS.filter((sector) => buildTab(events, tab, { ...filters, sector }, today, time, savedIds).total > 0);
 }
 
 /** `time` is now in Paris ("HH:MM"): what is already over today is left out. `savedIds`: ids saved in "Mes sorties". */
