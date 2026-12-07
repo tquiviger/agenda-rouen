@@ -86,16 +86,19 @@ async function cacheFirst(request) {
   return response;
 }
 
+// Filters live in the query string (?tab=…) but the HTML is the same: one cache entry per path, not per filter.
 async function networkFirst(request) {
+  const url = new URL(request.url);
+  const key = url.origin + url.pathname;
   try {
     const response = await fetch(request);
     if (response.ok) {
       const cache = await caches.open(CACHE);
-      cache.put(request, response.clone());
+      cache.put(key, response.clone());
     }
     return response;
   } catch {
-    const cached = await caches.match(request);
+    const cached = await caches.match(key);
     return cached ?? caches.match("/");
   }
 }
