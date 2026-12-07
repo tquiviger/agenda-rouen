@@ -81,12 +81,46 @@ export function normalizeText(text: string): string {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }
 
+/** Minutes after its start that a session or event of unknown end counts as over. */
+export const OVER_AFTER_MINUTES = 60;
+
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** Over at `time` (Paris) on the day it starts. Untimed never is; one ending after midnight not before that day ends. */
+export function isOverAt(slot: { start: string; end: string; end_date?: string }, time: string): boolean {
+  if (!slot.start) return false;
+  const { start, end } = slot;
+  if (slot.end_date || (end && end < start)) return false;
+  if (end && end > start) return time >= end;
+  return minutesOf(time) > minutesOf(start) + OVER_AFTER_MINUTES;
+}
+
+/**
+ * What is left of an event at `time` on `today`: null once over, an event with sessions without today's
+ * finished sessions, else unchanged. Without `time` (the prerendered page), nothing is over.
+ */
+function remaining(e: Event, today: string, time: string): Event | null {
+  if (!time) return e;
+  if (hasSessionDays(e)) {
+    if (!e.sessions.some((s) => s.date === today && isOverAt(s, time))) return e;
+    const sessions = e.sessions.filter((s) => s.date !== today || !isOverAt(s, time));
+    return sessions.length ? { ...e, sessions } : null;
+  }
+  if (e.date_start !== today || endOf(e) !== today) return e;
+  // A single-timing event keeps its one session, which gives the end.
+  const slot = e.sessions?.find((s) => s.date === today && s.start === e.time) ?? { start: e.time, end: "" };
+  return isOverAt(slot, time) ? null : e;
+}
+
 const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? "") ?? []).join(" ");
 
-/** Not ended yet, and matching the category, the free filter and the search query. */
-export function visibleEvents(events: Event[], filters: Filters, today: string): Event[] {
+/**
+ * Not ended yet, and matching the category, the free filter and the search query. With `time` ("HH:MM", Paris),
+ * today's events and sessions already over are left out (see `remaining`).
+ */
+export function visibleEvents(events: Event[], filters: Filters, today: string, time = ""): Event[] {
   const query = normalizeText(filters.query);
-  return events.filter(
+  return events.flatMap((e) => remaining(e, today, time) ?? []).filter(
     (e) =>
       endOf(e) >= today &&
       (!filters.category || e.category === filters.category) &&
@@ -152,9 +186,9 @@ const byEndDate = (a: Event, b: Event) => endOf(a).localeCompare(endOf(b)) || a.
 export const upcomingFrom = (today: string) => addDays(sundayOf(today), 1);
 
 /** What "À venir" shows: events with a session after this week, others starting after it (continuous ones included). */
-export function upcomingEvents(events: Event[], filters: Filters, today: string): Event[] {
+export function upcomingEvents(events: Event[], filters: Filters, today: string, time = ""): Event[] {
   const from = upcomingFrom(today);
-  return visibleEvents(events, filters, today)
+  return visibleEvents(events, filters, today, time)
     .filter((e) => (hasSessionDays(e) ? e.sessions.some((s) => s.date >= from) : e.date_start >= from))
     .sort(byDate(from));
 }
@@ -206,8 +240,9 @@ export function withHeroFirst(list: Event[], preferred?: (e: Event) => boolean):
   return [list[pick], ...list.slice(0, pick), ...list.slice(pick + 1)];
 }
 
-export function buildTab(events: Event[], tab: Tab, filters: Filters, today: string): TabContent {
-  const visible = visibleEvents(events, filters, today);
+/** `time` is now in Paris ("HH:MM"): what is already over today is left out. */
+export function buildTab(events: Event[], tab: Tab, filters: Filters, today: string, time = ""): TabContent {
+  const visible = visibleEvents(events, filters, today, time);
   const sunday = sundayOf(today);
 
   if (tab === "ongoing") {
@@ -220,7 +255,7 @@ export function buildTab(events: Event[], tab: Tab, filters: Filters, today: str
 
   if (tab === "upcoming") {
     const from = upcomingFrom(today);
-    const list = upcomingEvents(events, filters, today);
+    const list = upcomingEvents(events, filters, today, time);
     const [first] = withHeroFirst(list);
     const heroWeek = first && mondayOf(effectiveDay(first, from));
     const byWeek = new Map<string, Event[]>();

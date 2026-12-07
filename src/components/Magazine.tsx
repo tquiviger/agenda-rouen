@@ -9,7 +9,7 @@ import EventModal from "@/components/EventModal";
 import SearchBar from "@/components/SearchBar";
 import { buildTab, formatShortDate, limitSections, TABS, upcomingSummary, type Tab } from "@/lib/agenda";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Event } from "@/lib/types";
-import { useToday } from "@/lib/use-today";
+import { useNow } from "@/lib/use-now";
 
 const PAGE_SIZE = 20;
 
@@ -26,7 +26,7 @@ interface Props {
 }
 
 export default function Magazine({ events, buildDay }: Props) {
-  const today = useToday(buildDay);
+  const { today, time } = useNow(buildDay);
   const [tab, setTab] = useState<Tab>("today");
   const [category, setCategory] = useState<Category | null>(null);
   const [free, setFree] = useState(false);
@@ -37,13 +37,13 @@ export default function Magazine({ events, buildDay }: Props) {
   const [open, setOpen] = useState(false);
 
   const filters = useMemo(() => ({ category, query: deferredQuery, free }), [category, deferredQuery, free]);
-  const content = useMemo(() => buildTab(events, tab, filters, today), [events, tab, filters, today]);
+  const content = useMemo(() => buildTab(events, tab, filters, today, time), [events, tab, filters, today, time]);
   const upcoming = useMemo(() => upcomingSummary(events, filters, today), [events, filters, today]);
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
-    const all = buildTab(events, tab, { ...filters, category: null }, today);
+    const all = buildTab(events, tab, { ...filters, category: null }, today, time);
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
-  }, [events, tab, filters, today]);
+  }, [events, tab, filters, today, time]);
 
   const filterKey = `${tab}|${JSON.stringify(filters)}|${today}`;
   const limit = paging.key === filterKey ? paging.limit : PAGE_SIZE;
