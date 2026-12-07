@@ -12,7 +12,7 @@ import {
   type GeoJSONSourceSpecification,
 } from "maplibre-gl";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { mapPointKey, type MapPoint } from "@/lib/agenda";
+import { mapPointKey, type MapPoint, type Position } from "@/lib/agenda";
 import type { Event } from "@/lib/types";
 
 // Loaded by MapLibre from its own URL at runtime: the bundler only sees it through this reference.
@@ -45,6 +45,8 @@ interface Props {
   className: string;
   points: MapPoint[];
   onOpen: (event: Event) => void;
+  /** The visitor's position while "Près de moi" is on. */
+  userPosition?: Position;
 }
 
 let webGl: boolean | undefined;
@@ -69,13 +71,16 @@ function toGeoJson(points: MapPoint[]) {
   };
 }
 
-const inFrameArea = (p: MapPoint) =>
+const inFrameArea = (p: Position) =>
   p.lat >= FRAME_AREA.south && p.lat <= FRAME_AREA.north && p.lng >= FRAME_AREA.west && p.lng <= FRAME_AREA.east;
 
-/** Frames the points around Rouen (all of them when none is), Rouen itself when there are none. */
-function frame(map: MapLibreMap, all: MapPoint[], animate: boolean) {
+/**
+ * Frames the points around Rouen (all of them when none is), Rouen itself when there are none. The visitor's
+ * position, when around Rouen too, is kept in the frame.
+ */
+function frame(map: MapLibreMap, all: Position[], animate: boolean, user?: Position) {
   const near = all.filter(inFrameArea);
-  const points = near.length ? near : all;
+  const points = [...(near.length ? near : all), ...(user && inFrameArea(user) ? [user] : [])];
   if (!points.length) {
     map.jumpTo({ center: ROUEN, zoom: 12 });
     return;
@@ -85,10 +90,7 @@ function frame(map: MapLibreMap, all: MapPoint[], animate: boolean) {
   map.fitBounds(bounds, { padding: 48, maxZoom: MAX_FIT_ZOOM, animate });
 }
 
-/**
- * Adds or refreshes a GeoJSON source. Layers go on the source at creation (`addLayers`); the "près de moi" position
- * (#61) is meant to be a second source through this helper.
- */
+/** Adds or refreshes a GeoJSON source. Layers go on the source at creation (`addLayers`). */
 function syncSource(
   map: MapLibreMap,
   id: string,
@@ -146,15 +148,33 @@ function addEventLayers(map: MapLibreMap) {
   });
 }
 
+function addUserLayer(map: MapLibreMap) {
+  // White, unlike the event points: the visitor is not a place to go.
+  map.addLayer({
+    id: "user",
+    type: "circle",
+    source: "user",
+    paint: {
+      "circle-color": "#ffffff",
+      "circle-radius": 7,
+      "circle-stroke-width": 4,
+      "circle-stroke-color": ACCENT_INK,
+    },
+  });
+}
+
 /** The events of the tab on a map. Loaded on demand (next/dynamic): MapLibre stays out of the page's initial bundle. */
-export default function EventMap({ className, points, onOpen }: Props) {
+export default function EventMap({ className, points, onOpen, userPosition }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(noWebGl);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  // Points last framed: the map is reframed when the set of places changes, not on each clock tick.
+  // Points last framed: the map is reframed when the set of places or the visitor's position changes, not on each clock tick.
   const framedRef = useRef<string | null>(null);
+  // Primitives: a new position object with the same coordinates must not reframe the map.
+  const userLat = userPosition?.lat;
+  const userLng = userPosition?.lng;
 
   const selected = points.find((p) => mapPointKey(p) === selectedKey) ?? null;
   const severalPlaces = !!selected && new Set(selected.events.map((e) => e.location)).size > 1;
@@ -242,12 +262,18 @@ export default function EventMap({ className, points, onOpen }: Props) {
       },
       () => addEventLayers(map),
     );
-    const framed = points.map(mapPointKey).join("|");
+    const user = userLat === undefined || userLng === undefined ? undefined : { lat: userLat, lng: userLng };
+    const features = user
+      ? [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [user.lng, user.lat] }, properties: {} }]
+      : [];
+    // Added after the events' source, so the dot is drawn above their points.
+    syncSource(map, "user", { type: "FeatureCollection", features }, {}, () => addUserLayer(map));
+    const framed = [...points.map(mapPointKey), user ? mapPointKey(user) : ""].join("|");
     if (framed !== framedRef.current) {
-      frame(map, points, framedRef.current !== null);
+      frame(map, points, framedRef.current !== null, user);
       framedRef.current = framed;
     }
-  }, [points, loaded]);
+  }, [points, loaded, userLat, userLng]);
 
   return (
     <div className={`relative overflow-hidden ${className}`}>
