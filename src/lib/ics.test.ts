@@ -118,6 +118,20 @@ describe("buildIcs", () => {
       expect(ics).toContain("DTSTART:20261212T210000Z");
     });
 
+    it("exports a session without time as that whole day, with its own UID", () => {
+      // A series from JDS: one session per announcement, no time known.
+      const e = withSessions([
+        { date: "2026-12-05", start: "", end: "" },
+        { date: "2026-12-09", start: "", end: "" },
+        { date: "2026-12-16", start: "", end: "" },
+      ]);
+      const ics = buildIcs(e, NOW);
+      expect(ics).toContain("DTSTART;VALUE=DATE:20261209");
+      expect(ics).toContain("DTEND;VALUE=DATE:20261210");
+      expect(ics).toContain("UID:abc123-20261209@agenda-rouen");
+      expect(buildIcs(e, new Date("2026-12-10T10:00:00Z"))).toContain("DTSTART;VALUE=DATE:20261216");
+    });
+
     it("falls back to the rest of the date range, from today, once every session has ended", () => {
       const ics = buildIcs(withSessions([{ date: "2026-12-05", start: "15:00", end: "16:00" }]), NOW);
       expect(ics).toContain("DTSTART;VALUE=DATE:20261209");
