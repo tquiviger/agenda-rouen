@@ -175,6 +175,100 @@ describe("mergeEvents", () => {
     });
   });
 
+  describe("a series (one announcement per date)", () => {
+    // From the data of December 7, 2026: OpenAgenda gives each date its own event with a single timing.
+    const echecs = (date: string, start: string, end: string, url: string) =>
+      rawEvent({ title: "Initiation aux échecs", source: "openagenda_bibliotheques", url, description: "Viens t'initier et jouer aux échecs à la bibliothèque, avec un animateur du club de Rouen.", location: "Bibliothèque Simone de Beauvoir", address: "Place Alfred de Musset, 76000 Rouen", date_start: date, date_end: date, time: start, sessions: [{ date, start, end }], sessions_until: "2027-01-05" });
+
+    it("at the same place becomes one event with sessions", () => {
+      const first = echecs("2026-12-19", "10:30", "12:00", "https://oa.fr/echecs-19");
+      const second = echecs("2026-12-23", "14:30", "16:00", "https://oa.fr/echecs-23");
+      const [event, ...rest] = mergeEvents([second, first], categorized([second, first]));
+      expect(rest).toHaveLength(0);
+      expect(event).toMatchObject({
+        date_start: "2026-12-19",
+        date_end: "2026-12-23",
+        location: "Bibliothèque Simone de Beauvoir",
+        continuous: false,
+        sessions: [
+          { date: "2026-12-19", start: "10:30", end: "12:00" },
+          { date: "2026-12-23", start: "14:30", end: "16:00" },
+        ],
+      });
+      expect(event.urls).toEqual(["https://oa.fr/echecs-19"]);
+    });
+
+    it("from JDS gives each date a session without time, comparing only the start of truncated descriptions", () => {
+      const coudre = (date: string, description: string, image_url = "") =>
+        rawEvent({ title: "Atelier machine à coudre", source: "jds", url: `https://jds.fr/coudre-${date}`, location: "Salle Delaporte - Vascoeuil", date_start: date, description, image_url });
+      const short = coudre("2026-12-09", "Dans le cadre des activités de l'association HAUGR, à Vascoeuil, un atelier [...]");
+      const long = coudre("2026-12-16", "Dans le cadre des activités de l'association HAUGR, à Vascoeuil, venez apprendre à utiliser une machine [...]", "https://jds.fr/coudre.webp");
+      const [event, ...rest] = mergeEvents([short, long], categorized([short, long]));
+      expect(rest).toHaveLength(0);
+      expect(event).toMatchObject({
+        date_start: "2026-12-09",
+        date_end: "2026-12-16",
+        description: long.description,
+        image_url: "https://jds.fr/coudre.webp",
+        urls: ["https://jds.fr/coudre-2026-12-09"],
+        continuous: false,
+        sessions: [
+          { date: "2026-12-09", start: "", end: "" },
+          { date: "2026-12-16", start: "", end: "" },
+        ],
+      });
+    });
+
+    it("counts once a date published by JDS and OpenAgenda", () => {
+      const card = rawEvent({ title: "Initiation aux échecs", source: "jds", location: "Rouen", date_start: "2026-12-19", description: "Viens t'initier [...]" });
+      const all = [card, echecs("2026-12-19", "10:30", "12:00", "https://oa.fr/echecs-19"), echecs("2026-12-23", "14:30", "16:00", "https://oa.fr/echecs-23")];
+      const [event, ...rest] = mergeEvents(all, categorized(all));
+      expect(rest).toHaveLength(0);
+      expect(event.sessions?.map((s) => s.date)).toEqual(["2026-12-19", "2026-12-23"]);
+      expect(event.sources).toEqual(expect.arrayContaining(["jds", "openagenda_bibliotheques"]));
+    });
+
+    it("keeps its id when its first date leaves the window", () => {
+      const dates = [["2026-12-19", "10:30"], ["2026-12-23", "14:30"], ["2026-12-30", "14:30"]].map(([date, start]) => echecs(date, start, "16:00", `https://oa.fr/${date}`));
+      const before = mergeEvents(dates, categorized(dates));
+      const after = mergeEvents(dates.slice(1), categorized(dates.slice(1)));
+      expect(before).toHaveLength(1);
+      expect(after).toHaveLength(1);
+      expect(after[0].id).toBe(before[0].id);
+    });
+
+    it("stays apart from a same-titled event with another description", () => {
+      // Two guided tours in two museums, on two themes.
+      const visit = (date: string, description: string, location: string) =>
+        rawEvent({ title: "Visite commentée", source: "openagenda_metropole", date_start: date, time: "15:00", description, location });
+      const tournelles = visit("2026-12-12", "Les incontournables du musée, en une heure de visite avec un médiateur.", "Musée Le Secq des Tournelles");
+      const flaubert = visit("2026-12-19", "La jeunesse de Gustave Flaubert, racontée dans la maison de son enfance.", "Musée Le Secq des Tournelles");
+      expect(mergeEvents([tournelles, flaubert], categorized([tournelles, flaubert]))).toHaveLength(2);
+    });
+
+    it("stays apart from the same announcement at another place", () => {
+      const madeleine = { ...echecs("2026-12-19", "10:30", "12:00", "https://oa.fr/a"), location: "Bibliothèque Madeleine-Riffaud" };
+      const simone = echecs("2026-12-23", "14:30", "16:00", "https://oa.fr/b");
+      expect(mergeEvents([madeleine, simone], categorized([madeleine, simone]))).toHaveLength(2);
+    });
+
+    it("without description, forms only at the same place", () => {
+      const concert = (date: string, location: string) => rawEvent({ title: "Concert", date_start: date, location });
+      const sameHall = [concert("2026-12-12", "Le 106"), concert("2026-12-19", "Le 106")];
+      expect(mergeEvents(sameHall, categorized(sameHall))).toHaveLength(1);
+      const twoTowns = [concert("2026-12-12", "Elbeuf"), concert("2026-12-19", "Buchy")];
+      expect(mergeEvents(twoTowns, categorized(twoTowns))).toHaveLength(2);
+    });
+
+    it("leaves out continuous events and date ranges", () => {
+      const single = rawEvent({ title: "Expo photo", location: "Le Hangar 107", date_start: "2026-12-12" });
+      const range = rawEvent({ title: "Expo photo", location: "Le Hangar 107", date_start: "2026-12-14", date_end: "2026-12-31" });
+      const continuous = rawEvent({ title: "Expo photo", location: "Le Hangar 107", date_start: "2026-12-14", date_end: "2026-12-14", sessions: [{ date: "2026-12-14", start: "10:00", end: "18:00" }], continuous: true });
+      expect(mergeEvents([single, range], categorized([single, range]))).toHaveLength(2);
+      expect(mergeEvents([single, continuous], categorized([single, continuous]))).toHaveLength(2);
+    });
+  });
+
   it("takes the latest end date across merged entries", () => {
     // The JDS card is kept for its text but only covers December 9-12; OpenAgenda runs to December 19.
     const jds = rawEvent({ title: "Les Nuits Polaires", source: "jds", date_start: "2026-12-09", date_end: "2026-12-12", description: "description JDS bien plus longue" });
