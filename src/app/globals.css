@@ -1,0 +1,138 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0d0d0f;
+  --surface: #17171b;
+  --surface-2: #1f1f24;
+  --ink: #f2f2f2;
+  --ink-2: #d4d4da;
+  --ink-3: #a3a3ac;
+  --line: #34343c;
+  --line-soft: #222228;
+  --accent: #d7ff3b;
+  --accent-ink: #0d0d0f;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Condensed uppercase display type (Archivo's width axis). */
+@utility headline {
+  font-weight: 900;
+  font-stretch: 68%;
+  text-transform: uppercase;
+  line-height: 0.95;
+}
+
+/* Small uppercase labels: kickers, section titles. */
+@utility label-caps {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* Prevents background scroll while the event sheet is open. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Skips layout and paint of offscreen list rows. */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+
+/* ─── Event sheet ──────────────────────────────────────────── */
+dialog.event-dialog {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  border-radius: 1.75rem 1.75rem 0 0;
+  transition:
+    translate 0.3s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.2s,
+    display 0.3s allow-discrete,
+    overlay 0.3s allow-discrete;
+  translate: 0 100%;
+  opacity: 0;
+}
+dialog.event-dialog[open] {
+  translate: 0 0;
+  opacity: 1;
+}
+@starting-style {
+  dialog.event-dialog[open] {
+    translate: 0 100%;
+    opacity: 0;
+  }
+}
+@media (min-width: 640px) {
+  dialog.event-dialog {
+    margin: auto;
+    max-width: 34rem;
+    max-height: 88dvh;
+    border-radius: 1.75rem;
+    translate: 0 1.5rem;
+  }
+  @starting-style {
+    dialog.event-dialog[open] {
+      translate: 0 1.5rem;
+    }
+  }
+}
+dialog.event-dialog::backdrop {
+  background: rgb(0 0 0 / 0.65);
+  transition:
+    opacity 0.3s,
+    display 0.3s allow-discrete,
+    overlay 0.3s allow-discrete;
+  opacity: 0;
+}
+dialog.event-dialog[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  dialog.event-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog.event-dialog,
+  dialog.event-dialog::backdrop {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

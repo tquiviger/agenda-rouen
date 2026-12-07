@@ -1,23 +1,24 @@
-# Python-generated files
-__pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
+# dependencies
+/node_modules
 
-# Virtual environments
-.venv
+# next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
 
-# Environment
-.env
+# generated at build time by scripts/build-data.ts
+/data/
 
-# SAM build artifacts
-.aws-sam/
+# env files
+.env*
+!.env.example
 
-# Frontend
-frontend/node_modules/
-frontend/.next/
+# vercel
+.vercel
 
-# Local dev
+# misc
+.DS_Store
+.idea/
 .claude/
+npm-debug.log*

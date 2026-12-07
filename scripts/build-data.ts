@@ -1,0 +1,46 @@
+/**
+ * Runs the scraping pipeline and writes data/events.json, read by the page at build time.
+ * Exits non-zero on any pipeline problem so the Vercel build fails and the previous deployment stays live.
+ */
+import { mkdir, writeFile } from "node:fs/promises";
+import { geminiClassifier } from "../src/pipeline/gemini";
+import { runPipeline } from "../src/pipeline/run";
+import { jdsSource } from "../src/pipeline/sources/jds";
+import { openAgendaSources } from "../src/pipeline/sources/openagenda";
+import { DATA_FILE } from "../src/lib/data";
+
+for (const file of [".env.local", ".env"]) {
+  try {
+    process.loadEnvFile(file);
+  } catch {
+    // optional
+  }
+}
+
+async function main(): Promise<void> {
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!geminiKey && process.env.VERCEL) {
+    throw new Error("GEMINI_API_KEY is required on Vercel");
+  }
+  if (!geminiKey) {
+    console.warn("GEMINI_API_KEY not set: events without a known category are classified as 'autre'");
+  }
+
+  const sources = [...openAgendaSources(), jdsSource];
+  const classifier = geminiKey ? geminiClassifier(geminiKey, process.env.GEMINI_MODEL || undefined) : null;
+
+  const started = Date.now();
+  const { file, skipped } = await runPipeline(sources, classifier);
+
+  await mkdir("data", { recursive: true });
+  await writeFile(DATA_FILE, JSON.stringify(file));
+
+  console.log(`Wrote ${file.events.length} events to ${DATA_FILE} in ${Date.now() - started} ms`);
+  console.log("Raw events per source:", file.sources);
+  if (skipped.length) console.warn("Skipped (not configured):", skipped.join(", "));
+}
+
+main().catch((err: unknown) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

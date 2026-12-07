@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "Rouen/Sorties",
+  "short_name": "Rouen/Sorties",
+  "description": "Que faire à Rouen ? Concerts, spectacles, expos et sorties dans la métropole, mis à jour chaque jour.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0d0d0f",
+  "theme_color": "#0d0d0f",
+  "categories": [
+    "lifestyle",
+    "entertainment",
+    "social"
+  ],
+  "icons": [
+    {
+      "src": "/icon",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-icon",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

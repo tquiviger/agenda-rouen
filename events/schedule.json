@@ -1,5 +1,0 @@
-{
-  "detail-type": "Scheduled Event",
-  "source": "aws.events",
-  "detail": {}
-}

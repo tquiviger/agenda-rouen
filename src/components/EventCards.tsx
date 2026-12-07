@@ -1,0 +1,89 @@
+import EventImage from "@/components/EventImage";
+import { dayOfMonth, dayOfWeek, effectiveDay, formatKicker, formatUntil, isOngoing } from "@/lib/agenda";
+import type { Event } from "@/lib/types";
+
+interface Props {
+  event: Event;
+  today: string;
+  /** First day of the list the card is in: earlier-starting events are dated from it. */
+  from: string;
+  onOpen: (event: Event) => void;
+}
+
+/** The featured event at the top of a tab. */
+export function HeroCard({ event, today, from, onOpen }: Props) {
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(event)}
+      className="group grid w-full gap-4 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent lg:grid-cols-[1.5fr_1fr] lg:items-end lg:gap-10"
+    >
+      <div className="relative h-60 overflow-hidden rounded-3xl sm:h-80 lg:h-[26rem]">
+        <EventImage
+          event={event}
+          priority
+          showLabel
+          optimized={{ sizes: "(min-width: 1024px) 640px, 100vw" }}
+          className="size-full transition-transform duration-500 group-hover:scale-[1.02]"
+        />
+      </div>
+      <div className="flex flex-col gap-2 lg:pb-4">
+        <span className="label-caps text-[13px] text-accent">{formatKicker(event, today, from)}</span>
+        <h2 className="headline text-[2.5rem] sm:text-6xl">{event.title}</h2>
+        {event.location && <span className="text-[15px] text-ink-3 sm:text-base">{event.location}</span>}
+      </div>
+    </button>
+  );
+}
+
+export function CarouselCard({ event, today, from, onOpen }: Props) {
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(event)}
+      className="group flex w-40 shrink-0 snap-start flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent sm:w-56"
+    >
+      <div className="overflow-hidden rounded-2xl">
+        <EventImage
+          event={event}
+          showLabel
+          className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.03]"
+        />
+      </div>
+      <span className="label-caps mt-2 block text-xs text-accent">{formatKicker(event, today, from)}</span>
+      <span className="mt-0.5 line-clamp-2 block font-bold leading-tight">{event.title}</span>
+    </button>
+  );
+}
+
+/** Compact row: date block, title and place, thumbnail. */
+export function EventRow({ event, today, from, onOpen }: Props) {
+  const day = effectiveDay(event, from);
+  const long = isOngoing(event, today);
+  const singleDay = (event.date_end ?? event.date_start) === event.date_start;
+  const when = long ? formatUntil(event, today) : singleDay ? event.time.replace(":", "h") : "";
+  const meta = [when, event.location].filter(Boolean).join(" · ");
+  return (
+    <li className="cv-auto border-b border-line-soft">
+      <button
+        type="button"
+        onClick={() => onOpen(event)}
+        className="flex min-h-[4.5rem] w-full items-center gap-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <span className="flex w-12 shrink-0 flex-col items-center" aria-hidden={long}>
+          {!long && (
+            <>
+              <span className="headline text-[1.625rem] leading-none text-accent">{dayOfMonth(day)}</span>
+              <span className="text-[11px] font-bold uppercase text-ink-3">{dayOfWeek(day)}</span>
+            </>
+          )}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="line-clamp-2 font-bold leading-snug">{event.title}</span>
+          {meta && <span className="line-clamp-1 text-[13px] text-ink-3">{meta}</span>}
+        </span>
+        <EventImage event={event} thumb className="size-13 shrink-0 rounded-xl" />
+      </button>
+    </li>
+  );
+}

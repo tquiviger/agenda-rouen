@@ -1,0 +1,42 @@
+{
+  "name": "agenda-rouen",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "data": "tsx scripts/build-data.ts",
+    "dev": "next dev",
+    "build": "npm run data && next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "cheerio": "^1.2.0",
+    "lucide-react": "^1.88.0",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=24 <27"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "fsevents": false,
+    "protobufjs": false
+  }
+}

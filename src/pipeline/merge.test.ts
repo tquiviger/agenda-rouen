@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import type { Category } from "../lib/types";
+import { mergeEvents } from "./merge";
+import { rawEvent } from "./test-helpers";
+import type { RawEvent } from "./types";
+
+const categorized = (events: RawEvent[], category: Category | null = "musique") =>
+  new Map(events.map((e) => [e, category]));
+
+describe("mergeEvents", () => {
+  it("dedups by normalized title and start date, merging urls and sources", () => {
+    const a = rawEvent({ title: "Soirée  Jazz", source: "jds", url: "https://jds.fr/a", description: "court" });
+    const b = rawEvent({ title: "soirée jazz ", source: "openagenda_rouen", url: "https://oa.fr/b", description: "plus long" });
+    const [event, ...rest] = mergeEvents([a, b], categorized([a, b]));
+
+    expect(rest).toHaveLength(0);
+    expect(event.description).toBe("plus long");
+    expect(event.urls).toEqual(["https://oa.fr/b", "https://jds.fr/a"]);
+    expect(event.sources).toEqual(["openagenda_rouen", "jds"]);
+  });
+
+  it("keeps events on different dates apart", () => {
+    const a = rawEvent({ date_start: "2026-12-12" });
+    const b = rawEvent({ date_start: "2026-12-13" });
+    expect(mergeEvents([a, b], categorized([a, b]))).toHaveLength(2);
+  });
+
+  it("prefers the overridden source as the kept entry", () => {
+    const a = rawEvent({ source: "openagenda_metropole", description: "très longue description" });
+    const b = rawEvent({ source: "openagenda_bibliotheques", description: "" });
+    expect(mergeEvents([a, b], categorized([a, b]))[0].sources[0]).toBe("openagenda_bibliotheques");
+  });
+
+  it("merges multi-day events on title and end date, keeping the earliest start and an image", () => {
+    const jds = rawEvent({ title: "Marché de Noël de Rouen 2026", source: "jds", date_start: "2026-12-09", date_end: "2026-12-27", description: "longue description" });
+    const oa = rawEvent({ title: "Marche de noël de Rouen !", source: "openagenda_rouen", date_start: "2026-11-25", date_end: "2026-12-27", image_url: "https://img/x.jpg", thumb_url: "https://img/t.jpg" });
+    const [event, ...rest] = mergeEvents([jds, oa], categorized([jds, oa]));
+    expect(rest).toHaveLength(0);
+    expect(event).toMatchObject({ date_start: "2026-11-25", image_url: "https://img/x.jpg", thumb_url: "https://img/t.jpg" });
+    expect(event.sources).toEqual(["jds", "openagenda_rouen"]);
+  });
+
+  it("gives multi-day events the same id whatever their placeholder start", () => {
+    const monday = rawEvent({ date_start: "2026-12-07", date_end: "2026-12-27" });
+    const tuesday = rawEvent({ date_start: "2026-12-08", date_end: "2026-12-27" });
+    expect(mergeEvents([monday], categorized([monday]))[0].id).toBe(mergeEvents([tuesday], categorized([tuesday]))[0].id);
+  });
+
+  it("keeps same-titled multi-day events in different places apart", () => {
+    const rouen = rawEvent({ title: "Marché de Noël", location: "Place de la Cathédrale, Rouen", date_start: "2026-11-25", date_end: "2026-12-24" });
+    const elbeuf = rawEvent({ title: "Marché de Noël", location: "Elbeuf-sur-Seine", date_start: "2026-12-05", date_end: "2026-12-24" });
+    expect(mergeEvents([rouen, elbeuf], categorized([rouen, elbeuf]))).toHaveLength(2);
+  });
+
+  it("matches a city-only venue with a venue whose address is in that city", () => {
+    const jds = rawEvent({ title: "Marché de Noël de Rouen 2026", source: "jds", location: "Rouen", date_start: "2026-12-06", date_end: "2026-12-27" });
+    const oa = rawEvent({ title: "Marché de Noël de Rouen", source: "openagenda_rouen", location: "Parvis de la cathédrale", address: "Place de la Cathédrale, 76000 Rouen", date_start: "2026-11-25", date_end: "2026-12-27" });
+    expect(mergeEvents([jds, oa], categorized([jds, oa]))).toHaveLength(1);
+  });
+
+  it("merges a single-day entry with a multi-day one sharing its end or start", () => {
+    const lastDay = rawEvent({ title: "Expo", source: "jds", date_start: "2026-12-27", date_end: "2026-12-27" });
+    const range = rawEvent({ title: "Expo", source: "openagenda_rouen", date_start: "2026-11-25", date_end: "2026-12-27" });
+    expect(mergeEvents([lastDay, range], categorized([lastDay, range]))).toHaveLength(1);
+
+    const overnight = rawEvent({ title: "Nuit électro", source: "openagenda_rouen", date_start: "2026-12-12", date_end: "2026-12-13" });
+    const card = rawEvent({ title: "Nuit électro", source: "jds", date_start: "2026-12-12" });
+    expect(mergeEvents([overnight, card], categorized([overnight, card]))).toHaveLength(1);
+  });
+
+  it("drops events categorized as null", () => {
+    const a = rawEvent();
+    expect(mergeEvents([a], categorized([a], null))).toEqual([]);
+  });
+
+  it("keeps a group when only some of its entries have a dropped category", () => {
+    const dropped = rawEvent({ title: "Marché de Noël", source: "jds", description: "description bien plus longue" });
+    const kept = rawEvent({ title: "Marché de Noël", source: "openagenda_rouen", description: "court" });
+    const categories = new Map<RawEvent, Category | null>([[dropped, null], [kept, "festival"]]);
+    const [event, ...rest] = mergeEvents([dropped, kept], categories);
+    expect(rest).toHaveLength(0);
+    expect(event).toMatchObject({ category: "festival", description: "court" });
+    expect(event.sources).toEqual(["openagenda_rouen", "jds"]);
+  });
+
+  it("gives a JDS event the same id on its last day as before", () => {
+    const before = rawEvent({ date_start: "2026-12-20", date_end: "2026-12-27" });
+    const lastDay = rawEvent({ date_start: "2026-12-27", date_end: "2026-12-27" });
+    expect(mergeEvents([before], categorized([before]))[0].id).toBe(mergeEvents([lastDay], categorized([lastDay]))[0].id);
+  });
+
+  it("produces stable ids and sorts by date", () => {
+    const late = rawEvent({ title: "B", date_start: "2026-12-20" });
+    const early = rawEvent({ title: "A", date_start: "2026-12-10" });
+    const first = mergeEvents([late, early], categorized([late, early]));
+    const second = mergeEvents([early, late], categorized([early, late]));
+    expect(first.map((e) => e.title)).toEqual(["A", "B"]);
+    expect(first.map((e) => e.id)).toEqual(second.map((e) => e.id));
+    expect(first[0].id).toMatch(/^[0-9a-f]{16}$/);
+  });
+});
