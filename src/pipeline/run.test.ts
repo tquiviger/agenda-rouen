@@ -92,4 +92,38 @@ describe("runPipeline", () => {
       runPipeline([sourceWithImages(urls)], null, fakeCopier(["https://x/a.jpg", "https://x/b.jpg"]), NOW),
     ).rejects.toThrow(/2\/3 images/);
   });
+
+  describe("source volume guard", () => {
+    const baseline = (counts: Record<string, number> | null) => async () => counts;
+
+    it("fails when a source drops by more than half since production, naming the counts and the override", async () => {
+      const error = await runPipeline([source("jds", 40), source("b", MIN_EVENTS)], null, fakeCopier(), NOW, {
+        baseline: baseline({ jds: 100, b: MIN_EVENTS }),
+      }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(PipelineError);
+      expect((error as PipelineError).problems).toEqual([
+        "jds: 40 events, down 60% from 100 in production (limit 50%). Set ALLOW_SOURCE_DROP=1 to publish anyway.",
+      ]);
+    });
+
+    it("accepts a drop of exactly half, and a source production has no count for", async () => {
+      const { file } = await runPipeline([source("a", MIN_EVENTS), source("new", 3)], null, fakeCopier(), NOW, {
+        baseline: baseline({ a: MIN_EVENTS * 2, gone: 10 }),
+      });
+      expect(file.sources).toEqual({ a: MIN_EVENTS, new: 3 });
+    });
+
+    it("skips the guard when the production counts are unknown", async () => {
+      const { file } = await runPipeline([source("a", MIN_EVENTS)], null, fakeCopier(), NOW, { baseline: baseline(null) });
+      expect(file.sources).toEqual({ a: MIN_EVENTS });
+    });
+
+    it("publishes despite the drop when the override is set", async () => {
+      const { file } = await runPipeline([source("a", MIN_EVENTS)], null, fakeCopier(), NOW, {
+        baseline: baseline({ a: MIN_EVENTS * 10 }),
+        allowSourceDrop: true,
+      });
+      expect(file.sources).toEqual({ a: MIN_EVENTS });
+    });
+  });
 });

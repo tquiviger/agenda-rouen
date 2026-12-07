@@ -4,6 +4,7 @@
  * Exits non-zero on any pipeline problem so the Vercel build fails and the previous deployment stays live.
  */
 import { mkdir, writeFile } from "node:fs/promises";
+import { productionBaseline, productionEventsUrl } from "../src/pipeline/baseline";
 import { geminiClassifier } from "../src/pipeline/gemini";
 import { localImageCopier } from "../src/pipeline/images";
 import { runPipeline } from "../src/pipeline/run";
@@ -35,7 +36,10 @@ async function main(): Promise<void> {
   const copyImages = localImageCopier({ publicDir: "public", cacheDir: ".next/cache/event-images" });
 
   const started = Date.now();
-  const { file, skipped } = await runPipeline(sources, classifier, copyImages);
+  const { file, skipped } = await runPipeline(sources, classifier, copyImages, new Date(), {
+    baseline: productionBaseline(productionEventsUrl()),
+    allowSourceDrop: process.env.ALLOW_SOURCE_DROP === "1",
+  });
 
   const json = JSON.stringify(file);
   // Open data at /events.json. A public/ file rather than a route handler: Vercel keeps the
