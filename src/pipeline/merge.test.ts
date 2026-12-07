@@ -219,6 +219,21 @@ describe("mergeEvents", () => {
       });
     });
 
+    it("keeps a day's time when another announcement gives that day without time", () => {
+      const at = (dates: [string, string][]) =>
+        rawEvent({ title: "Atelier vélo", description: "Réparez votre vélo avec les bénévoles de l'atelier, outils fournis.", location: "Maison des associations", date_start: dates[0][0], date_end: dates.at(-1)![0], sessions: dates.map(([date, start]) => ({ date, start, end: "" })), continuous: false });
+      const timed = at([["2026-12-09", "14:00"], ["2026-12-12", "14:00"]]);
+      const untimed = at([["2026-12-05", ""], ["2026-12-09", ""], ["2026-12-20", ""]]);
+      const [event, ...rest] = mergeEvents([timed, untimed], categorized([timed, untimed]));
+      expect(rest).toHaveLength(0);
+      expect(event.sessions?.map((s) => [s.date, s.start])).toEqual([
+        ["2026-12-05", ""],
+        ["2026-12-09", "14:00"],
+        ["2026-12-12", "14:00"],
+        ["2026-12-20", ""],
+      ]);
+    });
+
     it("counts once a date published by JDS and OpenAgenda", () => {
       const card = rawEvent({ title: "Initiation aux échecs", source: "jds", location: "Rouen", date_start: "2026-12-19", description: "Viens t'initier [...]" });
       const all = [card, echecs("2026-12-19", "10:30", "12:00", "https://oa.fr/echecs-19"), echecs("2026-12-23", "14:30", "16:00", "https://oa.fr/echecs-23")];
@@ -228,11 +243,37 @@ describe("mergeEvents", () => {
       expect(event.sources).toEqual(expect.arrayContaining(["jds", "openagenda_bibliotheques"]));
     });
 
-    it("keeps its id when its first date leaves the window, down to a single date", () => {
+    it("keeps its id when its first date leaves the window", () => {
       const dates = [["2026-12-19", "10:30"], ["2026-12-23", "14:30"], ["2026-12-30", "14:30"]].map(([date, start]) => echecs(date, start, "16:00", `https://oa.fr/${date}`));
-      const ids = [dates, dates.slice(1), dates.slice(2)].map((left) => mergeEvents(left, categorized(left)).map((e) => e.id));
-      expect(ids).toEqual([ids[0], ids[0], ids[0]]);
-      expect(ids[0]).toHaveLength(1);
+      const before = mergeEvents(dates, categorized(dates));
+      const after = mergeEvents(dates.slice(1), categorized(dates.slice(1)));
+      expect(before).toHaveLength(1);
+      expect(after[0].id).toBe(before[0].id);
+    });
+
+    it("gives a lone event its usual id (title, end day, place), whatever its description", () => {
+      const lone = echecs("2026-12-19", "10:30", "12:00", "https://oa.fr/a");
+      const plain = { ...lone, sessions: undefined, sessions_until: undefined };
+      const withOtherText = { ...plain, description: "Un autre texte, plus riche, publié par une autre source." };
+      const [a] = mergeEvents([plain], categorized([plain]));
+      const [b] = mergeEvents([withOtherText], categorized([withOtherText]));
+      expect(a.id).toBe(b.id);
+      const range = { ...plain, date_start: "2026-12-01" };
+      expect(a.id).toBe(mergeEvents([range], categorized([range]))[0].id);
+    });
+
+    it("leaves the id of an event with sessions as it is when its sessions drop to a single day", () => {
+      const twoDays = rawEvent({ title: "Atelier vélo", source: "openagenda_metropole", description: "Réparez votre vélo avec les bénévoles de l'atelier, outils fournis.", location: "Maison des associations", date_start: "2026-12-09", date_end: "2026-12-12", sessions: [{ date: "2026-12-09", start: "14:00", end: "17:00" }, { date: "2026-12-12", start: "14:00", end: "17:00" }], continuous: false });
+      const lastDay = { ...twoDays, date_start: "2026-12-12", sessions: twoDays.sessions!.slice(1) };
+      expect(mergeEvents([lastDay], categorized([lastDay]))[0].id).toBe(mergeEvents([twoDays], categorized([twoDays]))[0].id);
+    });
+
+    it("keeps the id of its event with sessions over several days, whether another date joins or leaves", () => {
+      const twoDays = rawEvent({ title: "Atelier vélo", source: "openagenda_metropole", description: "Réparez votre vélo avec les bénévoles de l'atelier, outils fournis.", location: "Maison des associations", date_start: "2026-12-09", date_end: "2026-12-12", sessions: [{ date: "2026-12-09", start: "14:00", end: "17:00" }, { date: "2026-12-12", start: "14:00", end: "17:00" }], continuous: false });
+      const card = rawEvent({ title: "Atelier vélo", source: "jds", description: "Réparez votre vélo avec les bénévoles de l'atelier, outils [...]", location: "Maison des associations", date_start: "2026-12-16" });
+      const [series, ...rest] = mergeEvents([twoDays, card], categorized([twoDays, card]));
+      expect(rest).toHaveLength(0);
+      expect(series.id).toBe(mergeEvents([twoDays], categorized([twoDays]))[0].id);
     });
 
     it("stays apart from a same-titled event with another description", () => {
@@ -244,18 +285,37 @@ describe("mergeEvents", () => {
       expect(mergeEvents([tournelles, flaubert], categorized([tournelles, flaubert]))).toHaveLength(2);
     });
 
+    it("gets an id of its own next to a same-titled series at the same place", () => {
+      // Two themed tours, each repeated: the id leaves the description out, yet ids must stay unique.
+      const visit = (date: string, description: string) =>
+        rawEvent({ title: "Visite commentée", source: "openagenda_metropole", date_start: date, time: "15:00", description, location: "Musée des Beaux-Arts" });
+      const all = [
+        visit("2026-12-12", "Les incontournables du musée, en une heure de visite avec un médiateur."),
+        visit("2026-12-19", "Les incontournables du musée, en une heure de visite avec un médiateur."),
+        visit("2026-12-13", "Les impressionnistes de la collection Depeaux, commentés par une conférencière."),
+        visit("2026-12-20", "Les impressionnistes de la collection Depeaux, commentés par une conférencière."),
+      ];
+      const events = mergeEvents(all, categorized(all));
+      expect(events).toHaveLength(2);
+      expect(new Set(events.map((e) => e.id)).size).toBe(2);
+    });
+
     it("stays apart from the same announcement at another place", () => {
       const madeleine = { ...echecs("2026-12-19", "10:30", "12:00", "https://oa.fr/a"), location: "Bibliothèque Madeleine-Riffaud" };
       const simone = echecs("2026-12-23", "14:30", "16:00", "https://oa.fr/b");
       expect(mergeEvents([madeleine, simone], categorized([madeleine, simone]))).toHaveLength(2);
     });
 
-    it("without description, forms only at the same place", () => {
-      const concert = (date: string, location: string) => rawEvent({ title: "Concert", date_start: date, location });
-      const sameHall = [concert("2026-12-12", "Le 106"), concert("2026-12-19", "Le 106")];
-      expect(mergeEvents(sameHall, categorized(sameHall))).toHaveLength(1);
-      const twoTowns = [concert("2026-12-12", "Elbeuf"), concert("2026-12-19", "Buchy")];
-      expect(mergeEvents(twoTowns, categorized(twoTowns))).toHaveLength(2);
+    it("never forms without description", () => {
+      // JDS often gives only the city: two "Concert" cards in "Rouen" are not one series.
+      const concerts = [rawEvent({ title: "Concert", date_start: "2026-12-12", location: "Rouen" }), rawEvent({ title: "Concert", date_start: "2026-12-19", location: "Rouen" })];
+      expect(mergeEvents(concerts, categorized(concerts))).toHaveLength(2);
+    });
+
+    it("leaves out a date range whose session list is empty", () => {
+      const single = rawEvent({ title: "Expo photo", description: "Les photographes du collectif exposent leurs tirages.", location: "Le Hangar 107", date_start: "2026-12-12" });
+      const emptySessions = { ...single, date_start: "2026-12-14", date_end: "2026-12-31", sessions: [], continuous: false };
+      expect(mergeEvents([single, emptySessions], categorized([single, emptySessions]))).toHaveLength(2);
     });
 
     it("leaves out continuous events and date ranges", () => {
