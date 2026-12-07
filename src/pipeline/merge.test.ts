@@ -84,6 +84,31 @@ describe("mergeEvents", () => {
     expect(event.continuous).toBe(false);
   });
 
+  describe("free", () => {
+    const merged = (...free: (boolean | undefined)[]) => {
+      const entries = free.map((f, i) => rawEvent({ source: i ? "jds" : "openagenda_rouen", ...(f === undefined ? {} : { free: f }) }));
+      const events = mergeEvents(entries, categorized(entries));
+      expect(events).toHaveLength(1);
+      return events[0];
+    };
+
+    it("is known when one source says it and the other does not", () => {
+      expect(merged(true, undefined).free).toBe(true);
+      expect(merged(undefined, true).free).toBe(true);
+      expect(merged(undefined, false).free).toBe(false);
+    });
+
+    it("stays when the sources agree", () => {
+      expect(merged(true, true).free).toBe(true);
+      expect(merged(false, false).free).toBe(false);
+    });
+
+    it("is dropped when the sources disagree or none says it", () => {
+      expect(merged(true, false)).not.toHaveProperty("free");
+      expect(merged(undefined, undefined)).not.toHaveProperty("free");
+    });
+  });
+
   describe("a single-day card and an event with sessions", () => {
     const sessions = [
       { date: "2026-12-09", start: "20:00", end: "22:00" },
@@ -179,6 +204,14 @@ describe("mergeEvents", () => {
     // From the data of December 7, 2026: OpenAgenda gives each date its own event with a single timing.
     const echecs = (date: string, start: string, end: string, url: string) =>
       rawEvent({ title: "Initiation aux échecs", source: "openagenda_bibliotheques", url, description: "Viens t'initier et jouer aux échecs à la bibliothèque, avec un animateur du club de Rouen.", location: "Bibliothèque Simone de Beauvoir", address: "Place Alfred de Musset, 76000 Rouen", date_start: date, date_end: date, time: start, sessions: [{ date, start, end }], sessions_until: "2027-01-05" });
+
+    it("is free when its dates say so and none is priced", () => {
+      const first = { ...echecs("2026-12-19", "10:30", "12:00", "https://oa.fr/echecs-19"), free: true };
+      const second = echecs("2026-12-23", "14:30", "16:00", "https://oa.fr/echecs-23");
+      const priced = { ...echecs("2026-12-26", "14:30", "16:00", "https://oa.fr/echecs-26"), free: false };
+      expect(mergeEvents([first, second], categorized([first, second]))[0].free).toBe(true);
+      expect(mergeEvents([first, second, priced], categorized([first, second, priced]))[0]).not.toHaveProperty("free");
+    });
 
     it("becomes one event with sessions", () => {
       const first = echecs("2026-12-19", "10:30", "12:00", "https://oa.fr/echecs-19");

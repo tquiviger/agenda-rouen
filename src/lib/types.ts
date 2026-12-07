@@ -49,6 +49,8 @@ export interface Event {
   sessions_until?: string;
   /** Computed at build time; absent when the source gives no sessions (see `isContinuous`). */
   continuous?: boolean;
+  /** True free for everyone, false priced; absent when unknown or when the sources disagree. */
+  free?: boolean;
 }
 
 /** Raw event count per source name, before dedup. */

@@ -1,0 +1,103 @@
+{
+  "events": [
+    {
+      "uid": 5730067,
+      "title": "Puzzle participatif",
+      "firstTiming": {
+        "begin": "2026-12-05T10:00:00.000+01:00",
+        "end": "2026-12-05T23:59:59.000+01:00"
+      },
+      "lastTiming": {
+        "begin": "2027-02-06T00:00:00.000+01:00",
+        "end": "2027-02-06T18:00:00.000+01:00"
+      },
+      "location": {
+        "name": "Bibliothèque Parment",
+        "address": "8 All. Eugène Delacroix, 76000 Rouen",
+        "postalCode": "76000",
+        "city": "Rouen"
+      },
+      "canonicalUrl": "https://openagenda.com/rouen-bibliotheques/events/5730067_puzzle-participatif-5523619",
+      "conditions": "Gratuit, sur inscription"
+    },
+    {
+      "uid": 20717936,
+      "title": "S'emparer du paysage",
+      "firstTiming": {
+        "begin": "2026-11-02T08:45:00.000+01:00",
+        "end": "2026-11-02T17:00:00.000+01:00"
+      },
+      "lastTiming": {
+        "begin": "2026-12-18T08:45:00.000+01:00",
+        "end": "2026-12-18T17:00:00.000+01:00"
+      },
+      "location": {
+        "name": "Maison de l'Université",
+        "address": "2, place Emile-Blondel, Mont-Saint-Aignan",
+        "postalCode": "76130",
+        "city": "Mont-Saint-Aignan"
+      },
+      "canonicalUrl": "https://openagenda.com/rouen/events/20717936_semparer-du-paysage",
+      "conditions": "Entrée libre"
+    },
+    {
+      "uid": 28706025,
+      "title": "L'Aître Saint-Maclou, un joyau mortel - Visite guidée",
+      "firstTiming": {
+        "begin": "2026-05-10T15:00:00.000+02:00",
+        "end": "2026-05-10T16:00:00.000+02:00"
+      },
+      "lastTiming": {
+        "begin": "2026-12-27T15:00:00.000+01:00",
+        "end": "2026-12-27T16:00:00.000+01:00"
+      },
+      "location": {
+        "name": "Aître Saint-Maclou",
+        "address": "186, rue de Martainville, Rouen",
+        "postalCode": "76000",
+        "city": "Rouen"
+      },
+      "canonicalUrl": "https://openagenda.com/aitre-saint-maclou/events/28706025_visite-guidee-9233266",
+      "conditions": "15h | Durée : 1h | Tarif : 7.50€ – Gratuit moins de 12 ans"
+    },
+    {
+      "uid": 79377646,
+      "title": "Atelier de sensibilisation à la langue des signes française",
+      "firstTiming": {
+        "begin": "2026-12-08T17:30:00.000+01:00",
+        "end": "2026-12-08T18:30:00.000+01:00"
+      },
+      "lastTiming": {
+        "begin": "2026-12-08T17:30:00.000+01:00",
+        "end": "2026-12-08T18:30:00.000+01:00"
+      },
+      "location": {
+        "name": "Bibliothèque Parment",
+        "address": "8 allée Eugène-Delacroix, 76000 Rouen",
+        "postalCode": "76000",
+        "city": "Rouen"
+      },
+      "canonicalUrl": "https://openagenda.com/rouen/events/79377646_atelier-de-sensibilisation-a-la-langue-des-signes-francaise-9886649",
+      "conditions": "Sur inscription"
+    },
+    {
+      "uid": 99140856,
+      "title": "Avant Première Surprise",
+      "firstTiming": {
+        "begin": "2026-12-07T20:15:00.000+01:00",
+        "end": "2026-12-07T23:15:00.000+01:00"
+      },
+      "lastTiming": {
+        "begin": "2026-12-07T20:15:00.000+01:00",
+        "end": "2026-12-07T23:15:00.000+01:00"
+      },
+      "location": {
+        "name": "Omnia République",
+        "address": "28 rue de la République, Rouen",
+        "postalCode": "76000",
+        "city": "Rouen"
+      },
+      "canonicalUrl": "https://openagenda.com/scare/events/99140856_avant-premiere-surprise-7302977"
+    }
+  ]
+}
