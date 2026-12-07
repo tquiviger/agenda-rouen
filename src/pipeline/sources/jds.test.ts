@@ -155,6 +155,7 @@ describe("parseDetailPage", () => {
     const bare = cineclubDetail.replace('"eventStatus":"https:\\/\\/schema.org\\/EventScheduled"', '"eventStatus":"EventCancelled"');
     const http = cineclubDetail.replace("https:\\/\\/schema.org\\/EventScheduled", "http:\\/\\/schema.org\\/EventPostponed");
     expect(bare).not.toBe(cineclubDetail);
+    expect(http).not.toBe(cineclubDetail);
     expect(parseDetailPage(bare)?.status).toBe("EventCancelled");
     expect(parseDetailPage(http)?.status).toBe("EventPostponed");
   });
@@ -314,7 +315,7 @@ describe("jds source", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("time budget"));
   });
 
-  /** The real cineclub page, moved to the listed day, with only its status changed. */
+  /** The real cineclub page with its status changed, moved to the listed day unless other dates are given. */
   const withStatus = (status: string, dates = { start: window.today, end: window.today }) =>
     cineclubDetail
       .replace("https:\\/\\/schema.org\\/EventScheduled", `https:\\/\\/schema.org\\/${status}`)
@@ -323,7 +324,7 @@ describe("jds source", () => {
 
   it("drops cancelled and postponed events and logs how many", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    const [, vikings] = listed;
+    const [, vikings, , expo] = listed;
     const source = createJdsSource(
       fakeFetch({
         [dayUrl(window.today)]: fixture,
@@ -334,7 +335,7 @@ describe("jds source", () => {
     );
     const events = await source.scrape(window);
 
-    expect(events.map((e) => e.url)).toEqual([marche.url, listed[3].url]);
+    expect(events.map((e) => e.url)).toEqual([marche.url, expo.url]);
     expect(log).toHaveBeenCalledWith(
       expect.stringContaining("dropped 2 cancelled or postponed event(s)"),
       expect.arrayContaining([`EventCancelled: ${quevilly.url}`, `EventPostponed: ${vikings.url}`]),
