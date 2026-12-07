@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import type { Category, Event } from "../lib/types";
+import type { Category } from "../lib/types";
 import { SOURCE_CATEGORY_OVERRIDES } from "./classify";
-import type { RawEvent } from "./types";
+import type { MergedEvent, RawEvent } from "./types";
 
 /**
  * Dedups events across sources, merging their URLs and sources. Two entries are the same event when
@@ -12,7 +12,7 @@ import type { RawEvent } from "./types";
  * A group is dropped only if every entry in it has a dropped category. The kept entry is the first
  * non-dropped one from an overridden source, else the one with the richest description.
  */
-export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category | null>): Event[] {
+export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category | null>): MergedEvent[] {
   const priority = (e: RawEvent) => (e.source in SOURCE_CATEGORY_OVERRIDES ? 0 : 1);
   const sorted = [...raw].sort(
     (a, b) => priority(a) - priority(b) || b.description.length - a.description.length,
@@ -28,7 +28,7 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
     groupsByTitle.set(title, groups);
   }
 
-  const events: Event[] = [];
+  const events: MergedEvent[] = [];
   for (const group of [...groupsByTitle.values()].flat()) {
     const kept = group.find((e) => categories.get(e) !== null);
     if (!kept) continue;
@@ -37,7 +37,7 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
   return events.sort((a, b) => a.date_start.localeCompare(b.date_start) || a.title.localeCompare(b.title, "fr"));
 }
 
-function toEvent(kept: RawEvent, group: RawEvent[], category: Category): Event {
+function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedEvent {
   const withImage = [kept, ...group].find((e) => e.image_url);
   return {
     id: eventId(kept),
@@ -51,7 +51,6 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): Event {
     category,
     urls: unique([kept, ...group].map((e) => e.url).filter(Boolean)),
     image_url: withImage?.image_url ?? "",
-    thumb_url: withImage?.thumb_url ?? "",
     sources: unique([kept, ...group].map((e) => e.source)),
   };
 }

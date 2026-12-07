@@ -11,12 +11,15 @@ Vercel Cron (04:00 UTC)
   └─> GET /api/cron/refresh ──> Deploy Hook (production)
                                    └─> build Vercel
                                          1. npm run data   scrape + classification -> data/events.json
+                                                           copie des images     -> public/img
                                          2. next build     page statique avec les données intégrées
 ```
 
 Tout est sur Vercel. Pas de base de données, pas de stockage, pas d'API.
 
-Le build échoue si une source renvoie 0 événement, si une source plante, si Gemini échoue ou si le total passe sous 50 événements. Dans ce cas, Vercel garde le déploiement précédent en ligne. Vercel envoie un mail en cas d'échec de build. La page affiche la date de dernière mise à jour.
+Les images sont téléchargées au build et servies par le site, jamais par les sites sources. Chacune est encodée en AVIF et en WebP, en 320 et 1200 px de large. Les images déjà encodées sont conservées dans `.next/cache`, que Vercel restaure d'un build à l'autre : seules les nouvelles images sont téléchargées. Une image impossible à copier est remplacée par le visuel par défaut.
+
+Le build échoue si une source renvoie 0 événement, si une source plante, si Gemini échoue, si le total passe sous 50 événements ou si plus de la moitié des images ne peuvent pas être copiées. Dans ce cas, Vercel garde le déploiement précédent en ligne. Vercel envoie un mail en cas d'échec de build. La page affiche la date de dernière mise à jour.
 
 ## Sources
 
@@ -36,7 +39,7 @@ Prérequis : Node 24 à 26.
 ```bash
 npm install
 cp .env.example .env    # renseigner GEMINI_API_KEY
-npm run data            # scrape les sources, écrit data/events.json (environ 15 s)
+npm run data            # scrape les sources, écrit data/events.json et public/img (environ 1 min la première fois)
 npm run dev             # http://localhost:3000
 ```
 
@@ -44,7 +47,7 @@ Sans `GEMINI_API_KEY` en local, les événements sans catégorie connue sont cla
 
 | Commande | Rôle |
 |----------|------|
-| `npm run data` | Lance le pipeline et écrit `data/events.json` |
+| `npm run data` | Lance le pipeline, écrit `data/events.json` et copie les images dans `public/img` |
 | `npm run dev` | Serveur de dev (nécessite `data/events.json`) |
 | `npm run build` | `data` puis `next build`, c'est ce que lance Vercel |
 | `npm test` | Tests Vitest du pipeline |
@@ -76,6 +79,7 @@ src/pipeline/
   classify.ts                 mapping statique + appel LLM
   gemini.ts                   client Gemini (retries, timeout)
   merge.ts                    dédoublonnage entre sources, fusion des URLs et sources
+  images.ts                   copie et encodage des images (sharp), cache entre builds
   run.ts                      orchestration et garde-fous
 src/app/page.tsx              page statique, lit data/events.json au build
 src/app/api/cron/refresh/     route appelée par Vercel Cron

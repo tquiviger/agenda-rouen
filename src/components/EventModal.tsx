@@ -92,7 +92,7 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
   return (
     <article>
       <div className="relative">
-        <EventImage event={event} showLabel className="aspect-[16/10] w-full" />
+        <EventImage event={event} showLabel sizes="(min-width: 640px) 34rem, 100vw" className="aspect-[16/10] w-full" />
         <div className="absolute inset-x-0 top-2 flex justify-center sm:hidden" aria-hidden>
           <span className="h-1 w-10 rounded-full bg-white/70" />
         </div>

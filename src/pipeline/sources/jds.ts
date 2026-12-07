@@ -91,7 +91,6 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
       address: "",
       url,
       image_url: imageUrl,
-      thumb_url: imageUrl,
       source: "jds",
       raw_category: card.find(".rubriques a").first().text().trim(),
     });

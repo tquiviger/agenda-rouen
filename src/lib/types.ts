@@ -21,8 +21,8 @@ export interface Event {
   address: string;
   category: Category;
   urls: string[];
-  image_url: string;
-  thumb_url: string;
+  /** Id of the image copied at build (src/lib/images.ts), "" when there is none or the copy failed. */
+  image_id: string;
   sources: string[];
 }
 

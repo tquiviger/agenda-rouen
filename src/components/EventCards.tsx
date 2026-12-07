@@ -23,7 +23,7 @@ export function HeroCard({ event, today, from, onOpen }: Props) {
           event={event}
           priority
           showLabel
-          optimized={{ sizes: "(min-width: 1024px) 640px, 100vw" }}
+          sizes="(min-width: 1024px) 640px, 100vw"
           className="size-full transition-transform duration-500 group-hover:scale-[1.02]"
         />
       </div>
@@ -44,9 +44,11 @@ export function CarouselCard({ event, today, from, onOpen }: Props) {
       className="group flex w-40 shrink-0 snap-start flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent sm:w-56"
     >
       <div className="overflow-hidden rounded-2xl">
+        {/* Box is 160px, then 224px. Cropping a 3:2 image to a square shows it 1.5x wider than the box. */}
         <EventImage
           event={event}
           showLabel
+          sizes="(min-width: 640px) 336px, 240px"
           className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.03]"
         />
       </div>
@@ -82,7 +84,7 @@ export function EventRow({ event, today, from, onOpen }: Props) {
           <span className="line-clamp-2 font-bold leading-snug">{event.title}</span>
           {meta && <span className="line-clamp-1 text-[13px] text-ink-3">{meta}</span>}
         </span>
-        <EventImage event={event} thumb className="size-13 shrink-0 rounded-xl" />
+        <EventImage event={event} sizes="52px" className="size-13 shrink-0 rounded-xl" />
       </button>
     </li>
   );

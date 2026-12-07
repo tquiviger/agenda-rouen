@@ -11,7 +11,6 @@ export function rawEvent(overrides: Partial<RawEvent> = {}): RawEvent {
     address: "",
     url: "",
     image_url: "",
-    thumb_url: "",
     source: "jds",
     raw_category: "",
     ...overrides,
