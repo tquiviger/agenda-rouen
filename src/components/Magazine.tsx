@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, CalendarPlus, ChevronDown, Star } from "lucide-react";
+import { ArrowRight, CalendarPlus, ChevronDown, Map as MapIcon, Star } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
 import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
@@ -12,6 +13,7 @@ import {
   eventAt,
   formatShortDate,
   limitSections,
+  mapPoints,
   savedEvents,
   tabSectors,
   TABS,
@@ -23,8 +25,16 @@ import { downloadIcs } from "@/lib/download";
 import { buildCalendar } from "@/lib/ics";
 import { CATEGORIES, CATEGORY_LABELS, SECTOR_LABELS, SECTORS, type Category, type Event, type Sector } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
-import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState } from "@/lib/url-state";
+import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState, type View } from "@/lib/url-state";
 import { currentSavedIds, toggleSavedEvent, useSaved } from "@/lib/use-saved";
+
+const MAP_BOX = "mt-5 h-[calc(100dvh-16rem)] min-h-80 rounded-3xl border border-line bg-surface";
+
+// MapLibre weighs more than the rest of the page: it is fetched only when the map opens.
+const EventMap = dynamic(() => import("@/components/EventMap"), {
+  ssr: false,
+  loading: () => <div className={`animate-pulse ${MAP_BOX}`} />,
+});
 
 const PAGE_SIZE = 20;
 /** The URL follows the search once typing pauses (Safari throttles history updates). */
@@ -60,6 +70,7 @@ export default function Magazine({ events, buildDay }: Props) {
   const [free, setFree] = useState(false);
   const [sector, setSector] = useState<Sector | null>(null);
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<View>("list");
   const [searchOpen, setSearchOpen] = useState(false);
   const deferredQuery = useDeferredValue(query);
   const [paging, setPaging] = useState({ key: "", limit: PAGE_SIZE });
@@ -79,6 +90,7 @@ export default function Magazine({ events, buildDay }: Props) {
     setCategory(state.category);
     setFree(state.free);
     setSector(state.sector);
+    setView(state.view);
     setQuery(state.query);
     // A search cleared from outside (Back, logo, reset) collapses the field instead of leaving it open and empty.
     if (!state.query) setSearchOpen(false);
@@ -111,12 +123,12 @@ export default function Magazine({ events, buildDay }: Props) {
   useEffect(() => {
     if (!urlRestored) return;
     const { pathname, search, hash } = window.location;
-    const update = historyUpdate(search, { tab, category, free, sector, query: urlQuery });
+    const update = historyUpdate(search, { tab, category, free, sector, query: urlQuery, view });
     if (!update) return;
     const url = `${pathname}${update.search}${hash}`;
     if (update.mode === "push") window.history.pushState(null, "", url);
     else window.history.replaceState(null, "", url);
-  }, [urlRestored, tab, category, free, sector, urlQuery]);
+  }, [urlRestored, tab, category, free, sector, urlQuery, view]);
 
   const saved = useSaved(events, today);
   const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
@@ -132,6 +144,8 @@ export default function Magazine({ events, buildDay }: Props) {
     () => buildTab(events, tab, filters, today, time, listedIds),
     [events, tab, filters, today, time, listedIds],
   );
+  const showMap = view === "map";
+  const mapData = useMemo(() => (showMap ? mapPoints(content, tab, today) : null), [showMap, content, tab, today]);
   const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
@@ -195,6 +209,11 @@ export default function Magazine({ events, buildDay }: Props) {
 
   const changeSector = (next: Sector | null) => {
     setSector(next);
+    setUrlQuery(query);
+  };
+
+  const toggleView = () => {
+    setView(showMap ? "list" : "map");
     setUrlQuery(query);
   };
 
@@ -267,7 +286,27 @@ export default function Magazine({ events, buildDay }: Props) {
             </>
           }
         />
-        <ChipGroup variant="chips" label="Secteur" options={sectorOptions} value={sector} onChange={changeSector} />
+        <ChipGroup
+          variant="chips"
+          label="Secteur"
+          options={sectorOptions}
+          value={sector}
+          onChange={changeSector}
+          leading={
+            <>
+              <button
+                type="button"
+                onClick={toggleView}
+                aria-pressed={showMap}
+                className={`${chipClass(showMap ? "border-accent bg-accent text-accent-ink" : "")} inline-flex items-center gap-1.5`}
+              >
+                <MapIcon className="size-4" aria-hidden />
+                Carte
+              </button>
+              <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
+            </>
+          }
+        />
       </div>
 
       <div role="tabpanel" id="period-panel" aria-labelledby={`period-tab-${tab}`}>
@@ -317,7 +356,7 @@ export default function Magazine({ events, buildDay }: Props) {
             {filtered && (
               <button
                 type="button"
-                onClick={() => applyUrlState({ ...DEFAULT_URL_STATE, tab })}
+                onClick={() => applyUrlState({ ...DEFAULT_URL_STATE, tab, view })}
                 className="h-11 rounded-full bg-accent px-5 text-sm font-extrabold text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Réinitialiser les filtres
@@ -326,49 +365,67 @@ export default function Magazine({ events, buildDay }: Props) {
           </div>
         )}
 
-        {hero && (
-          <div className="mt-5 sm:mt-8">
-            <HeroCard key={hero.id} event={hero} today={today} from={content.featuredFrom} {...cardProps(hero)} />
-          </div>
+        {mapData && hasContent && (
+          <>
+            <EventMap className={MAP_BOX} points={mapData.points} onOpen={openEvent} />
+            {mapData.unlocated > 0 && (
+              <p className="mt-3 text-sm text-ink-3">
+                {mapData.unlocated === 1
+                  ? "1 événement sans position n'est pas sur la carte."
+                  : `${mapData.unlocated} événements sans position ne sont pas sur la carte.`}
+              </p>
+            )}
+          </>
         )}
 
-        {carousel.length > 0 && (
-          <section aria-labelledby="next-title" className="mt-9">
-            <h2 id="next-title" className="headline mb-3 text-lg tracking-wider sm:text-xl">
-              À suivre
-            </h2>
-            <div className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-8 sm:scroll-px-8 sm:gap-5 sm:px-8">
-              {carousel.map((event) => (
-                <CarouselCard key={event.id} event={event} today={today} from={content.featuredFrom} {...cardProps(event)} />
-              ))}
-            </div>
-          </section>
-        )}
+        {!showMap && (
+          <>
+            {hero && (
+              <div className="mt-5 sm:mt-8">
+                <HeroCard key={hero.id} event={hero} today={today} from={content.featuredFrom} {...cardProps(hero)} />
+              </div>
+            )}
 
-        {visible.sections.map((section) => (
-          <section key={section.id} aria-labelledby={`section-${section.id}`} className="mt-9">
-            <h2 id={`section-${section.id}`} className="headline text-lg tracking-wider sm:text-xl">
-              {section.title}
-            </h2>
-            <ul className="grid lg:grid-cols-2 lg:gap-x-10">
-              {section.events.map((event) => (
-                <EventRow key={event.id} event={event} today={today} from={section.from} {...cardProps(event)} />
-              ))}
-            </ul>
-          </section>
-        ))}
+            {carousel.length > 0 && (
+              <section aria-labelledby="next-title" className="mt-9">
+                <h2 id="next-title" className="headline mb-3 text-lg tracking-wider sm:text-xl">
+                  À suivre
+                </h2>
+                <div className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-8 sm:scroll-px-8 sm:gap-5 sm:px-8">
+                  {carousel.map((event) => (
+                    <CarouselCard key={event.id} event={event} today={today} from={content.featuredFrom} {...cardProps(event)} />
+                  ))}
+                </div>
+              </section>
+            )}
 
-        {visible.hidden > 0 && (
-          <div className="mt-8 flex justify-center">
-            <button
-              type="button"
-              onClick={() => setPaging({ key: filterKey, limit: limit + PAGE_SIZE })}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              Afficher plus <span className="font-normal text-ink-3">({visible.hidden})</span>
-              <ChevronDown className="size-4" aria-hidden />
-            </button>
-          </div>
+            {visible.sections.map((section) => (
+              <section key={section.id} aria-labelledby={`section-${section.id}`} className="mt-9">
+                <h2 id={`section-${section.id}`} className="headline text-lg tracking-wider sm:text-xl">
+                  {section.title}
+                </h2>
+                <ul className="grid lg:grid-cols-2 lg:gap-x-10">
+                  {section.events.map((event) => (
+                    <EventRow key={event.id} event={event} today={today} from={section.from} {...cardProps(event)} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+
+            {visible.hidden > 0 && (
+              <div className="mt-8 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setPaging({ key: filterKey, limit: limit + PAGE_SIZE })}
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  Afficher plus <span className="font-normal text-ink-3">({visible.hidden})</span>
+                  <ChevronDown className="size-4" aria-hidden />
+                </button>
+              </div>
+            )}
+
+          </>
         )}
 
         {tab !== "upcoming" && !savedTab && upcoming.lastDay && (

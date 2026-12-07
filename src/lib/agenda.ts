@@ -351,10 +351,13 @@ export function buildTab(
   const inTab = new Set(list);
   const restOfWeek = visible.filter((e) => !inTab.has(e) && listedIn(e, today, sunday)).sort(byDate(today));
   const later = restOfWeek.length
-    ? [{ id: "week", title: tab === "today" ? "Plus tard cette semaine" : "Cette semaine", events: restOfWeek, from: today }]
+    ? [{ id: REST_OF_WEEK, title: tab === "today" ? "Plus tard cette semaine" : "Cette semaine", events: restOfWeek, from: today }]
     : [];
   return withOverflow(list, from, later, tab === "today" ? "Aussi aujourd'hui" : "Aussi ce week-end");
 }
+
+/** Section of Aujourd'hui and Week-end listing the other days of the week. */
+const REST_OF_WEEK = "week";
 
 function withOverflow(list: Event[], from: string, sections: Section[], overflowTitle: string): TabContent {
   const overflow = list.slice(FEATURED_COUNT);
@@ -364,6 +367,48 @@ function withOverflow(list: Event[], from: string, sections: Section[], overflow
     sections: overflow.length ? [{ id: "more", title: overflowTitle, events: overflow, from }, ...sections] : sections,
     total: list.length,
   };
+}
+
+export interface MapPoint {
+  lat: number;
+  lng: number;
+  /** Place name of the first event there. */
+  location: string;
+  /** In list order; `when` is the kicker of the event's row, `location` its place (several places may share a position). */
+  events: { event: Event; when: string; location: string }[];
+}
+
+/** Identifies a map point: its position. */
+export const mapPointKey = ({ lat, lng }: { lat: number; lng: number }) => `${lat},${lng}`;
+
+/**
+ * What the map of a tab shows: one point per distinct position, each event at the place of its row (the session it
+ * shows, else its own place), and how many events have no position. An event listed several times counts once, at
+ * its first row. The Aujourd'hui map leaves out "Plus tard cette semaine": only today's events.
+ */
+export function mapPoints(content: TabContent, tab: Tab, today: string): { points: MapPoint[]; unlocated: number } {
+  const sections = tab === "today" ? content.sections.filter((s) => s.id !== REST_OF_WEEK) : content.sections;
+  const rows = [
+    ...content.featured.map((event) => ({ event, from: content.featuredFrom })),
+    ...sections.flatMap((section) => section.events.map((event) => ({ event, from: section.from }))),
+  ];
+  const seen = new Set<string>();
+  const points = new Map<string, MapPoint>();
+  let unlocated = 0;
+  for (const { event, from } of rows) {
+    if (seen.has(event.id)) continue;
+    seen.add(event.id);
+    const { lat, lng, location } = placeOn(event, effectiveDay(event, from));
+    if (lat === undefined || lng === undefined) {
+      unlocated++;
+      continue;
+    }
+    const key = mapPointKey({ lat, lng });
+    const point = points.get(key) ?? { lat, lng, location, events: [] };
+    point.events.push({ event, when: formatKicker(event, today, from), location });
+    points.set(key, point);
+  }
+  return { points: [...points.values()], unlocated };
 }
 
 /** Keeps whole sections until `limit` events are reached, cutting the last one if needed. */

@@ -11,6 +11,7 @@ import {
   formatUntil,
   formatWhen,
   limitSections,
+  mapPoints,
   mondayOf,
   normalizeText,
   savedEvents,
@@ -22,6 +23,7 @@ import {
   withHeroFirst,
   visibleEvents,
   weekendRange,
+  type Filters,
   type Tab,
 } from "./agenda";
 import type { Event, Session } from "./types";
@@ -717,6 +719,106 @@ describe("sector filter", () => {
       expect(placeOn(detail, effectiveDay(detail, TODAY)).location).toBe("Bibliothèque Aretha-Franklin");
       expect(detail.sessions?.map((s) => s.date)).toEqual([TODAY, "2026-12-17"]);
     });
+  });
+});
+
+describe("map points", () => {
+  const KALIF = { lat: 49.44, lng: 1.09 };
+  const LE_106 = { lat: 49.43, lng: 1.08 };
+  const pointsOf = (tab: Tab, events: Event[], filters: Filters = NO_FILTER) => mapPoints(buildTab(events, tab, filters, TODAY), tab, TODAY);
+  const summary = ({ points, unlocated }: ReturnType<typeof mapPoints>) => ({
+    points: points.map((p) => [p.location, ...p.events.map(({ event, when }) => `${event.title} (${when})`)]),
+    unlocated,
+  });
+
+  it("puts the events of one position in one point, in list order, and counts those without position", () => {
+    const events = [
+      event({ title: "Jazz", time: "20:00", location: "Le Kalif", ...KALIF }),
+      event({ title: "Rap", time: "21:00", location: "Le 106", ...LE_106 }),
+      event({ title: "Blues", time: "22:00", location: "Le Kalif", ...KALIF }),
+      event({ title: "Ailleurs", time: "19:00", location: "Salle inconnue" }),
+      event({ title: "Bis", time: "23:00", location: "Le 106", ...LE_106 }),
+    ];
+    expect(summary(pointsOf("today", events))).toEqual({
+      points: [
+        ["Le Kalif", "Jazz (Aujourd'hui · 20h00)", "Blues (Aujourd'hui · 22h00)"],
+        ["Le 106", "Rap (Aujourd'hui · 21h00)", "Bis (Aujourd'hui · 23h00)"],
+      ],
+      unlocated: 1,
+    });
+    expect(pointsOf("today", events).points[0]).toMatchObject(KALIF);
+  });
+
+  it("shows only today's events on the Aujourd'hui map, the rest of the week on the Week-end map", () => {
+    const events = [
+      event({ title: "Ce soir", time: "20:00", location: "Le Kalif", ...KALIF }),
+      event({ title: "Demain", date_start: "2026-12-10", time: "18:00", location: "Le 106", ...LE_106 }),
+      event({ title: "Demain sans lieu", date_start: "2026-12-10" }),
+    ];
+    expect(summary(pointsOf("today", events))).toEqual({ points: [["Le Kalif", "Ce soir (Aujourd'hui · 20h00)"]], unlocated: 0 });
+    expect(summary(pointsOf("weekend", events))).toEqual({
+      points: [["Le Kalif", "Ce soir (Aujourd'hui · 20h00)"], ["Le 106", "Demain (Demain · 18h00)"]],
+      unlocated: 1,
+    });
+  });
+
+  it("keeps the place of each event at a position shared by several places", () => {
+    const events = [
+      event({ title: "Jazz", time: "20:00", location: "Le Kalif", ...KALIF }),
+      event({ title: "Expo", time: "21:00", location: "Galerie du Kalif", ...KALIF }),
+    ];
+    const [point] = pointsOf("today", events).points;
+    expect(point.events.map((e) => e.location)).toEqual(["Le Kalif", "Galerie du Kalif"]);
+  });
+
+  it("places an event with sessions at the place of the session its row shows", () => {
+    const series = event({
+      title: "Déclics",
+      location: "Bibliothèque Parment",
+      sector: "rive-droite",
+      ...KALIF,
+      date_start: TODAY,
+      date_end: "2026-12-17",
+      continuous: false,
+      sessions: [
+        { date: TODAY, start: "14:00", end: "14:45" },
+        { date: "2026-12-12", start: "15:00", end: "15:45", location: "Bibliothèque Aretha-Franklin", address: "", sector: "rive-gauche", ...LE_106 },
+      ],
+    });
+    expect(summary(pointsOf("today", [series])).points).toEqual([["Bibliothèque Parment", "Déclics (Aujourd'hui · 14h00 · +1 date)"]]);
+    expect(summary(pointsOf("weekend", [series])).points).toEqual([["Bibliothèque Aretha-Franklin", "Déclics (Sam 12 · 15h00 · +1 date)"]]);
+    expect(summary(pointsOf("weekend", [series], { ...NO_FILTER, sector: "rive-gauche" })).points).toEqual([
+      ["Bibliothèque Aretha-Franklin", "Déclics (Sam 12 · 15h00)"],
+    ]);
+  });
+
+  it("leaves out a session held elsewhere without position, even when the event's place has one", () => {
+    const series = event({
+      title: "Déclics",
+      ...KALIF,
+      continuous: false,
+      date_end: "2026-12-10",
+      sessions: [{ date: TODAY, start: "14:00", end: "14:45", location: "Bibliothèque Aretha-Franklin", address: "" }],
+    });
+    expect(pointsOf("today", [series])).toEqual({ points: [], unlocated: 1 });
+  });
+
+  it("shows once an event listed in several weeks of À venir, at the place of its first row", () => {
+    const series = event({
+      title: "Atelier",
+      location: "Le Kalif",
+      ...KALIF,
+      date_start: "2026-12-15",
+      date_end: "2026-12-22",
+      continuous: false,
+      sessions: [
+        { date: "2026-12-15", start: "14:00", end: "15:00" },
+        { date: "2026-12-22", start: "14:00", end: "15:00", location: "Le 106", address: "", ...LE_106 },
+      ],
+    });
+    const { points, unlocated } = pointsOf("upcoming", [series, event({ title: "Sans lieu", date_start: "2026-12-16" })]);
+    expect(points.map((p) => [p.location, p.events.length])).toEqual([["Le Kalif", 1]]);
+    expect(unlocated).toBe(1);
   });
 });
 

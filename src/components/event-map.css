@@ -1,0 +1,31 @@
+/* MapLibre's controls are light by default: matched to the dark theme. Loaded with the map only. */
+.maplibregl-ctrl-group {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--line);
+}
+
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgb(13 13 15 / 0.8);
+  color: var(--ink-3);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--ink-2);
+}
+
+.maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact-show,
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--surface-2);
+}
