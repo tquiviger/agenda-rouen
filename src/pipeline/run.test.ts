@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import type { Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
-import { MIN_EVENTS, PipelineError, runPipeline } from "./run";
+import { MAX_FAILED_GEOCODING_PERCENT, MIN_EVENTS, PipelineError, runPipeline } from "./run";
 import { rawEvent } from "./test-helpers";
 import type { RawEvent, Source } from "./types";
 
@@ -91,6 +92,55 @@ describe("runPipeline", () => {
     await expect(
       runPipeline([sourceWithImages(urls)], null, fakeCopier(["https://x/a.jpg", "https://x/b.jpg"]), NOW),
     ).rejects.toThrow(/2\/3 images/);
+  });
+
+  describe("geocoding", () => {
+    /** MIN_EVENTS JDS events, each at its own address "<i> Rue X, 76000 Rouen". */
+    const placedSource: Source = {
+      name: "jds",
+      enabled: true,
+      scrape: async () =>
+        Array.from({ length: MIN_EVENTS }, (_, i) =>
+          rawEvent({ title: `Concert ${i}`, raw_category: "Concerts à Rouen", address: `${i} Rue X, 76000 Rouen` }),
+        ),
+    };
+    /** Finds every address, except the not found and failing ones. */
+    const fakeGeocoder =
+      ({ notFound = [] as string[], failing = [] as string[] } = {}): Geocoder =>
+      async (addresses) => ({
+        places: new Map(
+          addresses
+            .filter((a) => !notFound.includes(a) && !failing.includes(a))
+            .map((a) => [a, { lat: 49.44, lng: 1.09, insee: "76540", postalCode: "76000" }]),
+        ),
+        notFound: notFound.filter((a) => addresses.includes(a)),
+        failures: failing.filter((a) => addresses.includes(a)).map((a) => `${a}: HTTP 503`),
+      });
+    const address = (i: number) => `${i} Rue X, 76000 Rouen`;
+
+    it("gives JDS places their geocoded position and sector, and leaves those not found without", async () => {
+      const { file } = await runPipeline([placedSource], null, fakeCopier(), NOW, {
+        geocode: fakeGeocoder({ notFound: [address(1)] }),
+      });
+
+      const byTitle = new Map(file.events.map((e) => [e.title, e]));
+      expect(byTitle.get("Concert 0")).toMatchObject({ lat: 49.44, lng: 1.09, sector: "rive-droite" });
+      expect(byTitle.get("Concert 1")).not.toHaveProperty("lat");
+      expect(byTitle.get("Concert 1")).not.toHaveProperty("sector");
+    });
+
+    it("tolerates service failures on up to 10% of the addresses", async () => {
+      const failing = Array.from({ length: (MIN_EVENTS * MAX_FAILED_GEOCODING_PERCENT) / 100 }, (_, i) => address(i));
+      const { file } = await runPipeline([placedSource], null, fakeCopier(), NOW, { geocode: fakeGeocoder({ failing }) });
+      expect(file.events.filter((e) => e.lat === undefined)).toHaveLength(failing.length);
+    });
+
+    it("fails when the service fails on more than 10% of the addresses", async () => {
+      const failing = Array.from({ length: (MIN_EVENTS * MAX_FAILED_GEOCODING_PERCENT) / 100 + 1 }, (_, i) => address(i));
+      await expect(
+        runPipeline([placedSource], null, fakeCopier(), NOW, { geocode: fakeGeocoder({ failing }) }),
+      ).rejects.toThrow(new RegExp(`${failing.length}/${MIN_EVENTS} addresses could not be geocoded`));
+    });
   });
 
   describe("source volume guard", () => {

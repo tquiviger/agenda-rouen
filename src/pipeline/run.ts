@@ -1,6 +1,7 @@
 import type { Event, EventsFile, SourceCounts } from "../lib/types";
 import { categorize, type Classifier } from "./classify";
 import { parisToday } from "../lib/dates";
+import { addressesToGeocode, withGeocodedPlaces, type Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
 import { mergeEvents } from "./merge";
 import type { BaselineFetcher, MergedEvent, RawEvent, Source } from "./types";
@@ -15,6 +16,9 @@ export const MIN_EVENTS = 50;
  * better to keep yesterday's deployment than publish a site without images.
  */
 const MAX_FAILED_IMAGE_RATIO = 0.5;
+
+/** Above this share of service failures, the service is down: keep yesterday's deployment rather than a half-empty map. */
+export const MAX_FAILED_GEOCODING_PERCENT = 10;
 
 /** A larger drop of one source since production usually means part of its page or API changed. */
 export const MAX_SOURCE_DROP_PERCENT = 50;
@@ -31,6 +35,8 @@ export interface PipelineOptions {
   baseline?: BaselineFetcher;
   /** Turns source drops into warnings, for a legitimate drop (ALLOW_SOURCE_DROP). */
   allowSourceDrop?: boolean;
+  /** Gives places without position (JDS) one from their address; by default none is geocoded. */
+  geocode?: Geocoder;
 }
 
 export interface PipelineResult {
@@ -40,14 +46,15 @@ export interface PipelineResult {
 
 /**
  * Scrape, classify, merge and copy images. Throws PipelineError if any enabled source fails or yields
- * nothing, drops by more than MAX_SOURCE_DROP_PERCENT since production, or if most images cannot be copied.
+ * nothing, drops by more than MAX_SOURCE_DROP_PERCENT since production, if most images cannot be copied, or if
+ * the geocoding service fails on more than MAX_FAILED_GEOCODING_PERCENT of the addresses.
  */
 export async function runPipeline(
   sources: Source[],
   classifier: Classifier | null,
   copyImages: ImageCopier,
   now: Date = new Date(),
-  { baseline = async () => null, allowSourceDrop = false }: PipelineOptions = {},
+  { baseline = async () => null, allowSourceDrop = false, geocode = noGeocoding }: PipelineOptions = {},
 ): Promise<PipelineResult> {
   if (allowSourceDrop) {
     console.warn("WARNING: ALLOW_SOURCE_DROP is on, source drops will not fail the build. Remove it after this build.");
@@ -91,7 +98,7 @@ export async function runPipeline(
   if (merged.length < MIN_EVENTS) {
     throw new PipelineError([`only ${merged.length} events after merge (minimum ${MIN_EVENTS})`]);
   }
-  const events = await withLocalImages(merged, copyImages);
+  const events = await withLocalImages(await withPlaces(merged, geocode), copyImages);
   const withPosition = events.filter((e) => e.lat !== undefined).length;
   const withoutSector = events.filter((e) => !e.sector).length;
   console.log(`Places: ${withPosition}/${events.length} events with a position, ${withoutSector} without sector`);
@@ -122,6 +129,23 @@ function sourceDrops(previous: SourceCounts, counts: SourceCounts): string[] {
         "Set ALLOW_SOURCE_DROP=1 to publish anyway.",
     ];
   });
+}
+
+const noGeocoding: Geocoder = async () => ({ places: new Map(), notFound: [], failures: [] });
+
+/** Places without position are geocoded by address; those not found stay without, as before. */
+async function withPlaces(merged: MergedEvent[], geocode: Geocoder): Promise<MergedEvent[]> {
+  const addresses = addressesToGeocode(merged);
+  if (!addresses.length) return merged;
+  const { places, notFound, failures } = await geocode(addresses);
+  if (failures.length * 100 > addresses.length * MAX_FAILED_GEOCODING_PERCENT) {
+    throw new PipelineError([
+      `${failures.length}/${addresses.length} addresses could not be geocoded (limit ${MAX_FAILED_GEOCODING_PERCENT}%), first: ${failures[0]}`,
+    ]);
+  }
+  if (failures.length) console.warn(`Geocoding: ${failures.length} failed (left without position):`, failures);
+  if (notFound.length) console.warn(`Geocoding: ${notFound.length} addresses not found (left without position):`, notFound);
+  return withGeocodedPlaces(merged, places);
 }
 
 /** Events whose image could not be copied get "", so the UI shows its placeholder. */
