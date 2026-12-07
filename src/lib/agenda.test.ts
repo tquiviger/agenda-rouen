@@ -243,6 +243,13 @@ describe("Mes sorties", () => {
     expect(content.sections).toEqual([{ id: "saved", title: "Mes sorties", events: [kept], from: TODAY }]);
     expect(buildTab([kept], "saved", NO_FILTER, TODAY).sections).toEqual([]);
   });
+
+  it("ignores listed ids that are past or no longer published", () => {
+    const kept = event({ id: "kept", title: "Gardé" });
+    const past = event({ id: "past", title: "Passé", date_start: "2026-12-01" });
+    const content = buildTab([kept, past], "saved", NO_FILTER, TODAY, "", new Set(["kept", "past", "gone"]));
+    expect(content.sections.flatMap((s) => s.events)).toEqual([kept]);
+  });
 });
 
 describe("JDS events completed by their detail page", () => {

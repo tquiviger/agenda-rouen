@@ -2,7 +2,7 @@
 
 import { ArrowRight, CalendarPlus, ChevronDown, Star } from "lucide-react";
 import Link from "next/link";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
 import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
@@ -22,9 +22,12 @@ import { downloadIcs } from "@/lib/download";
 import { buildCalendar } from "@/lib/ics";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Event } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
-import { toggleSavedEvent, useSaved } from "@/lib/use-saved";
+import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState } from "@/lib/url-state";
+import { currentSavedIds, toggleSavedEvent, useSaved } from "@/lib/use-saved";
 
 const PAGE_SIZE = 20;
+/** The URL follows the search once typing pauses (Safari throttles history updates). */
+const SEARCH_URL_DELAY_MS = 400;
 
 const PERIOD_LABELS: Record<Tab, string> = {
   today: "aujourd'hui",
@@ -47,12 +50,62 @@ export default function Magazine({ events, buildDay }: Props) {
   const [category, setCategory] = useState<Category | null>(null);
   const [free, setFree] = useState(false);
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const deferredQuery = useDeferredValue(query);
   const [paging, setPaging] = useState({ key: "", limit: PAGE_SIZE });
   const [selected, setSelected] = useState<Event | null>(null);
   const [open, setOpen] = useState(false);
   // Ids listed when "Mes sorties" was opened: a row un-starred there stays (star unpressed) until the tab is left.
   const [heldIds, setHeldIds] = useState<ReadonlySet<string>>(new Set());
+  // The search as written in the URL, which lags behind typing.
+  const [urlQuery, setUrlQuery] = useState("");
+  // The URL is only written once its state has been restored, or the default state would wipe it at hydration.
+  const [urlRestored, setUrlRestored] = useState(false);
+
+  const applyUrlState = (state: UrlState) => {
+    // Storage is read directly: on the restore at hydration, `useSaved` is still empty.
+    if (state.tab === "saved" && tab !== "saved") setHeldIds(currentSavedIds());
+    setTab(state.tab);
+    setCategory(state.category);
+    setFree(state.free);
+    setQuery(state.query);
+    // A search cleared from outside (Back, logo, reset) collapses the field instead of leaving it open and empty.
+    if (!state.query) setSearchOpen(false);
+    // Written at once with the other filters, so the change makes a single history entry.
+    setUrlQuery(state.query);
+  };
+
+  // The page is static: the URL state is read after hydration, and again on Back/Forward.
+  const showUrl = useEffectEvent(() => {
+    // Back/Forward changes the filters: the detail opened over the previous ones is closed.
+    setOpen(false);
+    applyUrlState(parseUrlState(window.location.search));
+  });
+  useEffect(() => {
+    const restore = () => {
+      showUrl();
+      setUrlRestored(true);
+    };
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+
+  useEffect(() => {
+    if (query.trim() === urlQuery.trim()) return;
+    const id = setTimeout(() => setUrlQuery(query), query.trim() ? SEARCH_URL_DELAY_MS : 0);
+    return () => clearTimeout(id);
+  }, [query, urlQuery]);
+
+  useEffect(() => {
+    if (!urlRestored) return;
+    const { pathname, search, hash } = window.location;
+    const update = historyUpdate(search, { tab, category, free, query: urlQuery });
+    if (!update) return;
+    const url = `${pathname}${update.search}${hash}`;
+    if (update.mode === "push") window.history.pushState(null, "", url);
+    else window.history.replaceState(null, "", url);
+  }, [urlRestored, tab, category, free, urlQuery]);
 
   const saved = useSaved(events, today);
   const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
@@ -108,9 +161,21 @@ export default function Magazine({ events, buildDay }: Props) {
   // A detail left open follows the clock; once the event is over it keeps what it showed.
   const shown = selected && (eventAt(events, selected.id, today, time) ?? selected);
 
+  // A filter change also writes the pending search, so typing then clicking makes one history entry, not two.
   const changeTab = (next: Tab) => {
     if (next === "saved") setHeldIds(savedIds);
     setTab(next);
+    setUrlQuery(query);
+  };
+
+  const changeCategory = (next: Category | null) => {
+    setCategory(next);
+    setUrlQuery(query);
+  };
+
+  const toggleFree = () => {
+    setFree(!free);
+    setUrlQuery(query);
   };
 
   const openEvent = (event: Event) => {
@@ -130,10 +195,21 @@ export default function Magazine({ events, buildDay }: Props) {
   return (
     <>
       <header className="flex h-[4.5rem] items-center justify-between gap-4 pt-2">
-        <Link href="/" prefetch={false} className="headline shrink-0 text-2xl tracking-wide">
+        <Link
+          href="/"
+          prefetch={false}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            // Back to the default view through the state, so the URL and the filters stay in step.
+            e.preventDefault();
+            applyUrlState(DEFAULT_URL_STATE);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          className="headline shrink-0 text-2xl tracking-wide"
+        >
           Rouen<span className="text-accent">/</span>Sorties
         </Link>
-        <SearchBar value={query} onChange={setQuery} />
+        <SearchBar value={query} onChange={setQuery} open={searchOpen} onOpenChange={setSearchOpen} />
       </header>
 
       <div className="mt-3 space-y-3">
@@ -151,13 +227,13 @@ export default function Magazine({ events, buildDay }: Props) {
           label="Catégorie"
           options={categoryOptions}
           value={category}
-          onChange={setCategory}
+          onChange={changeCategory}
           leading={
             <>
               <button
                 type="button"
                 aria-pressed={free}
-                onClick={() => setFree(!free)}
+                onClick={toggleFree}
                 className={chipClass(free ? "border-accent bg-accent text-accent-ink" : "")}
               >
                 Gratuit
@@ -215,11 +291,7 @@ export default function Magazine({ events, buildDay }: Props) {
             {filtered && (
               <button
                 type="button"
-                onClick={() => {
-                  setCategory(null);
-                  setFree(false);
-                  setQuery("");
-                }}
+                onClick={() => applyUrlState({ ...DEFAULT_URL_STATE, tab })}
                 className="h-11 rounded-full bg-accent px-5 text-sm font-extrabold text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Réinitialiser les filtres

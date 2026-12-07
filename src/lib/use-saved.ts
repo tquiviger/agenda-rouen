@@ -9,6 +9,9 @@ const EMPTY: Saved = {};
 
 export const toggleSavedEvent = (event: Event) => store.set(toggleSaved(store.get(), event));
 
+/** Ids saved right now, for event handlers and effects that run before `useSaved` has read the storage. */
+export const currentSavedIds = (): ReadonlySet<string> => new Set(Object.keys(store.get()));
+
 /**
  * Saved events ("Mes sorties"). Empty during prerender and hydration (storage is read after), then the stored list,
  * pruned of what is past on `today` and kept in step with other tabs.
