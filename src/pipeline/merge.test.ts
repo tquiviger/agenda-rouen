@@ -228,13 +228,11 @@ describe("mergeEvents", () => {
       expect(event.sources).toEqual(expect.arrayContaining(["jds", "openagenda_bibliotheques"]));
     });
 
-    it("keeps its id when its first date leaves the window", () => {
+    it("keeps its id when its first date leaves the window, down to a single date", () => {
       const dates = [["2026-12-19", "10:30"], ["2026-12-23", "14:30"], ["2026-12-30", "14:30"]].map(([date, start]) => echecs(date, start, "16:00", `https://oa.fr/${date}`));
-      const before = mergeEvents(dates, categorized(dates));
-      const after = mergeEvents(dates.slice(1), categorized(dates.slice(1)));
-      expect(before).toHaveLength(1);
-      expect(after).toHaveLength(1);
-      expect(after[0].id).toBe(before[0].id);
+      const ids = [dates, dates.slice(1), dates.slice(2)].map((left) => mergeEvents(left, categorized(left)).map((e) => e.id));
+      expect(ids).toEqual([ids[0], ids[0], ids[0]]);
+      expect(ids[0]).toHaveLength(1);
     });
 
     it("stays apart from a same-titled event with another description", () => {

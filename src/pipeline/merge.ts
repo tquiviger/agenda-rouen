@@ -87,8 +87,8 @@ function groupSeries(events: MergedEvent[]): MergedEvent[] {
   const byKey = new Map<string, MergedEvent[]>();
   const result: MergedEvent[] = [];
   for (const e of events) {
-    const datesApart = hasSessionDays(e) || (isSingleDay(e) && !e.continuous);
-    if (!datesApart || !normalize(e.location)) {
+    const canJoinSeries = (hasSessionDays(e) || (isSingleDay(e) && !e.continuous)) && !!normalize(e.location);
+    if (!canJoinSeries) {
       result.push(e);
       continue;
     }
@@ -96,8 +96,11 @@ function groupSeries(events: MergedEvent[]): MergedEvent[] {
     byKey.set(key, [...(byKey.get(key) ?? []), e]);
   }
   for (const [key, members] of byKey) {
-    if (members.length === 1) result.push(members[0]);
-    else result.push(toSeries(key, members));
+    const [only] = members;
+    if (members.length > 1) result.push(toSeries(key, members));
+    // A lone date gets the series id too, so the id holds as dates leave or enter the window. Events
+    // with sessions over several days keep theirs, which other sources' cards must not change.
+    else result.push(isSingleDay(only) ? { ...only, id: seriesId(key) } : only);
   }
   return result;
 }
@@ -108,6 +111,9 @@ const DESCRIPTION_START_WORDS = 10;
 const seriesKey = (e: MergedEvent) =>
   [normalize(e.title), normalize(e.description).split(" ").slice(0, DESCRIPTION_START_WORDS).join(" "), normalize(e.location)].join("|");
 
+/** Without dates: the id (ICS UID) must survive past dates leaving the window. */
+const seriesId = (key: string) => createHash("sha256").update(`series|${key}`).digest("hex").slice(0, 16);
+
 function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   const byDate = [...members].sort((a, b) => a.date_start.localeCompare(b.date_start) || a.time.localeCompare(b.time));
   const first = byDate[0];
@@ -116,8 +122,7 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   const lastEnd = byDate.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(first));
   const sessionsUntil = byDate.map((e) => e.sessions_until ?? "").sort().at(-1);
   return {
-    // Neither dates nor the first date's details: the id (ICS UID) must survive past dates leaving the window.
-    id: createHash("sha256").update(`series|${key}`).digest("hex").slice(0, 16),
+    id: seriesId(key),
     title: richest.title,
     description: richest.description,
     date_start: first.date_start,
@@ -126,7 +131,6 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
     location: first.location,
     address: first.address,
     category: richest.category,
-    // The other dates' pages say the same thing.
     urls: first.urls,
     image_url: [richest, ...byDate].find((e) => e.image_url)?.image_url ?? "",
     sources: unique(byDate.flatMap((e) => e.sources)),
