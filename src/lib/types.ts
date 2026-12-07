@@ -22,7 +22,7 @@ export interface Event {
   category: Category;
   urls: string[];
   /** Id of the image copied at build (src/lib/images.ts), "" when there is none or the copy failed. */
-  image: string;
+  image_id: string;
   sources: string[];
 }
 

@@ -3,7 +3,7 @@ import { copyFile, mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/p
 import { basename, dirname, join } from "node:path";
 import sharp from "sharp";
 import { IMAGE_DIR, IMAGE_FORMATS, IMAGE_WIDTHS, imagePath, type ImageFormat, type ImageWidth } from "../lib/images";
-import { fetchWithRetry } from "./http";
+import { USER_AGENT } from "./http";
 
 export interface ImageCopyResult {
   /** Source URL → local image id (src/lib/images.ts), for each image copied. */
@@ -25,13 +25,24 @@ export interface ImageCopierOptions {
 
 const VARIANTS: [ImageWidth, ImageFormat][] = IMAGE_WIDTHS.flatMap((w) => IMAGE_FORMATS.map((f) => [w, f] as [ImageWidth, ImageFormat]));
 
+/** What the Next.js optimizer used at its default quality 75, so images look as they did before. */
+const ENCODERS = { avif: { quality: 47, effort: 3 }, webp: { quality: 75 } } satisfies Record<ImageFormat, object>;
+
 /** Downloads dominate the time; 8 keeps each source host at a polite number of parallel requests. */
 const CONCURRENCY = 8;
+
+/**
+ * One attempt, unlike sources: a failed image costs a placeholder until the next build,
+ * while retries on a host that hangs would stall the build.
+ */
+const IMAGE_TIMEOUT_MS = 20_000;
+const fetchOnce = (url: string) =>
+  fetch(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) });
 
 type Copied = { url: string; id: string; downloaded: boolean; bytes: number };
 type Failed = { url: string; error: string };
 
-export function localImageCopier({ publicDir, cacheDir, fetch = fetchWithRetry }: ImageCopierOptions): ImageCopier {
+export function localImageCopier({ publicDir, cacheDir, fetch = fetchOnce }: ImageCopierOptions): ImageCopier {
   return async (urls) => {
     const started = Date.now();
     await rm(join(publicDir, IMAGE_DIR), { recursive: true, force: true });
@@ -92,7 +103,11 @@ export function localImageCopier({ publicDir, cacheDir, fetch = fetchWithRetry }
     await mkdir(tmp, { recursive: true });
     try {
       for (const [width, format] of VARIANTS) {
-        const out = await sharp(source).rotate().resize({ width, withoutEnlargement: true }).toFormat(format).toBuffer();
+        const out = await sharp(source)
+          .rotate()
+          .resize({ width, withoutEnlargement: true })
+          .toFormat(format, ENCODERS[format])
+          .toBuffer();
         await writeFile(join(tmp, basename(imagePath(id, width, format))), out);
       }
       await rename(tmp, join(cacheDir, id));
@@ -114,9 +129,9 @@ export function localImageCopier({ publicDir, cacheDir, fetch = fetchWithRetry }
   }
 }
 
-/** Variants are hashed in: changing widths or formats must not reuse cache entries that lack the new files. */
+/** Variants and encoders are hashed in: changing them must re-encode, not reuse stale cache entries. */
 function imageId(url: string): string {
-  return createHash("sha256").update(JSON.stringify([url, VARIANTS])).digest("hex").slice(0, 16);
+  return createHash("sha256").update(JSON.stringify([url, VARIANTS, ENCODERS])).digest("hex").slice(0, 16);
 }
 
 async function exists(path: string): Promise<boolean> {

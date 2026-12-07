@@ -33,7 +33,7 @@ function event(overrides: Partial<Event> = {}): Event {
     address: "",
     category: "musique",
     urls: [],
-    image: "",
+    image_id: "",
     sources: ["jds"],
     ...overrides,
   };
@@ -141,28 +141,28 @@ describe("buildTab", () => {
 
 describe("withHeroFirst", () => {
   it("puts the first event with an image and a headline category first, keeping the others in order", () => {
-    const atelier = event({ title: "Atelier", category: "ateliers", image: "a" });
+    const atelier = event({ title: "Atelier", category: "ateliers", image_id: "a" });
     const noImage = event({ title: "Sans image" });
-    const concert = event({ title: "Concert", image: "c" });
+    const concert = event({ title: "Concert", image_id: "c" });
     expect(titles(withHeroFirst([atelier, noImage, concert]))).toEqual(["Concert", "Atelier", "Sans image"]);
   });
 
   it("never picks a sold-out or cancelled event", () => {
-    const soldOut = event({ title: "COMPLET | Créations de Noël", image: "a" });
-    const cancelled = event({ title: "Concert annulé", image: "b" });
-    const ok = event({ title: "Spectacle", category: "spectacles", image: "c" });
+    const soldOut = event({ title: "COMPLET | Créations de Noël", image_id: "a" });
+    const cancelled = event({ title: "Concert annulé", image_id: "b" });
+    const ok = event({ title: "Spectacle", category: "spectacles", image_id: "c" });
     expect(titles(withHeroFirst([soldOut, cancelled, ok]))[0]).toBe("Spectacle");
   });
 
   it("matches availability flags as whole words only", () => {
-    const show = event({ title: "Complètement à l'Ouest", category: "spectacles", image: "a" });
-    const postponed = event({ title: "REPORTÉ - Concert X", image: "b" });
+    const show = event({ title: "Complètement à l'Ouest", category: "spectacles", image_id: "a" });
+    const postponed = event({ title: "REPORTÉ - Concert X", image_id: "b" });
     expect(titles(withHeroFirst([postponed, show]))[0]).toBe("Complètement à l'Ouest");
   });
 
   it("falls back to any event with an image, then keeps the order", () => {
     const noImage = event({ title: "Sans image" });
-    const atelier = event({ title: "Atelier", category: "ateliers", image: "a" });
+    const atelier = event({ title: "Atelier", category: "ateliers", image_id: "a" });
     expect(titles(withHeroFirst([noImage, atelier]))).toEqual(["Atelier", "Sans image"]);
     expect(titles(withHeroFirst([noImage]))).toEqual(["Sans image"]);
   });

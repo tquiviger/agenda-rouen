@@ -72,8 +72,8 @@ describe("runPipeline", () => {
     const { file } = await runPipeline([sourceWithImages(["https://x/a.jpg"])], null, fakeCopier(), NOW);
 
     const byTitle = new Map(file.events.map((e) => [e.title, e]));
-    expect(byTitle.get("Concert 0")?.image).toBe("local:https://x/a.jpg");
-    expect(byTitle.get("Concert 1")?.image).toBe("");
+    expect(byTitle.get("Concert 0")?.image_id).toBe("local:https://x/a.jpg");
+    expect(byTitle.get("Concert 1")?.image_id).toBe("");
     expect(file.events.some((e) => "image_url" in e)).toBe(false);
   });
 
@@ -82,8 +82,8 @@ describe("runPipeline", () => {
     const { file } = await runPipeline([sourceWithImages(urls)], null, fakeCopier(["https://x/b.jpg"]), NOW);
 
     const byTitle = new Map(file.events.map((e) => [e.title, e]));
-    expect(byTitle.get("Concert 0")?.image).toBe("local:https://x/a.jpg");
-    expect(byTitle.get("Concert 1")?.image).toBe("");
+    expect(byTitle.get("Concert 0")?.image_id).toBe("local:https://x/a.jpg");
+    expect(byTitle.get("Concert 1")?.image_id).toBe("");
   });
 
   it("fails when more than half of the images cannot be copied", async () => {

@@ -80,5 +80,5 @@ async function withLocalImages(merged: MergedEvent[], copyImages: ImageCopier): 
     throw new PipelineError([`${failures.length}/${urls.length} images could not be copied, first: ${failures[0]}`]);
   }
   if (failures.length) console.warn(`Images: ${failures.length} not copied (placeholder shown):`, failures);
-  return merged.map(({ image_url, ...event }) => ({ ...event, image: ids.get(image_url) ?? "" }));
+  return merged.map(({ image_url, ...event }) => ({ ...event, image_id: ids.get(image_url) ?? "" }));
 }

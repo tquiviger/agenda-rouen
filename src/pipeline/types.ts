@@ -19,7 +19,7 @@ export interface RawEvent {
 }
 
 /** Event after merge, still pointing at the source's image. */
-export type MergedEvent = Omit<Event, "image"> & { image_url: string };
+export type MergedEvent = Omit<Event, "image_id"> & { image_url: string };
 
 export interface Source {
   name: string;
