@@ -181,6 +181,14 @@ describe("parseDetailPage", () => {
     expect(parseDetailPage(expoDetail)).not.toHaveProperty("free");
   });
 
+  it("reads each paragraph of the Tarifs block apart", () => {
+    const twoParagraphs = freeDetail.replace('<div class="tarifs"><p>Gratuit</p>', '<div class="tarifs"><p>Gratuit</p><p>Sur réservation</p>');
+    expect(twoParagraphs).not.toBe(freeDetail);
+    expect(parseDetailPage(twoParagraphs)?.free).toBe(true);
+    const listed = freeDetail.replace('<div class="tarifs"><p>Gratuit</p>', '<div class="tarifs"><ul><li>Entrée libre</li><li>Enfants : atelier sur inscription</li></ul>');
+    expect(parseDetailPage(listed)?.free).toBe(true);
+  });
+
   it("fails on a page without a readable Event block", () => {
     const withoutEvent = expoDetail.replaceAll('"@type":"Event"', '"@type":"Thing"');
     expect(parseDetailPage(withoutEvent)).toBeNull();

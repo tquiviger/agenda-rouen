@@ -323,6 +323,8 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
 
   const tarifs = $(".tarifs").first();
   tarifs.find("br").replaceWith("\n");
+  // Paragraphs and list items would otherwise run together ("GratuitSur réservation").
+  tarifs.find("p, li, div").append("\n");
   const free = detectFree(tarifs.text());
   if (free !== null) detail.free = free;
   return detail;

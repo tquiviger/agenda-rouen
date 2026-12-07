@@ -21,6 +21,14 @@ describe("detectFree", () => {
     "Gratuit, plateau",
     // Not seen live.
     "Gratuit pour tous",
+    "Gratuit pour toute la famille",
+    "Entrée libre, parking payant",
+    "Gratuit. Catalogue en vente 15 €",
+    "Entrée non payante",
+    "Gratuit sur inscription uniquement",
+    "Entrée libre du mardi au dimanche",
+    "Gratuit - à partir de 6 ans",
+    "Accès libre - dès 3 ans",
   ])("free: %j", (label) => {
     expect(detectFree(label)).toBe(true);
   });
@@ -37,6 +45,9 @@ describe("detectFree", () => {
     "Pour les 3-5 ans, 4€30 par fabricant, inscription obligatoire",
     "15h | Durée : 1h | Tarif : 7.50€ – Gratuit moins de 12 ans",
     "Gratuit pour les adhérents de la Maison Pour Tous (avec un.e invité.e par adhérent.es et par séance)\n2€ pour les non adhérents",
+    // Not seen live: a price next to an unrelated word is still about entry.
+    "Gratuit le matin, 5 € l'après-midi",
+    "Entrée 8 €, parking gratuit",
   ])("not free: %j", (label) => {
     expect(detectFree(label)).toBe(false);
   });
