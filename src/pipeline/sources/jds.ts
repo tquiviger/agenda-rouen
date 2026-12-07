@@ -8,8 +8,22 @@ const CONCURRENCY = 5;
 const MAX_FAILED_DAYS = 3;
 /** Above this share of failed detail pages, the site has changed rather than hiccuped. */
 const MAX_FAILED_DETAIL_RATIO = 0.1;
+/** Single pages without JSON-LD are tolerated; most pages losing it means JDS changed its markup. */
+const MAX_DETAIL_WITHOUT_EVENT_RATIO = 0.5;
+
+/** Detail pages are many: a slow JDS must not stretch the build by minutes. */
+const DETAIL_TIMEOUT_MS = 10_000;
+const DETAIL_RETRIES = 1;
+/** Past it, the cards left keep their day-list data. */
+const DETAIL_BUDGET_MS = 60_000;
 
 type FetchPage = (url: string) => Promise<Response>;
+
+interface JdsOptions {
+  /** Defaults to the day-page fetcher. */
+  fetchDetailPage?: FetchPage;
+  detailBudgetMs?: number;
+}
 
 const FR_WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 // Unaccented on purpose: "décembre" URLs return an empty agenda with a 200.
@@ -18,11 +32,14 @@ const FR_MONTHS = [
   "juillet", "aout", "septembre", "octobre", "novembre", "decembre",
 ];
 
-export function createJdsSource(fetchPage: FetchPage): Source {
-  return { name: "jds", enabled: true, scrape: (window) => scrapeJds(window, fetchPage) };
+export function createJdsSource(fetchPage: FetchPage, options: JdsOptions = {}): Source {
+  const details = { fetchPage: options.fetchDetailPage ?? fetchPage, budgetMs: options.detailBudgetMs ?? DETAIL_BUDGET_MS };
+  return { name: "jds", enabled: true, scrape: (window) => scrapeJds(window, fetchPage, details) };
 }
 
-export const jdsSource: Source = createJdsSource(fetchWithRetry);
+export const jdsSource: Source = createJdsSource((url) => fetchWithRetry(url), {
+  fetchDetailPage: (url) => fetchWithRetry(url, { retries: DETAIL_RETRIES, timeoutMs: DETAIL_TIMEOUT_MS }),
+});
 
 /** 2026-03-21 -> .../samedi-21-mars-2026-21-3-2026_JPJ */
 export function dayUrl(isoDate: string): string {
@@ -34,7 +51,11 @@ export function dayUrl(isoDate: string): string {
   return `${BASE_DAY_URL}/${weekday}-${day}-${FR_MONTHS[month]}-${year}-${day}-${month + 1}-${year}_JPJ`;
 }
 
-async function scrapeJds(window: DateWindow, fetchPage: FetchPage): Promise<RawEvent[]> {
+async function scrapeJds(
+  window: DateWindow,
+  fetchPage: FetchPage,
+  details: { fetchPage: FetchPage; budgetMs: number },
+): Promise<RawEvent[]> {
   const days = Array.from({ length: window.days }, (_, i) => addDays(window.today, i));
   const failures: string[] = [];
   const perDay = await mapWithConcurrency(days, CONCURRENCY, (day) =>
@@ -51,49 +72,101 @@ async function scrapeJds(window: DateWindow, fetchPage: FetchPage): Promise<RawE
 
   // Multi-day events appear on every day page; the first (earliest) occurrence wins.
   const seen = new Set<string>();
-  const events: RawEvent[] = [];
-  for (const event of perDay.flat()) {
-    if (seen.has(event.url)) continue;
-    seen.add(event.url);
-    events.push(event);
-  }
-  return completeWithDetailPages(events, fetchPage);
+  const listed: Listed[] = [];
+  perDay.forEach((events, i) => {
+    for (const event of events) {
+      if (seen.has(event.url)) continue;
+      seen.add(event.url);
+      listed.push({ event, day: days[i] });
+    }
+  });
+  return completeWithDetailPages(listed, details.fetchPage, details.budgetMs);
 }
 
-async function completeWithDetailPages(events: RawEvent[], fetchPage: FetchPage): Promise<RawEvent[]> {
+/** A day-list card and the day page it was first read on. */
+interface Listed {
+  event: RawEvent;
+  day: string;
+}
+
+async function completeWithDetailPages(listed: Listed[], fetchPage: FetchPage, budgetMs: number): Promise<RawEvent[]> {
+  const deadline = Date.now() + budgetMs;
+  let outOfTime = 0;
   const failures: string[] = [];
-  const completed = await mapWithConcurrency(events, CONCURRENCY, async (event) => {
+  const gone: string[] = [];
+  const withoutEvent: string[] = [];
+  const wrongDates: string[] = [];
+  const completed = await mapWithConcurrency(listed, CONCURRENCY, async ({ event, day }) => {
+    if (Date.now() >= deadline) {
+      outOfTime++;
+      return event;
+    }
+    let page: DetailPage;
     try {
-      return applyDetail(event, await fetchDetail(event.url, fetchPage));
+      page = await fetchDetail(event.url, fetchPage);
     } catch (err) {
       failures.push(`${event.url}: ${String(err)}`);
       return event;
     }
+    if (page === "gone" || page === "without-event") {
+      (page === "gone" ? gone : withoutEvent).push(event.url);
+      return event;
+    }
+    const { completed, datesRejected } = applyDetail(event, day, page);
+    if (datesRejected) wrongDates.push(event.url);
+    return completed;
   });
-  if (failures.length > events.length * MAX_FAILED_DETAIL_RATIO) {
-    throw new Error(`${failures.length}/${events.length} detail pages failed, e.g. ${failures[0]}`);
+  if (failures.length > listed.length * MAX_FAILED_DETAIL_RATIO) {
+    throw new Error(`${failures.length}/${listed.length} detail pages failed, e.g. ${failures[0]}`);
+  }
+  if (withoutEvent.length > listed.length * MAX_DETAIL_WITHOUT_EVENT_RATIO) {
+    throw new Error(`${withoutEvent.length}/${listed.length} detail pages have no Event JSON-LD, e.g. ${withoutEvent[0]}`);
   }
   if (failures.length) console.warn(`JDS: kept the day-list data of ${failures.length} detail page(s):`, failures);
+  const missing = [...gone, ...withoutEvent];
+  if (missing.length) {
+    console.warn(`JDS: kept the day-list data of ${missing.length} detail page(s) gone or without an Event:`, missing);
+  }
+  if (outOfTime) console.warn(`JDS: detail time budget spent, ${outOfTime} card(s) keep their day-list data`);
+  if (wrongDates.length) {
+    console.warn(`JDS: kept the day-list dates of ${wrongDates.length} detail page(s) whose dates miss the listed day:`, wrongDates);
+  }
   return completed;
 }
 
-async function fetchDetail(url: string, fetchPage: FetchPage): Promise<JdsDetail> {
+/** A gone page (404, 410) or one page without an event says nothing of the site's health. */
+type DetailPage = JdsDetail | "gone" | "without-event";
+
+/** Throws on network errors, timeouts and other HTTP errors: those count toward `MAX_FAILED_DETAIL_RATIO`. */
+async function fetchDetail(url: string, fetchPage: FetchPage): Promise<DetailPage> {
   const res = await fetchPage(url);
+  if (res.status === 404 || res.status === 410) return "gone";
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const detail = parseDetailPage(await res.text());
-  if (!detail) throw new Error("no Event JSON-LD");
-  return detail;
+  return parseDetailPage(await res.text(), url) ?? "without-event";
 }
 
-function applyDetail(listed: RawEvent, detail: JdsDetail): RawEvent {
-  const event: RawEvent = {
+/**
+ * Detail dates replace the list ones only when they still cover the day the card was listed on and do
+ * not end before they start; otherwise the card keeps its list dates and time.
+ */
+function applyDetail(
+  listed: RawEvent,
+  listedDay: string,
+  detail: JdsDetail,
+): { completed: RawEvent; datesRejected: boolean } {
+  const completed: RawEvent = {
     ...listed,
     ...detail,
     id_basis: { location: listed.location, end: listed.date_end ?? listed.date_start },
   };
+  const end = completed.date_end ?? completed.date_start;
+  const datesRejected = completed.date_start > end || listedDay < completed.date_start || listedDay > end;
+  if (datesRejected) {
+    Object.assign(completed, { date_start: listed.date_start, date_end: listed.date_end, time: listed.time });
+  }
   // The first day's time says nothing of the other days.
-  if (event.date_end && event.date_end !== event.date_start) event.time = listed.time;
-  return event;
+  if (completed.date_end && completed.date_end !== completed.date_start) completed.time = listed.time;
+  return { completed, datesRejected };
 }
 
 async function fetchDay(day: string, fetchPage: FetchPage): Promise<RawEvent[]> {
@@ -144,7 +217,8 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
 export type JdsDetail = Partial<Pick<RawEvent, "date_start" | "date_end" | "time" | "location" | "address" | "image_url">>;
 
 interface LdEvent {
-  "@type"?: string | string[];
+  "@type"?: unknown;
+  url?: string;
   startDate?: string;
   endDate?: string;
   location?: { name?: string; address?: { postalCode?: string; addressLocality?: string } };
@@ -152,22 +226,22 @@ interface LdEvent {
 }
 
 /**
- * Reads the schema.org `Event` of a detail page (its JSON-LD, the only part read). Null when the page
- * has no readable `Event` block.
+ * Reads the schema.org `Event` of a detail page (its JSON-LD, the only part read), preferring the one of
+ * `url`. Null when the page has no readable `Event` block.
  */
-export function parseDetailPage(html: string): JdsDetail | null {
+export function parseDetailPage(html: string, url?: string): JdsDetail | null {
   const $ = cheerio.load(html);
-  const ld = $('script[type="application/ld+json"]')
+  const events = $('script[type="application/ld+json"]')
     .toArray()
     .flatMap((script) => {
       try {
-        const data: unknown = JSON.parse($(script).text());
-        return Array.isArray(data) ? data : [data];
+        return ldItems(JSON.parse($(script).text()));
       } catch {
         return [];
       }
     })
-    .find(isLdEvent);
+    .filter(isLdEvent);
+  const ld = events.find((e) => e.url === url) ?? events[0];
   if (!ld) return null;
 
   const detail: JdsDetail = {};
@@ -182,13 +256,10 @@ export function parseDetailPage(html: string): JdsDetail | null {
 
   const place = ld.location;
   if (place?.name) {
-    // The name holds the venue, then its street after a line break, else after a comma before the number.
-    const separator = /\r?\n/.test(place.name) ? /\r?\n/ : /\s*,\s*(?=\d)/;
-    const cut = place.name.match(separator);
-    const venue = (cut ? place.name.slice(0, cut.index) : place.name).trim();
-    const street = cut ? place.name.slice((cut.index ?? 0) + cut[0].length).trim() : "";
+    const { venue, street } = splitPlaceName(decodeEntities(place.name));
     if (venue) detail.location = venue;
-    const town = [place.address?.postalCode, place.address?.addressLocality].filter(Boolean).join(" ");
+    const locality = decodeEntities(place.address?.addressLocality ?? "");
+    const town = [place.address?.postalCode, locality].filter(Boolean).join(" ");
     const address = [street, town].filter(Boolean).join(", ");
     if (address) detail.address = address;
   }
@@ -201,13 +272,54 @@ export function parseDetailPage(html: string): JdsDetail | null {
 /** schema.org `Event` or one of its subtypes (`ComedyEvent`, `MusicEvent`, `Festival`…), which JDS uses for shows. */
 function isLdEvent(item: unknown): item is LdEvent {
   const type = (item as LdEvent | null)?.["@type"];
-  return [type ?? []].flat().some((t) => /Event$|^Festival$/.test(t));
+  return [type ?? []].flat().some((t) => typeof t === "string" && /Event$|^Festival$/.test(t));
 }
 
-/** "2026-12-08T20:00:00+01:00" -> the Paris date and time as written; null when unreadable. */
+/** A JSON-LD block is an item, an array of items, or a `@graph` of items. */
+function ldItems(data: unknown): unknown[] {
+  if (Array.isArray(data)) return data.flatMap(ldItems);
+  const graph = (data as { "@graph"?: unknown } | null)?.["@graph"];
+  return Array.isArray(graph) ? graph.flatMap(ldItems) : [data];
+}
+
+const STREET_WORDS =
+  "rue|quai|place|avenue|av|boulevard|bd|all[ée]e|chemin|route|impasse|cours|square|esplanade|parvis";
+
+/**
+ * JDS writes the venue then its street in one name: after a line break, else after a comma followed by
+ * a number or a street word ("Maison Pour Tous , 2 Rue…", "Le 106, Quai…").
+ */
+function splitPlaceName(name: string): { venue: string; street: string } {
+  const separator = /\r?\n/.test(name) ? /\r?\n/ : new RegExp(`\\s*,\\s*(?=\\d|(?:${STREET_WORDS})\\b)`, "i");
+  const cut = name.match(separator);
+  if (cut?.index === undefined) return { venue: name.trim(), street: "" };
+  return { venue: name.slice(0, cut.index).trim(), street: name.slice(cut.index + cut[0].length).trim() };
+}
+
+/** JSON-LD text on JDS is HTML-encoded ("Th&eacute;&acirc;tre"). */
+const decodeEntities = (text: string) => cheerio.load(`<p>${text}</p>`)("p").text();
+
+const PARIS_DATE_TIME = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Paris",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** "2026-12-08T20:00:00+01:00" -> the Paris date and time; null when unreadable. */
 function parseLdDate(value: string | undefined): { date: string; time: string } | null {
-  const match = value?.match(/^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?/);
-  return match ? { date: match[1], time: match[2] ?? "" } : null;
+  const match = value?.match(/^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/);
+  if (!match) return null;
+  const [, date, time = "", offset] = match;
+  // Without an offset, the time is Paris time as written.
+  if (!time || !offset) return { date, time };
+  const instant = new Date(value as string);
+  if (Number.isNaN(instant.getTime())) return null;
+  const parts = Object.fromEntries(PARIS_DATE_TIME.formatToParts(instant).map((p) => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
 }
 
 /**
