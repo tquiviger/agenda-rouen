@@ -74,12 +74,19 @@ describe("categorize", () => {
     expect([a, b, c].map((e) => result.get(e))).toEqual(["famille", "musique", "musique"]);
   });
 
-  it("classifies events whose raw category maps to 'autre' by title and description", async () => {
+  it("classifies events with an uninformative raw category by title and description", async () => {
     const classifier = vi.fn<Classifier>(async (_system, items) => items.map(() => "festival"));
     const e = rawEvent({ title: "Feu d'artifice", description: "Pour la nouvelle année", raw_category: "Manifestations à Rouen" });
     expect((await categorize([e], classifier)).get(e)).toBe("festival");
     expect(classifier.mock.calls[0][1]).toEqual(["Feu d'artifice | description : Pour la nouvelle année"]);
     expect((await categorize([e], null)).get(e)).toBe("autre");
+  });
+
+  it("keeps lotos in 'autre' without asking the LLM", async () => {
+    const classifier = vi.fn<Classifier>();
+    const e = rawEvent({ title: "Super loto", raw_category: "Lotos à Rouen" });
+    expect((await categorize([e], classifier)).get(e)).toBe("autre");
+    expect(classifier).not.toHaveBeenCalled();
   });
 
   it("batches events by 100", async () => {
