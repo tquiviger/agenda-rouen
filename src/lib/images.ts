@@ -3,7 +3,7 @@
  * Pipeline and UI both build file names here, so what is written is what is served.
  */
 
-/** Sources top out at 700px today; the copier never enlarges, so 1200 only caps future larger images. */
+/** JDS detail images are 1200 px wide, other sources smaller; the copier never enlarges. */
 export const IMAGE_WIDTHS = [320, 1200] as const;
 export const IMAGE_FORMATS = ["avif", "webp"] as const;
 

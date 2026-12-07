@@ -57,14 +57,14 @@ async function scrapeJds(window: DateWindow, fetchPage: FetchPage): Promise<RawE
     seen.add(event.url);
     events.push(event);
   }
-  return withDetails(events, fetchPage);
+  return completeWithDetailPages(events, fetchPage);
 }
 
-async function withDetails(events: RawEvent[], fetchPage: FetchPage): Promise<RawEvent[]> {
+async function completeWithDetailPages(events: RawEvent[], fetchPage: FetchPage): Promise<RawEvent[]> {
   const failures: string[] = [];
   const completed = await mapWithConcurrency(events, CONCURRENCY, async (event) => {
     try {
-      return withDetail(event, await fetchDetail(event.url, fetchPage));
+      return applyDetail(event, await fetchDetail(event.url, fetchPage));
     } catch (err) {
       failures.push(`${event.url}: ${String(err)}`);
       return event;
@@ -85,8 +85,7 @@ async function fetchDetail(url: string, fetchPage: FetchPage): Promise<JdsDetail
   return detail;
 }
 
-/** The id keeps the day-list place and end, so a detail page that answers one day and fails the next does not change it. */
-function withDetail(listed: RawEvent, detail: JdsDetail): RawEvent {
+function applyDetail(listed: RawEvent, detail: JdsDetail): RawEvent {
   const event: RawEvent = {
     ...listed,
     ...detail,
@@ -183,11 +182,14 @@ export function parseDetailPage(html: string): JdsDetail | null {
 
   const place = ld.location;
   if (place?.name) {
-    // The name holds the venue, then its street after a line break or a comma before the number.
-    const [venue, ...rest] = place.name.split(/\r?\n|\s*,\s*(?=\d)/);
-    if (venue.trim()) detail.location = venue.trim();
+    // The name holds the venue, then its street after a line break, else after a comma before the number.
+    const separator = /\r?\n/.test(place.name) ? /\r?\n/ : /\s*,\s*(?=\d)/;
+    const cut = place.name.match(separator);
+    const venue = (cut ? place.name.slice(0, cut.index) : place.name).trim();
+    const street = cut ? place.name.slice((cut.index ?? 0) + cut[0].length).trim() : "";
+    if (venue) detail.location = venue;
     const town = [place.address?.postalCode, place.address?.addressLocality].filter(Boolean).join(" ");
-    const address = [rest.join(" ").trim(), town].filter(Boolean).join(", ");
+    const address = [street, town].filter(Boolean).join(", ");
     if (address) detail.address = address;
   }
 

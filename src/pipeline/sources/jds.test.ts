@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import * as cheerio from "cheerio";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mergeEvents } from "../merge";
 import { createJdsSource, dayUrl, parseDateText, parseDayPage, parseDetailPage } from "./jds";
 
@@ -107,6 +107,14 @@ describe("parseDetailPage", () => {
     });
   });
 
+  it("splits at the line break first and keeps the street as written", () => {
+    const twoNumbers = expoDetail.replace("42 Rue Henri II Plantagen", "40, 42 Rue Henri II Plantagen");
+    expect(parseDetailPage(twoNumbers)).toMatchObject({
+      location: "Tour des Archives de Rouen",
+      address: "40, 42 Rue Henri II Plantagenêt, 76100 Rouen",
+    });
+  });
+
   it("reads Event subtypes, as JDS types its shows", () => {
     for (const type of ["ComedyEvent", "Festival", ["MusicEvent", "Thing"]]) {
       const subtyped = cineclubDetail.replace('"@type":"Event"', `"@type":${JSON.stringify(type)}`);
@@ -125,8 +133,8 @@ describe("jds source", () => {
   const window = { today: "2026-12-12", days: 1 };
   const listed = parseDayPage(fixture, window.today);
   const [marche, , quevilly] = listed;
+  afterEach(() => vi.restoreAllMocks());
 
-  /** Serves the given pages, 404 for any other URL. */
   const fakeFetch = (pages: Record<string, string | number>) => async (url: string) => {
     const page = pages[url] ?? 404;
     return typeof page === "number" ? new Response("", { status: page }) : new Response(page);
@@ -197,7 +205,6 @@ describe("jds source", () => {
     expect(events).toHaveLength(12);
     expect(events.find((e) => e.url === quevilly.url)).toEqual(quevilly);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("1 detail page(s)"), [expect.stringContaining(quevilly.url)]);
-    warn.mockRestore();
   });
 
   it("fails when more than 10% of the detail pages fail", async () => {
@@ -226,6 +233,5 @@ describe("jds source", () => {
 
     expect(withDetail).toBeDefined();
     expect(withDetail).toBe(withoutDetail);
-    vi.restoreAllMocks();
   });
 });
