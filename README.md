@@ -34,7 +34,7 @@ L'image d'un événement se trouve à `https://agenda-rouen.vercel.app/img/<imag
 
 Les images sont téléchargées au build et servies par le site, jamais par les sites sources. Chacune est encodée en AVIF et en WebP, en 320 et 1200 px de large. Les images déjà encodées sont conservées dans `.next/cache`, que Vercel restaure d'un build à l'autre : seules les nouvelles images sont téléchargées. Une image impossible à copier est remplacée par le visuel par défaut.
 
-Le build échoue si une source renvoie 0 événement, si une source plante, si Gemini échoue, si le total passe sous 50 événements ou si plus de la moitié des images ne peuvent pas être copiées. Dans ce cas, Vercel garde le déploiement précédent en ligne. Vercel envoie un mail en cas d'échec de build. La page affiche la date de dernière mise à jour.
+Le build échoue si une source renvoie 0 événement, si une source plante, si une source baisse de plus de 50 % par rapport à la production, si Gemini échoue, si le total passe sous 50 événements ou si plus de la moitié des images ne peuvent pas être copiées. Dans ce cas, Vercel garde le déploiement précédent en ligne. La baisse se mesure sur le champ `sources` du `/events.json` de production, lu au début de chaque build (preview et local compris). Si ce fichier est injoignable, illisible ou vide, par exemple au premier déploiement, le contrôle est ignoré avec un avertissement. Une source absente de ce fichier, ou sous 20 événements dans ce fichier, n'est pas contrôlée : le journal du build la nomme. Pour une baisse légitime, les builds lancés par le Deploy Hook ne prennent pas de variable propre au build. Il faut donc ajouter `ALLOW_SOURCE_DROP=1` dans les variables d'environnement du projet Vercel (Production), redéployer, puis retirer la variable. Tant qu'elle est présente, chaque build l'indique par un avertissement dans son journal. Vercel envoie un mail en cas d'échec de build. La page affiche la date de dernière mise à jour.
 
 ## Sources
 
@@ -77,6 +77,8 @@ Sans `GEMINI_API_KEY` en local, les événements sans catégorie connue sont cla
 | `GEMINI_MODEL` | optionnel | Modèle Gemini (défaut `gemini-3.5-flash-lite`) |
 | `CRON_SECRET` | Vercel | Secret envoyé par Vercel Cron, vérifié par `/api/cron/refresh` |
 | `DEPLOY_HOOK_URL` | Vercel | Deploy Hook de la branche de production |
+| `VERCEL_PROJECT_PRODUCTION_URL` | Vercel (fournie) | Domaine de production, d'où le build lit les compteurs de la veille (défaut `agenda-rouen.vercel.app`) |
+| `ALLOW_SOURCE_DROP` | optionnel | `1` ou `true` publie malgré une baisse de plus de 50 % d'une source, à retirer après le build |
 
 ## Mise en place sur Vercel
 
@@ -96,6 +98,7 @@ src/pipeline/
   merge.ts                    dédoublonnage entre sources, fusion des URLs et sources
   images.ts                   copie et encodage des images (sharp), cache entre builds
   run.ts                      orchestration et garde-fous
+  baseline.ts                 compteurs par source de la production, pour le garde-fou de volume
 src/app/page.tsx              page statique, lit data/events.json au build
 src/app/api/cron/refresh/     route appelée par Vercel Cron
 src/lib/agenda.ts             onglets, filtres, regroupement par semaine, formats de date (testé)

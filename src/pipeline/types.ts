@@ -1,4 +1,4 @@
-import type { Event, Session } from "../lib/types";
+import type { Event, Session, SourceCounts } from "../lib/types";
 
 /** Event as scraped from a source, before classification. Dates are YYYY-MM-DD. */
 export interface RawEvent {
@@ -28,6 +28,9 @@ export interface RawEvent {
 
 /** Event after merge, still pointing at the source's image. */
 export type MergedEvent = Omit<Event, "image_id"> & { image_url: string };
+
+/** Counts of the deployment in production, or null when unknown. */
+export type BaselineFetcher = () => Promise<SourceCounts | null>;
 
 export interface Source {
   name: string;

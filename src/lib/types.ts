@@ -51,10 +51,12 @@ export interface Event {
   continuous?: boolean;
 }
 
+/** Raw event count per source name, before dedup. */
+export type SourceCounts = Record<string, number>;
+
 export interface EventsFile {
   generated_at: string;
-  /** Raw event count per source, before dedup. */
-  sources: Record<string, number>;
+  sources: SourceCounts;
   events: Event[];
 }
 

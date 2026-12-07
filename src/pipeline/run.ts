@@ -1,9 +1,9 @@
-import type { Event, EventsFile } from "../lib/types";
+import type { Event, EventsFile, SourceCounts } from "../lib/types";
 import { categorize, type Classifier } from "./classify";
 import { parisToday } from "../lib/dates";
 import type { ImageCopier } from "./images";
 import { mergeEvents } from "./merge";
-import type { MergedEvent, RawEvent, Source } from "./types";
+import type { BaselineFetcher, MergedEvent, RawEvent, Source } from "./types";
 
 const WINDOW_DAYS = 30;
 
@@ -16,10 +16,21 @@ export const MIN_EVENTS = 50;
  */
 const MAX_FAILED_IMAGE_RATIO = 0.5;
 
+/** A larger drop of one source since production usually means part of its page or API changed. */
+export const MAX_SOURCE_DROP_PERCENT = 50;
+/** Under this production count, ordinary day-to-day variation exceeds the percentage limit. */
+export const MIN_BASELINE_COUNT = 20;
+
 export class PipelineError extends Error {
   constructor(public readonly problems: string[]) {
     super(`Pipeline failed:\n- ${problems.join("\n- ")}`);
   }
+}
+
+export interface PipelineOptions {
+  baseline?: BaselineFetcher;
+  /** Turns source drops into warnings, for a legitimate drop (ALLOW_SOURCE_DROP). */
+  allowSourceDrop?: boolean;
 }
 
 export interface PipelineResult {
@@ -29,23 +40,33 @@ export interface PipelineResult {
 
 /**
  * Scrape, classify, merge and copy images. Throws PipelineError if any enabled source fails or yields
- * nothing, or if most images cannot be copied.
+ * nothing, drops by more than MAX_SOURCE_DROP_PERCENT since production, or if most images cannot be copied.
  */
 export async function runPipeline(
   sources: Source[],
   classifier: Classifier | null,
   copyImages: ImageCopier,
   now: Date = new Date(),
+  { baseline = async () => null, allowSourceDrop = false }: PipelineOptions = {},
 ): Promise<PipelineResult> {
+  if (allowSourceDrop) {
+    console.warn("WARNING: ALLOW_SOURCE_DROP is on, source drops will not fail the build. Remove it after this build.");
+  }
   const window = { today: parisToday(now), days: WINDOW_DAYS };
   const enabled = sources.filter((s) => s.enabled);
   const skipped = sources.filter((s) => !s.enabled).map((s) => s.name);
 
   const problems: string[] = [];
-  const counts: Record<string, number> = {};
+  const counts: SourceCounts = {};
   const raw: RawEvent[] = [];
 
-  const results = await Promise.allSettled(enabled.map((s) => s.scrape(window)));
+  const [results, previous] = await Promise.all([
+    Promise.allSettled(enabled.map((s) => s.scrape(window))),
+    baseline().catch((err: unknown) => {
+      console.warn(`Production counts unavailable (${String(err)}): source volume guard skipped`);
+      return null;
+    }),
+  ]);
   results.forEach((result, i) => {
     const name = enabled[i].name;
     if (result.status === "rejected") {
@@ -57,6 +78,12 @@ export async function runPipeline(
       raw.push(...result.value);
     }
   });
+  const drops = previous ? sourceDrops(previous, counts) : [];
+  if (allowSourceDrop) {
+    if (drops.length) console.warn("ALLOW_SOURCE_DROP set, publishing despite:", drops);
+  } else {
+    problems.push(...drops);
+  }
   if (problems.length) throw new PipelineError(problems);
 
   const categories = await categorize(raw, classifier);
@@ -70,6 +97,28 @@ export async function runPipeline(
     file: { generated_at: now.toISOString(), sources: counts, events },
     skipped,
   };
+}
+
+function sourceDrops(previous: SourceCounts, counts: SourceCounts): string[] {
+  const unchecked = Object.keys(counts).filter((name) => previous[name] === undefined);
+  if (unchecked.length) console.log(`Volume guard: no production count for ${unchecked.join(", ")}`);
+  const small = Object.keys(counts).filter((name) => previous[name] < MIN_BASELINE_COUNT);
+  if (small.length) {
+    console.log(`Volume guard: under ${MIN_BASELINE_COUNT} events in production, not checked: ${small.join(", ")}`);
+  }
+
+  return Object.entries(counts).flatMap(([name, count]) => {
+    const before = previous[name];
+    // Integer maths throughout: in floats, 1 - 0.4 is not 0.6.
+    if (before === undefined || before < MIN_BASELINE_COUNT) return [];
+    if ((before - count) * 100 <= before * MAX_SOURCE_DROP_PERCENT) return [];
+    // Rounded up so a failing drop never reads as within the limit.
+    const drop = Math.ceil(((before - count) * 100) / before);
+    return [
+      `${name}: ${count} events, down ${drop}% from ${before} in production (limit ${MAX_SOURCE_DROP_PERCENT}%). ` +
+        "Set ALLOW_SOURCE_DROP=1 to publish anyway.",
+    ];
+  });
 }
 
 /** Events whose image could not be copied get "", so the UI shows its placeholder. */
