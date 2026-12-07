@@ -7,7 +7,7 @@ import ChipGroup, { type ChipOption } from "@/components/ChipGroup";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
 import SearchBar from "@/components/SearchBar";
-import { buildTab, formatShortDate, limitSections, TABS, upcomingEvents, type Tab } from "@/lib/agenda";
+import { buildTab, formatShortDate, limitSections, TABS, upcomingSummary, type Tab } from "@/lib/agenda";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Event } from "@/lib/types";
 import { useToday } from "@/lib/use-today";
 
@@ -37,7 +37,7 @@ export default function Magazine({ events, buildDay }: Props) {
 
   const filters = useMemo(() => ({ category, query: deferredQuery }), [category, deferredQuery]);
   const content = useMemo(() => buildTab(events, tab, filters, today), [events, tab, filters, today]);
-  const upcoming = useMemo(() => upcomingEvents(events, filters, today), [events, filters, today]);
+  const upcoming = useMemo(() => upcomingSummary(events, filters, today), [events, filters, today]);
   // Chips only offer categories that have something in the current tab (search included).
   const presentCategories = useMemo(() => {
     const all = buildTab(events, tab, { category: null, query: deferredQuery }, today);
@@ -171,7 +171,7 @@ export default function Magazine({ events, buildDay }: Props) {
           </div>
         )}
 
-        {tab !== "upcoming" && upcoming.length > 0 && (
+        {tab !== "upcoming" && upcoming.lastDay && (
           <button
             type="button"
             onClick={() => {
@@ -183,8 +183,7 @@ export default function Magazine({ events, buildDay }: Props) {
             <span className="flex flex-col gap-1">
               <span className="headline text-2xl">Les semaines suivantes</span>
               <span className="text-[13px] text-ink-3">
-                {upcoming.length} sortie{upcoming.length > 1 ? "s" : ""} jusqu&apos;au{" "}
-                {formatShortDate(upcoming[upcoming.length - 1].date_start, today)}
+                {upcoming.count} sortie{upcoming.count > 1 ? "s" : ""} jusqu&apos;au {formatShortDate(upcoming.lastDay, today)}
               </span>
             </span>
             <ArrowRight className="size-6 shrink-0 text-accent" aria-hidden />

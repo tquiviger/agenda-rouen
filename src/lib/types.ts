@@ -10,6 +10,13 @@ export type Category =
   | "vie-nocturne"
   | "autre";
 
+/** A dated slot of an event, in Paris time. `end` earlier than `start` means it ends after midnight. */
+export interface Session {
+  date: string;
+  start: string;
+  end: string;
+}
+
 export interface Event {
   id: string;
   title: string;
@@ -24,6 +31,10 @@ export interface Event {
   /** Id of the image copied at build (src/lib/images.ts), "" when there is none or the copy failed. */
   image_id: string;
   sources: string[];
+  /** Sessions within the window, when the source lists them (OpenAgenda). */
+  sessions?: Session[];
+  /** Computed at build time; absent when the source gives no sessions (see `isContinuous`). */
+  continuous?: boolean;
 }
 
 export interface EventsFile {

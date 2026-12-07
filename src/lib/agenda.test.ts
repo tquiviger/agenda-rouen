@@ -10,6 +10,7 @@ import {
   normalizeText,
   sundayOf,
   upcomingEvents,
+  upcomingSummary,
   withHeroFirst,
   visibleEvents,
   weekendRange,
@@ -165,6 +166,102 @@ describe("withHeroFirst", () => {
     const atelier = event({ title: "Atelier", category: "ateliers", image_id: "a" });
     expect(titles(withHeroFirst([noImage, atelier]))).toEqual(["Atelier", "Sans image"]);
     expect(titles(withHeroFirst([noImage]))).toEqual(["Sans image"]);
+  });
+});
+
+describe("events with sessions", () => {
+  // Sessions on Wednesday 9 (two), Saturday 12 and Wednesday 16: spread over 18 days but not continuous.
+  const nuitsPolaires = () =>
+    event({
+      title: "Les Nuits Polaires",
+      date_start: "2026-12-01",
+      date_end: "2026-12-19",
+      continuous: false,
+      sessions: [
+        { date: "2026-12-09", start: "15:00", end: "16:00" },
+        { date: "2026-12-09", start: "19:00", end: "20:00" },
+        { date: "2026-12-12", start: "11:00", end: "12:00" },
+        { date: "2026-12-16", start: "15:00", end: "16:00" },
+      ],
+    });
+
+  it("shows in Aujourd'hui when it has a session today, and no longer in En cours", () => {
+    const e = nuitsPolaires();
+    expect(titles(buildTab([e], "today", NO_FILTER, TODAY).featured)).toEqual(["Les Nuits Polaires"]);
+    expect(buildTab([e], "ongoing", NO_FILTER, TODAY).featured).toEqual([]);
+  });
+
+  it("is dated from today's session, with its time and the number of other session days", () => {
+    expect(formatKicker(nuitsPolaires(), TODAY)).toBe("Aujourd'hui · 15h00 · +2 dates");
+  });
+
+  it("shows once in Week-end, dated from its Saturday session", () => {
+    const e = nuitsPolaires();
+    const tab = buildTab([e], "weekend", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Les Nuits Polaires"]);
+    expect(tab.sections).toEqual([]);
+    expect(formatKicker(e, TODAY, tab.featuredFrom)).toBe("Sam 12 · 11h00 · +2 dates");
+  });
+
+  it("shows once in À venir, dated from its first session after Sunday", () => {
+    const e = nuitsPolaires();
+    const tab = buildTab([e], "upcoming", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Les Nuits Polaires"]);
+    expect(tab.sections).toEqual([]);
+    expect(formatKicker(e, TODAY, tab.featuredFrom)).toBe("Mer 16 déc. · 15h00 · +2 dates");
+  });
+
+  it("shows in « Plus tard cette semaine » on its next session day", () => {
+    const fridayOnly = event({
+      title: "Atelier du vendredi",
+      date_start: "2026-12-04",
+      date_end: "2026-12-18",
+      continuous: false,
+      sessions: [
+        { date: "2026-12-04", start: "10:00", end: "12:00" },
+        { date: "2026-12-11", start: "10:00", end: "12:00" },
+        { date: "2026-12-18", start: "10:00", end: "12:00" },
+      ],
+    });
+    const tab = buildTab([fridayOnly], "today", NO_FILTER, TODAY);
+    expect(tab.featured).toEqual([]);
+    expect(tab.sections.map((s) => [s.title, titles(s.events)])).toEqual([["Plus tard cette semaine", ["Atelier du vendredi"]]]);
+    expect(formatKicker(fridayOnly, TODAY, tab.sections[0].from)).toBe("Ven 11 · 10h00 · +1 date");
+  });
+
+  it("stays in En cours when it is continuous", () => {
+    const expo = event({
+      title: "S'emparer du paysage",
+      date_start: "2026-11-02",
+      date_end: "2026-12-18",
+      continuous: true,
+      sessions: [{ date: "2026-12-09", start: "08:45", end: "17:00" }],
+    });
+    expect(titles(buildTab([expo], "ongoing", NO_FILTER, TODAY).featured)).toEqual(["S'emparer du paysage"]);
+    expect(buildTab([expo], "today", NO_FILTER, TODAY).featured).toEqual([]);
+  });
+
+  it("treats an event with a single long session and no continuity flag by its duration", () => {
+    // One timing from December 5 to 20: not an event with sessions, so the duration rule applies.
+    const longSession = event({
+      title: "Installation",
+      date_start: "2026-12-05",
+      date_end: "2026-12-20",
+      sessions: [{ date: "2026-12-05", start: "10:00", end: "18:00" }],
+    });
+    expect(titles(buildTab([longSession], "ongoing", NO_FILTER, TODAY).featured)).toEqual(["Installation"]);
+  });
+
+  it("keeps sorting events without sessions by their own time", () => {
+    const multiDay = event({ title: "Festival", date_start: "2026-12-08", date_end: "2026-12-10", time: "10:00" });
+    const evening = event({ title: "Concert", time: "18:00" });
+    expect(titles(buildTab([evening, multiDay], "today", NO_FILTER, TODAY).featured)).toEqual(["Festival", "Concert"]);
+  });
+
+  it("summarises À venir for the following-weeks teaser", () => {
+    const later = event({ title: "Réveillon", date_start: "2026-12-22" });
+    expect(upcomingSummary([nuitsPolaires(), later], NO_FILTER, TODAY)).toEqual({ count: 2, lastDay: "2026-12-22" });
+    expect(upcomingSummary([], NO_FILTER, TODAY)).toEqual({ count: 0, lastDay: null });
   });
 });
 

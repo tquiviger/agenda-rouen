@@ -39,12 +39,17 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
 
 function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedEvent {
   const withImage = [kept, ...group].find((e) => e.image_url);
+  // Only OpenAgenda lists sessions: its entry gives them, whichever entry is kept for the text.
+  const withSessions = [kept, ...group].find((e) => e.sessions);
+  const dateStart = group.reduce((min, e) => (e.date_start < min ? e.date_start : min), kept.date_start);
+  // The entry kept for its text may cover fewer days than another source (e.g. remaining sessions).
+  const lastEnd = group.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(kept));
   return {
     id: eventId(kept),
     title: kept.title,
     description: kept.description,
-    date_start: group.reduce((min, e) => (e.date_start < min ? e.date_start : min), kept.date_start),
-    date_end: kept.date_end,
+    date_start: dateStart,
+    date_end: lastEnd === dateStart ? kept.date_end : lastEnd,
     time: kept.time,
     location: kept.location,
     address: kept.address,
@@ -52,6 +57,7 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
     urls: unique([kept, ...group].map((e) => e.url).filter(Boolean)),
     image_url: withImage?.image_url ?? "",
     sources: unique([kept, ...group].map((e) => e.source)),
+    ...(withSessions ? { sessions: withSessions.sessions, continuous: withSessions.continuous } : {}),
   };
 }
 

@@ -1,4 +1,6 @@
-import { addDays, isoDatePart, parisOffset } from "../../lib/dates";
+import { isContinuousBySessions } from "../../lib/continuity";
+import { addDays, isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
+import type { Session } from "../../lib/types";
 import { fetchJson } from "../http";
 import type { DateWindow, RawEvent, Source } from "../types";
 
@@ -13,11 +15,12 @@ export const AGENDAS = {
 
 type Multilingual = string | Record<string, string> | null | undefined;
 
-interface OaEvent {
+export interface OaEvent {
   title?: Multilingual;
   description?: Multilingual;
   firstTiming?: { begin?: string; end?: string } | null;
   lastTiming?: { begin?: string; end?: string } | null;
+  timings?: { begin?: string; end?: string }[];
   location?: { name?: string; address?: string; postalCode?: string; city?: string } | null;
   image?: { base?: string; filename?: string } | null;
   registration?: { type?: string; value?: string }[];
@@ -42,7 +45,7 @@ export function openAgendaSources(): Source[] {
 async function scrapeAgenda(name: string, uid: number, window: DateWindow): Promise<RawEvent[]> {
   const events: RawEvent[] = [];
   let after: (string | number)[] | undefined;
-  const lastDay = addDays(window.today, window.days - 1);
+  const lastDay = windowLastDay(window);
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const url = new URL(`https://openagenda.com/agendas/${uid}/events.v2.json`);
@@ -56,7 +59,7 @@ async function scrapeAgenda(name: string, uid: number, window: DateWindow): Prom
     const data = await fetchJson<OaPage>(url);
     const fetched = data.events ?? [];
     for (const raw of fetched) {
-      const event = parseOpenAgendaEvent(raw, name);
+      const event = parseOpenAgendaEvent(raw, name, window);
       if (event) events.push(event);
     }
 
@@ -66,7 +69,7 @@ async function scrapeAgenda(name: string, uid: number, window: DateWindow): Prom
   throw new Error(`${name}: hit the ${MAX_PAGES}-page safety limit`);
 }
 
-export function parseOpenAgendaEvent(raw: OaEvent, source: string): RawEvent | null {
+export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateWindow): RawEvent | null {
   const title = fr(raw.title).trim();
   const begin = raw.firstTiming?.begin ?? "";
   const dateStart = isoDatePart(begin);
@@ -79,11 +82,13 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string): RawEvent | n
   const image = raw.image;
   const imageUrl = image?.base && image.filename ? image.base + image.filename : "";
 
+  const dateEnd = lastDay(raw.lastTiming);
+
   return {
     title,
     description: fr(raw.description).trim(),
     date_start: dateStart,
-    date_end: isoDatePart(raw.lastTiming?.end),
+    date_end: dateEnd,
     time: begin.includes("T") ? begin.split("T")[1].slice(0, 5) : "",
     location: loc.name ?? "",
     address,
@@ -91,7 +96,50 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string): RawEvent | n
     image_url: imageUrl,
     source,
     raw_category: "",
+    ...sessionFields(raw.timings ?? [], { start: dateStart, end: dateEnd ?? dateStart }, window),
   };
+}
+
+type Timing = NonNullable<OaEvent["timings"]>[number];
+
+/** A session ending the next morning (22:00 to 02:00) still belongs to the day it starts. */
+function lastDay(timing: Timing | null | undefined): string | null {
+  const beginDay = isoDatePart(timing?.begin);
+  const endDay = isoDatePart(timing?.end);
+  if (!endDay) return beginDay;
+  const overnight = beginDay && endDay === addDays(beginDay, 1) && timing!.end!.slice(11, 16) <= timing!.begin!.slice(11, 16);
+  return overnight ? beginDay : endDay;
+}
+
+/**
+ * Sessions inside the window, plus the continuity flag for events that list several timings.
+ * No session in the window: the event keeps the date-range behaviour (no fields at all).
+ * A single timing, even over several days, is not an event with sessions: `continuous` stays unset
+ * so the duration rule applies.
+ */
+function sessionFields(
+  timings: Timing[],
+  span: { start: string; end: string },
+  window: DateWindow,
+): { sessions?: Session[]; continuous?: boolean } {
+  const dated = timings.filter((t) => t.begin);
+  const sessions = sessionsInWindow(dated, window);
+  if (sessions.length === 0) return {};
+  if (dated.length < 2) return { sessions };
+  return { sessions, continuous: isContinuousBySessions(span, sessions, window) };
+}
+
+/**
+ * OpenAgenda timings carry the event's local offset, so their date and time parts are Paris time.
+ * A missing end becomes "" (the UI and the calendar export fall back to a default duration).
+ * A session that started the evening before the build day is dropped: it is over when visitors read the page.
+ */
+function sessionsInWindow(timings: Timing[], window: DateWindow): Session[] {
+  const windowEnd = windowLastDay(window);
+  return timings
+    .map((t) => ({ date: t.begin!.slice(0, 10), start: t.begin!.slice(11, 16), end: t.end?.slice(11, 16) ?? "" }))
+    .filter((s) => s.date >= window.today && s.date <= windowEnd)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

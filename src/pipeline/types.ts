@@ -1,4 +1,4 @@
-import type { Event } from "../lib/types";
+import type { Event, Session } from "../lib/types";
 
 /** Event as scraped from a source, before classification. Dates are YYYY-MM-DD. */
 export interface RawEvent {
@@ -16,6 +16,8 @@ export interface RawEvent {
   source: string;
   /** Category as labeled by the source site, "" when the source has none. */
   raw_category: string;
+  sessions?: Session[];
+  continuous?: boolean;
 }
 
 /** Event after merge, still pointing at the source's image. */
