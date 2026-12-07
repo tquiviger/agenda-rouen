@@ -45,7 +45,7 @@ export interface PipelineResult {
 }
 
 /**
- * Scrape, classify, merge and copy images. Throws PipelineError if any enabled source fails or yields
+ * Scrape, classify, merge, geocode and copy images. Throws PipelineError if any enabled source fails or yields
  * nothing, drops by more than MAX_SOURCE_DROP_PERCENT since production, if most images cannot be copied, or if
  * the geocoding service fails on more than MAX_FAILED_GEOCODING_PERCENT of the addresses.
  */
@@ -133,7 +133,7 @@ function sourceDrops(previous: SourceCounts, counts: SourceCounts): string[] {
 
 const noGeocoding: Geocoder = async () => ({ places: new Map(), notFound: [], failures: [] });
 
-/** Places without position are geocoded by address; those not found stay without, as before. */
+/** Places without position are geocoded by address; those not found stay without position. */
 async function withPlaces(merged: MergedEvent[], geocode: Geocoder): Promise<MergedEvent[]> {
   const addresses = addressesToGeocode(merged);
   if (!addresses.length) return merged;

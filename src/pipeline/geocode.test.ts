@@ -80,6 +80,32 @@ describe("geoplateformeGeocoder", () => {
     expect(failures).toEqual([]);
   });
 
+  it("leaves an address not found when the answer is in a commune whose name ends the written one", async () => {
+    const real = JSON.parse(fixture("housenumber"));
+    Object.assign(real.features[0].properties, { city: "Saint-Aignan", postcode: "41110", citycode: "41198" });
+    const { fetch } = fakeService({ "1 Rue X, 76130 Mont-Saint-Aignan": JSON.stringify(real) });
+
+    const { notFound } = await geoplateformeGeocoder({ cacheFile, fetch })(["1 Rue X, 76130 Mont-Saint-Aignan"]);
+
+    expect(notFound).toEqual(["1 Rue X, 76130 Mont-Saint-Aignan"]);
+  });
+
+  it("reads a postal code written with a space", async () => {
+    const { fetch, requests } = fakeService({ "76 100 Rouen": fixture("municipality") });
+    const { places } = await geoplateformeGeocoder({ cacheFile, fetch })(["76 100 Rouen"]);
+
+    expect(places.get("76 100 Rouen")).toEqual({ insee: "76540", postalCode: "76100" });
+    expect(requests[0].searchParams.get("type")).toBe("municipality");
+  });
+
+  it("gives a town without postal code its commune only, so Rouen gets no bank", async () => {
+    const { fetch, requests } = fakeService({ Rouen: fixture("municipality") });
+    const { places } = await geoplateformeGeocoder({ cacheFile, fetch })(["Rouen"]);
+
+    expect(places.get("Rouen")).toEqual({ insee: "76540", postalCode: "" });
+    expect(requests[0].searchParams.get("type")).toBe("municipality");
+  });
+
   it("reports addresses the service fails on, apart from those not found", async () => {
     const { fetch } = fakeService({ ...ANSWERS, "76100 Rouen": 503 });
     const { places, notFound, failures } = await geoplateformeGeocoder({ cacheFile, fetch })([

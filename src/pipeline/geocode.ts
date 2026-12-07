@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Located } from "../lib/types";
 import { fetchWithRetry } from "./http";
-import { locatedFields, roundCoordinate, sectorOf } from "./places";
+import { locatedFields, normalizeName, postalDigits, roundCoordinate, sectorOf } from "./places";
 import type { MergedEvent } from "./types";
 
 /** What the geocoding of an address keeps: no position when only the commune is known. */
@@ -11,6 +11,7 @@ export interface GeocodedPlace {
   lat?: number;
   lng?: number;
   insee: string;
+  /** "" when only the commune is known and the address writes none. */
   postalCode: string;
 }
 
@@ -44,8 +45,8 @@ const GEOCODE_TIMEOUT_MS = 15_000;
 /** Bumped when what an entry means changes, so older entries are asked again. */
 const CACHE_VERSION = 1;
 
-/** "76000 Rouen": a postal code and a town, no street. */
-const STREETLESS = /^\s*\d{5}\s+[^\d,]+$/;
+/** "76000 Rouen", "76 000 Rouen", "76037 Rouen Cedex 1", "Rouen": a town, maybe a postal code, no street. */
+const STREETLESS = /^\s*(\d{2} ?\d{3}\s+)?[^\d,]+?(\s+cedex(\s+\d+)?)?\s*$/i;
 
 type Feature = {
   geometry?: { coordinates?: [number, number] };
@@ -123,7 +124,8 @@ function toPlace(address: string, feature: Feature | undefined): GeocodedPlace |
   if (!props?.citycode || !props.postcode || (props.score ?? 0) < MIN_SCORE || !inSameCommune(address, props)) return null;
   // A town centre would mislead the map and the distance sort; its commune is enough for the sector.
   if (props.type === "municipality" || !coordinates) {
-    return { insee: props.citycode, postalCode: writtenPostalCode(address) ?? props.postcode };
+    // The service answers the town's main postal code: in Rouen, that would pick a bank the address does not say.
+    return { insee: props.citycode, postalCode: writtenPostalCode(address) ?? "" };
   }
   const [lng, lat] = coordinates;
   return { lat: roundCoordinate(lat), lng: roundCoordinate(lng), insee: props.citycode, postalCode: props.postcode };
@@ -132,19 +134,20 @@ function toPlace(address: string, feature: Feature | undefined): GeocodedPlace |
 /**
  * A venue name the service does not know matches a homonym anywhere ("Salle polyvalente, 76000 Rouen" gives a
  * lieu-dit of Baromesnil). Same postal code or same town name, since Rouen venues are often written 76000 for 76100.
+ * Without a written postal code (rare on JDS, which writes "street, postal code town"), the score alone decides.
  */
 function inSameCommune(address: string, { postcode, city }: { postcode?: string; city?: string }): boolean {
   const written = writtenPostalCode(address);
   if (!written) return true;
-  return written === postcode || normalize(address).endsWith(` ${normalize(city ?? "")}`);
+  return written === postcode || writtenTown(address) === normalizeName(city ?? "");
 }
 
-const writtenPostalCode = (address: string) => /\b(\d{5})\b/.exec(address)?.[1];
+const writtenPostalCode = (address: string) => postalDigits(address) || undefined;
 
-const normalize = (text: string) =>
-  text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** The words after the last postal code: "Mont-Saint-Aignan" must not match an answer in Saint-Aignan. */
+const writtenTown = (address: string) => normalizeName(address.split(/\b\d{2} ?\d{3}\b/).at(-1) ?? "");
 
-const cacheKey = normalize;
+const cacheKey = normalizeName;
 
 type Cache = Record<string, GeocodedPlace>;
 
@@ -166,7 +169,10 @@ async function writeCache(file: string, places: Cache): Promise<void> {
   await rename(tmp, file);
 }
 
-const needsGeocoding = (place: Located & { address?: string }) => place.lat === undefined && !!place.address?.trim();
+/** An event or a session, with the address of its place. */
+type Addressed = Located & { address?: string };
+
+const needsGeocoding = (place: Addressed) => place.lat === undefined && !!place.address?.trim();
 
 /** Addresses of the places without position: events' own, and those of sessions held elsewhere. */
 export function addressesToGeocode(events: MergedEvent[]): string[] {
@@ -179,7 +185,7 @@ export function addressesToGeocode(events: MergedEvent[]): string[] {
 
 /** Places without position get the geocoded one; a sector already known (OpenAgenda's commune) is kept. */
 export function withGeocodedPlaces(events: MergedEvent[], places: Map<string, GeocodedPlace>): MergedEvent[] {
-  const locate = <T extends Located & { address?: string }>(place: T): T => {
+  const locate = <T extends Addressed>(place: T): T => {
     const found = needsGeocoding(place) ? places.get(place.address!) : undefined;
     if (!found) return place;
     return { ...place, ...locatedFields({ lat: found.lat, lng: found.lng, sector: place.sector ?? sectorOf(found) }) };
