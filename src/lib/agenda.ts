@@ -375,6 +375,9 @@ export interface MapPoint {
   events: { event: Event; when: string }[];
 }
 
+/** Identifies a map point: its position. */
+export const mapPointKey = ({ lat, lng }: { lat: number; lng: number }) => `${lat},${lng}`;
+
 /**
  * What the map of a tab shows: one point per distinct position, each event at the place of its row (the session it
  * shows, else its own place), and how many events have no position. An event listed several times counts once, at
@@ -396,7 +399,7 @@ export function mapPoints(content: TabContent, today: string): { points: MapPoin
       unlocated++;
       continue;
     }
-    const key = `${lat},${lng}`;
+    const key = mapPointKey({ lat, lng });
     const point = points.get(key) ?? { lat, lng, location, events: [] };
     point.events.push({ event, when: formatKicker(event, today, from) });
     points.set(key, point);

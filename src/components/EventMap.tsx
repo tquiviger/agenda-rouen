@@ -12,7 +12,7 @@ import {
   type GeoJSONSourceSpecification,
 } from "maplibre-gl";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { MapPoint } from "@/lib/agenda";
+import { mapPointKey, type MapPoint } from "@/lib/agenda";
 import type { Event } from "@/lib/types";
 
 // Loaded by MapLibre from its own URL at runtime: the bundler only sees it through this reference.
@@ -24,6 +24,7 @@ const ROUEN: [number, number] = [1.0993, 49.4431];
 const MAX_FIT_ZOOM = 15;
 /** About 70 km around Rouen: a source's misplaced point (a namesake commune far away) is shown but not framed. */
 const FRAME_AREA = { south: 48.8, north: 50.1, west: 0, east: 2.2 };
+// MapLibre paints need literal colours: keep in step with --accent and --accent-ink in globals.css.
 const ACCENT = "#d7ff3b";
 const ACCENT_INK = "#0d0d0f";
 const FONT = ["Noto Sans Bold"];
@@ -37,6 +38,8 @@ const LOCALE = {
 };
 
 interface Props {
+  /** Size and frame of the map, shared with the placeholder shown while this module loads. */
+  className: string;
   points: MapPoint[];
   onOpen: (event: Event) => void;
 }
@@ -51,7 +54,6 @@ const noWebGl = () => {
   return !webGl;
 };
 
-const pointKey = (p: MapPoint) => `${p.lat},${p.lng}`;
 
 function toGeoJson(points: MapPoint[]) {
   return {
@@ -142,7 +144,7 @@ function addEventLayers(map: MapLibreMap) {
 }
 
 /** The events of the tab on a map. Loaded on demand (next/dynamic): MapLibre stays out of the page's initial bundle. */
-export default function EventMap({ points, onOpen }: Props) {
+export default function EventMap({ className, points, onOpen }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -151,13 +153,13 @@ export default function EventMap({ points, onOpen }: Props) {
   // Points last framed: the map is reframed when the set of places changes, not on each clock tick.
   const framedRef = useRef<string | null>(null);
 
-  const selected = points.find((p) => pointKey(p) === selectedKey) ?? null;
+  const selected = points.find((p) => mapPointKey(p) === selectedKey) ?? null;
 
   const selectPoint = useEffectEvent((index: number) => {
     const point = points[index];
     if (!point) return;
     if (point.events.length === 1) onOpen(point.events[0].event);
-    else setSelectedKey(pointKey(point));
+    else setSelectedKey(mapPointKey(point));
   });
 
   useEffect(() => {
@@ -173,17 +175,27 @@ export default function EventMap({ points, onOpen }: Props) {
     mapRef.current = map;
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
-    map.on("load", () => setLoaded(true));
-    // Only a style that never loaded is fatal: a tile in error leaves a gap, and MapLibre asks for it again.
+    // Only errors before the first load are fatal (the style); a tile in error later leaves a gap MapLibre retries.
+    // Not `isStyleLoaded()`: it is also false while tiles load.
+    let ready = false;
+    map.on("load", () => {
+      ready = true;
+      setLoaded(true);
+    });
     map.on("error", () => {
-      if (!map.isStyleLoaded()) setFailed(true);
+      if (!ready) setFailed(true);
     });
 
     map.on("click", "clusters", async (e) => {
       const feature = e.features?.[0];
       const clusterId = feature?.properties?.cluster_id;
       if (clusterId === undefined || feature?.geometry.type !== "Point") return;
-      const zoom = await map.getSource<GeoJSONSource>("events")!.getClusterExpansionZoom(clusterId);
+      const zoom = await map
+        .getSource<GeoJSONSource>("events")
+        ?.getClusterExpansionZoom(clusterId)
+        .catch(() => undefined);
+      // The map may have been removed while waiting (view or tab changed).
+      if (zoom === undefined || mapRef.current !== map) return;
       map.easeTo({ center: feature.geometry.coordinates as [number, number], zoom });
     });
     map.on("click", "points", (e) => {
@@ -219,7 +231,7 @@ export default function EventMap({ points, onOpen }: Props) {
       },
       () => addEventLayers(map),
     );
-    const framed = points.map(pointKey).join("|");
+    const framed = points.map(mapPointKey).join("|");
     if (framed !== framedRef.current) {
       frame(map, points, framedRef.current !== null);
       framedRef.current = framed;
@@ -227,7 +239,7 @@ export default function EventMap({ points, onOpen }: Props) {
   }, [points, loaded]);
 
   return (
-    <div className="relative mt-5 h-[calc(100dvh-16rem)] min-h-80 overflow-hidden rounded-3xl border border-line bg-surface">
+    <div className={`relative overflow-hidden ${className}`}>
       <div ref={container} className="size-full" />
 
       {failed && (

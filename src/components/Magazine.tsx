@@ -28,10 +28,12 @@ import { useNow } from "@/lib/use-now";
 import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState, type View } from "@/lib/url-state";
 import { currentSavedIds, toggleSavedEvent, useSaved } from "@/lib/use-saved";
 
+const MAP_BOX = "mt-5 h-[calc(100dvh-16rem)] min-h-80 rounded-3xl border border-line bg-surface";
+
 // MapLibre weighs more than the rest of the page: it is fetched only when the map opens.
 const EventMap = dynamic(() => import("@/components/EventMap"), {
   ssr: false,
-  loading: () => <div className="mt-5 h-[calc(100dvh-16rem)] min-h-80 animate-pulse rounded-3xl border border-line bg-surface" />,
+  loading: () => <div className={`animate-pulse ${MAP_BOX}`} />,
 });
 
 const PAGE_SIZE = 20;
@@ -142,8 +144,8 @@ export default function Magazine({ events, buildDay }: Props) {
     () => buildTab(events, tab, filters, today, time, listedIds),
     [events, tab, filters, today, time, listedIds],
   );
-  const map = view === "map";
-  const points = useMemo(() => (map ? mapPoints(content, today) : null), [map, content, today]);
+  const showMap = view === "map";
+  const mapData = useMemo(() => (showMap ? mapPoints(content, today) : null), [showMap, content, today]);
   const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
@@ -211,7 +213,7 @@ export default function Magazine({ events, buildDay }: Props) {
   };
 
   const toggleView = () => {
-    setView(map ? "list" : "map");
+    setView(showMap ? "list" : "map");
     setUrlQuery(query);
   };
 
@@ -295,11 +297,11 @@ export default function Magazine({ events, buildDay }: Props) {
               <button
                 type="button"
                 onClick={toggleView}
-                aria-label={map ? "Afficher la liste" : "Afficher la carte"}
+                aria-label={showMap ? "Afficher la liste" : "Afficher la carte"}
                 className={chipClass("border-line text-ink hover:border-ink-3") + " inline-flex items-center gap-1.5"}
               >
-                {map ? <List className="size-4" aria-hidden /> : <MapIcon className="size-4" aria-hidden />}
-                {map ? "Liste" : "Carte"}
+                {showMap ? <List className="size-4" aria-hidden /> : <MapIcon className="size-4" aria-hidden />}
+                {showMap ? "Liste" : "Carte"}
               </button>
               <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
             </>
@@ -354,7 +356,7 @@ export default function Magazine({ events, buildDay }: Props) {
             {filtered && (
               <button
                 type="button"
-                onClick={() => applyUrlState({ ...DEFAULT_URL_STATE, tab })}
+                onClick={() => applyUrlState({ ...DEFAULT_URL_STATE, tab, view })}
                 className="h-11 rounded-full bg-accent px-5 text-sm font-extrabold text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Réinitialiser les filtres
@@ -363,62 +365,67 @@ export default function Magazine({ events, buildDay }: Props) {
           </div>
         )}
 
-        {points && hasContent && (
+        {mapData && hasContent && (
           <>
-            <EventMap points={points.points} onOpen={openEvent} />
-            {points.unlocated > 0 && (
+            <EventMap className={MAP_BOX} points={mapData.points} onOpen={openEvent} />
+            {mapData.unlocated > 0 && (
               <p className="mt-3 text-sm text-ink-3">
-                {points.unlocated === 1
+                {mapData.unlocated === 1
                   ? "1 événement sans position n'est pas sur la carte."
-                  : `${points.unlocated} événements sans position ne sont pas sur la carte.`}
+                  : `${mapData.unlocated} événements sans position ne sont pas sur la carte.`}
               </p>
             )}
           </>
         )}
 
-        {hero && !map && (
-          <div className="mt-5 sm:mt-8">
-            <HeroCard key={hero.id} event={hero} today={today} from={content.featuredFrom} {...cardProps(hero)} />
-          </div>
-        )}
+        {!showMap && (
+          <>
+            {hero && (
+              <div className="mt-5 sm:mt-8">
+                <HeroCard key={hero.id} event={hero} today={today} from={content.featuredFrom} {...cardProps(hero)} />
+              </div>
+            )}
 
-        {carousel.length > 0 && !map && (
-          <section aria-labelledby="next-title" className="mt-9">
-            <h2 id="next-title" className="headline mb-3 text-lg tracking-wider sm:text-xl">
-              À suivre
-            </h2>
-            <div className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-8 sm:scroll-px-8 sm:gap-5 sm:px-8">
-              {carousel.map((event) => (
-                <CarouselCard key={event.id} event={event} today={today} from={content.featuredFrom} {...cardProps(event)} />
-              ))}
-            </div>
-          </section>
-        )}
+            {carousel.length > 0 && (
+              <section aria-labelledby="next-title" className="mt-9">
+                <h2 id="next-title" className="headline mb-3 text-lg tracking-wider sm:text-xl">
+                  À suivre
+                </h2>
+                <div className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-8 sm:scroll-px-8 sm:gap-5 sm:px-8">
+                  {carousel.map((event) => (
+                    <CarouselCard key={event.id} event={event} today={today} from={content.featuredFrom} {...cardProps(event)} />
+                  ))}
+                </div>
+              </section>
+            )}
 
-        {!map && visible.sections.map((section) => (
-          <section key={section.id} aria-labelledby={`section-${section.id}`} className="mt-9">
-            <h2 id={`section-${section.id}`} className="headline text-lg tracking-wider sm:text-xl">
-              {section.title}
-            </h2>
-            <ul className="grid lg:grid-cols-2 lg:gap-x-10">
-              {section.events.map((event) => (
-                <EventRow key={event.id} event={event} today={today} from={section.from} {...cardProps(event)} />
-              ))}
-            </ul>
-          </section>
-        ))}
+            {visible.sections.map((section) => (
+              <section key={section.id} aria-labelledby={`section-${section.id}`} className="mt-9">
+                <h2 id={`section-${section.id}`} className="headline text-lg tracking-wider sm:text-xl">
+                  {section.title}
+                </h2>
+                <ul className="grid lg:grid-cols-2 lg:gap-x-10">
+                  {section.events.map((event) => (
+                    <EventRow key={event.id} event={event} today={today} from={section.from} {...cardProps(event)} />
+                  ))}
+                </ul>
+              </section>
+            ))}
 
-        {visible.hidden > 0 && !map && (
-          <div className="mt-8 flex justify-center">
-            <button
-              type="button"
-              onClick={() => setPaging({ key: filterKey, limit: limit + PAGE_SIZE })}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              Afficher plus <span className="font-normal text-ink-3">({visible.hidden})</span>
-              <ChevronDown className="size-4" aria-hidden />
-            </button>
-          </div>
+            {visible.hidden > 0 && (
+              <div className="mt-8 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setPaging({ key: filterKey, limit: limit + PAGE_SIZE })}
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  Afficher plus <span className="font-normal text-ink-3">({visible.hidden})</span>
+                  <ChevronDown className="size-4" aria-hidden />
+                </button>
+              </div>
+            )}
+
+          </>
         )}
 
         {tab !== "upcoming" && !savedTab && upcoming.lastDay && (
