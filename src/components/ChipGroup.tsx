@@ -17,10 +17,12 @@ interface Props<T> {
   /** Tabs only: id prefix for the tabs, and the id of the panel they control. */
   idPrefix?: string;
   panelId?: string;
+  /** Chips only: shown first in the scrollable row, outside the radio group (e.g. a toggle). */
+  leading?: ReactNode;
 }
 
 /** One tab stop, arrow keys move the selection (WAI-ARIA tabs / radio group pattern). */
-export default function ChipGroup<T>({ label, options, value, onChange, variant, idPrefix, panelId }: Props<T>) {
+export default function ChipGroup<T>({ label, options, value, onChange, variant, idPrefix, panelId, leading }: Props<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
   const tabs = variant === "tabs";
@@ -37,16 +39,12 @@ export default function ChipGroup<T>({ label, options, value, onChange, variant,
     refs.current[next]?.focus();
   };
 
-  return (
+  const group = (
     <div
       role={tabs ? "tablist" : "radiogroup"}
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={
-        tabs
-          ? "grid grid-cols-4 gap-1 rounded-full bg-surface p-1 sm:inline-grid sm:min-w-[32rem]"
-          : "scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 sm:-mx-8 sm:px-8"
-      }
+      className={tabs ? "grid grid-cols-4 gap-1 rounded-full bg-surface p-1 sm:inline-grid sm:min-w-[32rem]" : "flex gap-2"}
     >
       {options.map((option, i) => {
         const selected = i === selectedIndex;
@@ -78,6 +76,14 @@ export default function ChipGroup<T>({ label, options, value, onChange, variant,
           </button>
         );
       })}
+    </div>
+  );
+
+  if (tabs) return group;
+  return (
+    <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 sm:-mx-8 sm:px-8">
+      {leading}
+      {group}
     </div>
   );
 }

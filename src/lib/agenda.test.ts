@@ -19,12 +19,13 @@ import {
   withHeroFirst,
   visibleEvents,
   weekendRange,
+  type Tab,
 } from "./agenda";
 import type { Event, Session } from "./types";
 
 // 2026-12-09 is a Wednesday
 const TODAY = "2026-12-09";
-const NO_FILTER = { category: null, query: "" };
+const NO_FILTER = { category: null, query: "", free: false };
 
 let seq = 0;
 function event(overrides: Partial<Event> = {}): Event {
@@ -69,8 +70,19 @@ describe("visibleEvents", () => {
     const opera = event({ title: "Gala", location: "Opéra de Rouen" });
     const all = [ended, theatre, opera];
     expect(titles(visibleEvents(all, NO_FILTER, TODAY))).toEqual(["Théâtre de l'Écho", "Gala"]);
-    expect(titles(visibleEvents(all, { category: "spectacles", query: "" }, TODAY))).toEqual(["Théâtre de l'Écho"]);
-    expect(titles(visibleEvents(all, { category: null, query: "OPERA" }, TODAY))).toEqual(["Gala"]);
+    expect(titles(visibleEvents(all, { ...NO_FILTER, category: "spectacles" as const }, TODAY))).toEqual(["Théâtre de l'Écho"]);
+    expect(titles(visibleEvents(all, { ...NO_FILTER, query: "OPERA" }, TODAY))).toEqual(["Gala"]);
+  });
+
+  it("keeps only events known to be free, combined with category and search", () => {
+    const free = event({ title: "Concert gratuit", free: true });
+    const priced = event({ title: "Concert payant", free: false });
+    const unknown = event({ title: "Concert" });
+    const freeShow = event({ title: "Spectacle", category: "spectacles", free: true });
+    const all = [free, priced, unknown, freeShow];
+    expect(titles(visibleEvents(all, { ...NO_FILTER, free: true }, TODAY))).toEqual(["Concert gratuit", "Spectacle"]);
+    expect(titles(visibleEvents(all, { ...NO_FILTER, free: true, category: "musique" }, TODAY))).toEqual(["Concert gratuit"]);
+    expect(titles(visibleEvents(all, { ...NO_FILTER, free: true, query: "spect" }, TODAY))).toEqual(["Spectacle"]);
   });
 
   it("finds a series by the place of any of its sessions", () => {
@@ -84,7 +96,7 @@ describe("visibleEvents", () => {
         { date: "2026-12-17", start: "15:45", end: "16:30", location: "Bibliothèque Amélie-Bosquet", address: "21, rue des Capucins, 76000 Rouen" },
       ],
     });
-    expect(titles(visibleEvents([declics], { category: null, query: "amelie" }, TODAY))).toEqual(["Déclics"]);
+    expect(titles(visibleEvents([declics], { ...NO_FILTER, query: "amelie" }, TODAY))).toEqual(["Déclics"]);
   });
 });
 
@@ -151,9 +163,26 @@ describe("buildTab", () => {
     expect(tab.sections[0].events).toHaveLength(2);
   });
 
+  it("applies the free filter to every tab", () => {
+    const free = { free: true };
+    const today = event({ title: "Aujourd'hui gratuit", ...free });
+    const weekend = event({ title: "Week-end gratuit", date_start: "2026-12-12", ...free });
+    const later = event({ title: "Plus tard gratuit", date_start: "2026-12-16", ...free });
+    const expo = event({ title: "Expo gratuite", date_start: "2026-11-01", date_end: "2027-01-31", ...free });
+    const events = [...all, today, weekend, later, expo];
+    const shown = (tab: Tab) => {
+      const content = buildTab(events, tab, { ...NO_FILTER, free: true }, TODAY);
+      return titles([...content.featured, ...content.sections.flatMap((s) => s.events)]);
+    };
+    expect(shown("today")).toEqual(["Aujourd'hui gratuit", "Week-end gratuit"]);
+    expect(shown("weekend")).toEqual(["Week-end gratuit", "Aujourd'hui gratuit"]);
+    expect(shown("upcoming")).toEqual(["Plus tard gratuit"]);
+    expect(shown("ongoing")).toEqual(["Expo gratuite"]);
+  });
+
   it("applies the category filter to every tab", () => {
     const sport = event({ title: "Match", category: "sport", date_start: "2026-12-12" });
-    const tab = buildTab([...all, sport], "weekend", { category: "sport", query: "" }, TODAY);
+    const tab = buildTab([...all, sport], "weekend", { ...NO_FILTER, category: "sport" as const }, TODAY);
     expect(titles(tab.featured)).toEqual(["Match"]);
     expect(tab.sections).toEqual([]);
   });
