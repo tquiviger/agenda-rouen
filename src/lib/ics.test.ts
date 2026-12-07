@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIcs } from "./ics";
+import { buildCalendar, buildIcs } from "./ics";
 import type { Event, Session } from "./types";
 
 const NOW = new Date("2026-12-09T10:00:00Z");
@@ -193,5 +193,38 @@ describe("buildIcs", () => {
       expect(ics).toContain("DTSTART;VALUE=DATE:20261201");
       expect(ics).toContain("DTEND;VALUE=DATE:20261220");
     });
+  });
+});
+
+describe("buildCalendar", () => {
+  const sessions: Event = {
+    ...base,
+    id: "ses1",
+    title: "Atelier",
+    date_start: "2026-12-01",
+    date_end: "2026-12-19",
+    time: "",
+    continuous: false,
+    sessions: [
+      { date: "2026-12-05", start: "15:00", end: "16:00" },
+      { date: "2026-12-10", start: "15:00", end: "16:00" },
+    ],
+  };
+
+  it("writes one calendar with one entry per event, sessions as their next session", () => {
+    const ics = buildCalendar([base, sessions], NOW);
+    expect(ics.match(/BEGIN:VCALENDAR/g)).toHaveLength(1);
+    expect(ics.match(/END:VCALENDAR/g)).toHaveLength(1);
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(ics).toContain("UID:abc123@agenda-rouen");
+    expect(ics).toContain("UID:ses1-20261210@agenda-rouen");
+    expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
+    expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  });
+
+  it("writes each entry as the single-event export does", () => {
+    const entry = (ics: string) => ics.slice(ics.indexOf("BEGIN:VEVENT"), ics.indexOf("END:VEVENT"));
+    expect(buildCalendar([sessions], NOW)).toBe(buildIcs(sessions, NOW));
+    expect(buildCalendar([base, sessions], NOW)).toContain(entry(buildIcs(sessions, NOW)));
   });
 });

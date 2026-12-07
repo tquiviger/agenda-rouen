@@ -113,7 +113,7 @@ function rangeStart(event: Event, now: Date): string {
  * events with a valid time get a 2-hour slot. Slots are written in UTC so no VTIMEZONE block is needed.
  * Everything else is an all-day event (DTEND is exclusive).
  */
-export function buildIcs(event: Event, now: Date = new Date()): string {
+function vevent(event: Event, now: Date): string[] {
   const end = event.date_end ?? event.date_start;
   const slot = event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null;
   const { uid, dates, place } = nextSessionExport(event, now) ?? {
@@ -123,11 +123,7 @@ export function buildIcs(event: Event, now: Date = new Date()): string {
   };
 
   const location = [place.location, place.address].filter(Boolean).join(", ");
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Agenda Rouen//FR",
-    "CALSCALE:GREGORIAN",
+  return [
     "BEGIN:VEVENT",
     `UID:${uid}@agenda-rouen`,
     `DTSTAMP:${compactUtc(now)}`,
@@ -137,8 +133,20 @@ export function buildIcs(event: Event, now: Date = new Date()): string {
     event.description && `DESCRIPTION:${escapeText(event.description)}`,
     event.urls[0] && `URL:${event.urls[0]}`,
     "END:VEVENT",
-    "END:VCALENDAR",
   ].filter(Boolean) as string[];
+}
 
+/** One calendar with an entry per event, each written as `buildIcs` writes it alone. */
+export function buildCalendar(events: Event[], now: Date = new Date()): string {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Agenda Rouen//FR",
+    "CALSCALE:GREGORIAN",
+    ...events.flatMap((e) => vevent(e, now)),
+    "END:VCALENDAR",
+  ];
   return lines.map(fold).join("\r\n") + "\r\n";
 }
+
+export const buildIcs = (event: Event, now: Date = new Date()): string => buildCalendar([event], now);
