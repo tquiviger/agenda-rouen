@@ -25,6 +25,7 @@ export function productionBaseline(url: string, fetchImpl: typeof fetch = fetch)
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const { sources } = (await res.json()) as { sources?: unknown };
       if (!isCounts(sources)) throw new Error("no valid `sources` field");
+      if (!Object.keys(sources).length) throw new Error("empty `sources` field");
       return sources;
     } catch (err) {
       console.warn(`Production counts unavailable at ${url} (${String(err)}): source volume guard skipped`);
@@ -40,4 +41,12 @@ function isCounts(value: unknown): value is SourceCounts {
     !Array.isArray(value) &&
     Object.values(value).every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0)
   );
+}
+
+/** ALLOW_SOURCE_DROP: "1" or "true" in any case. A typo warns rather than silently keeping the guard on. */
+export function allowSourceDrop(value: string | undefined): boolean {
+  const normalized = value?.trim().toLowerCase() ?? "";
+  if (normalized === "1" || normalized === "true") return true;
+  if (normalized) console.warn(`ALLOW_SOURCE_DROP=${JSON.stringify(value)} ignored: use 1 or true`);
+  return false;
 }
