@@ -4,6 +4,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { geminiClassifier } from "../src/pipeline/gemini";
+import { localImageCopier } from "../src/pipeline/images";
 import { runPipeline } from "../src/pipeline/run";
 import { jdsSource } from "../src/pipeline/sources/jds";
 import { openAgendaSources } from "../src/pipeline/sources/openagenda";
@@ -29,8 +30,11 @@ async function main(): Promise<void> {
   const sources = [...openAgendaSources(), jdsSource];
   const classifier = geminiKey ? geminiClassifier(geminiKey, process.env.GEMINI_MODEL || undefined) : null;
 
+  // Vercel restores .next/cache before each build, and `next build` leaves it in place.
+  const copyImages = localImageCopier({ publicDir: "public", cacheDir: ".next/cache/event-images" });
+
   const started = Date.now();
-  const { file, skipped } = await runPipeline(sources, classifier);
+  const { file, skipped } = await runPipeline(sources, classifier, copyImages);
 
   await mkdir("data", { recursive: true });
   await writeFile(DATA_FILE, JSON.stringify(file));

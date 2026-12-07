@@ -1,38 +1,37 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
-import { isOptimizable } from "@/lib/image-hosts";
+import { preload } from "react-dom";
+import { IMAGE_WIDTHS, imagePath, imageSrcSet } from "@/lib/images";
 import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
 interface Props {
   event: Event;
+  /** `sizes` attribute: the browser picks the 320 or 1200 variant from it. */
+  sizes: string;
   className?: string;
+  /** For the LCP image: fetched first instead of lazily. */
   priority?: boolean;
-  /** Load the ~200px variant (list thumbnails). */
-  thumb?: boolean;
   /** Show the category name on the placeholder (large images only). */
   showLabel?: boolean;
-  /** Route through the Next.js optimizer; the parent must be `relative` and sized. Use for the LCP image only. */
-  optimized?: { sizes: string };
 }
 
-/**
- * Remote images change daily, so most are plain <img>: optimizing hundreds of images seen once would
- * burn the Vercel optimizer quota. Only the hero (a handful a day) is optimized, as it is the LCP.
- */
-export default function EventImage({
-  event,
-  className = "",
-  priority = false,
-  thumb = false,
-  showLabel = false,
-  optimized,
-}: Props) {
+/** Images were copied and encoded at build (src/pipeline/images.ts), so there is no optimizer in front of them. */
+export default function EventImage({ event, sizes, className = "", priority = false, showLabel = false }: Props) {
   const [failed, setFailed] = useState(false);
-  const src = thumb ? event.thumb_url || event.image_url : event.image_url;
 
-  if (!src || failed) {
+  if (priority && event.image) {
+    // <link> in <head>, so the LCP image starts before the parser reaches it.
+    preload(imagePath(event.image, IMAGE_WIDTHS[0], "avif"), {
+      as: "image",
+      type: "image/avif",
+      imageSrcSet: imageSrcSet(event.image, "avif"),
+      imageSizes: sizes,
+      fetchPriority: "high",
+    });
+  }
+
+  if (!event.image || failed) {
     return (
       <div className={`flex items-end overflow-hidden bg-surface-2 ${className}`} aria-hidden>
         {showLabel && <span className="headline p-4 text-3xl text-accent">{CATEGORY_LABELS[event.category]}</span>}
@@ -40,32 +39,20 @@ export default function EventImage({
     );
   }
 
-  if (optimized && isOptimizable(src)) {
-    return (
-      <Image
-        src={src}
+  return (
+    <picture className="contents">
+      <source type="image/avif" srcSet={imageSrcSet(event.image, "avif")} sizes={sizes} />
+      <img
+        src={imagePath(event.image, IMAGE_WIDTHS[0], "webp")}
+        srcSet={imageSrcSet(event.image, "webp")}
+        sizes={sizes}
         alt=""
-        fill
-        sizes={optimized.sizes}
-        priority={priority}
-        referrerPolicy="no-referrer"
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
+        decoding="async"
         onError={() => setFailed(true)}
         className={`bg-surface-2 object-cover ${className}`}
       />
-    );
-  }
-
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- see component comment
-    <img
-      src={src}
-      alt=""
-      loading={priority ? "eager" : "lazy"}
-      fetchPriority={priority ? "high" : "auto"}
-      decoding="async"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className={`bg-surface-2 object-cover ${className}`}
-    />
+    </picture>
   );
 }

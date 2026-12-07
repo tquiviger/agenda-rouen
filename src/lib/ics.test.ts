@@ -15,8 +15,7 @@ const base: Event = {
   address: "Quai Jean de Béthencourt, Rouen",
   category: "musique",
   urls: ["https://example.com/e"],
-  image_url: "",
-  thumb_url: "",
+  image: "",
   sources: ["jds"],
 };
 

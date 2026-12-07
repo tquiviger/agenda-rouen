@@ -43,8 +43,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Optimized hero images change daily: leave them to the HTTP cache instead of caching forever.
-  if (url.pathname.startsWith("/_next/image")) {
+  // Event images change daily: leave them to the HTTP cache instead of piling up in this one.
+  if (url.pathname.startsWith("/img/")) {
     return;
   }
 

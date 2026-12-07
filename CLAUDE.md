@@ -6,8 +6,8 @@ Personal project. Leopia engineering guidelines do not apply here.
 
 ```bash
 npm install
-npm run data        # run the pipeline live, writes data/events.json (needs network; GEMINI_API_KEY from .env)
-npm run dev         # dev server, requires data/events.json
+npm run data        # run the pipeline live, writes data/events.json and public/img (needs network; GEMINI_API_KEY from .env)
+npm run dev         # dev server, requires data/events.json and public/img
 npm run build       # data + next build (what Vercel runs)
 npm test            # Vitest
 npm run typecheck
@@ -16,9 +16,9 @@ npm run lint
 
 ## Architecture
 
-Everything runs on Vercel, no database, no storage. Vercel Cron calls `/api/cron/refresh` daily, which POSTs the production Deploy Hook. The build runs `scripts/build-data.ts` (scrape, classify, merge) and writes `data/events.json` (gitignored). The page `src/app/page.tsx` is statically rendered from that file.
+Everything runs on Vercel, no database, no storage. Vercel Cron calls `/api/cron/refresh` daily, which POSTs the production Deploy Hook. The build runs `scripts/build-data.ts` (scrape, classify, merge, copy images) and writes `data/events.json` and `public/img/` (both gitignored). The page `src/app/page.tsx` is statically rendered from that file.
 
-Failing the build is the error-handling strategy: `runPipeline` throws `PipelineError` if any enabled source throws or returns 0 events, if Gemini fails, or if fewer than `MIN_EVENTS` remain. Vercel then keeps the previous deployment. Do not swallow source or LLM errors. The only tolerated degradations, all logged as warnings in the build output: up to 3 failed JDS day pages (`MAX_FAILED_DAYS`), and items the LLM leaves unclassified (they become "autre").
+Failing the build is the error-handling strategy: `runPipeline` throws `PipelineError` if any enabled source throws or returns 0 events, if Gemini fails, if fewer than `MIN_EVENTS` remain, or if more than half of the images cannot be copied (`MAX_FAILED_IMAGE_RATIO`). Vercel then keeps the previous deployment. Do not swallow source or LLM errors. The only tolerated degradations, all logged as warnings in the build output: up to 3 failed JDS day pages (`MAX_FAILED_DAYS`), items the LLM leaves unclassified (they become "autre"), and images that cannot be copied (the event shows the placeholder).
 
 ## Pipeline (`src/pipeline/`)
 
@@ -28,6 +28,7 @@ Failing the build is the error-handling strategy: `runPipeline` throws `Pipeline
 - `classify.ts`: source overrides, then static raw-category mapping (null drops the event), then the LLM for unknown categories and for events without a category (by title, batches of 100).
 - `gemini.ts`: `@google/genai`, items sent and answered by index (`{"0": …}`), retries only on 429/5xx/network, 60 s timeout. Default model `gemini-3.5-flash-lite` (newer flash models were overloaded); `GEMINI_MODEL` overrides it.
 - `merge.ts`: dedup by normalized title (accents, punctuation, years ignored), then same single day, or overlapping ranges sharing a start or an end with compatible locations. A group is dropped only if all its entries have a dropped category. Merges urls/sources/images, keeps the earliest start. The id (used as ICS UID) hashes title + end day + location, so it stays stable while JDS placeholder starts move.
+- `images.ts`: downloads each source image (8 in parallel) and encodes it with sharp as AVIF and WebP, 320 and 1200 px wide, never enlarged (sources top out at 700 px). Files go to `public/img/<id>-<width>.<format>`; the id hashes the source URL with the widths and formats, and the event's `image` field holds it. Encoded images are kept in `.next/cache/event-images/`, which Vercel restores between builds and `next build` leaves in place, so only new images are downloaded; entries no longer used are pruned. Names are built in `src/lib/images.ts`, shared with the UI.
 
 Shared types (`Event`, `EventsFile`, `Category`, `CATEGORIES`) live in `src/lib/types.ts`. Date helpers shared by pipeline and UI live in `src/lib/dates.ts`; all dates are `YYYY-MM-DD` strings, never `Date` objects in local time.
 
@@ -38,7 +39,7 @@ Shared types (`Event`, `EventsFile`, `Category`, `CATEGORIES`) live in `src/lib/
 - `useToday(buildDay)`: the page is prerendered at build, so "today" is the build day during hydration and the real Paris day afterwards. Never compute today during render without it (hydration mismatch).
 - Styling: Tailwind 4, dark only. Tokens in `globals.css` (`bg-bg`, `bg-surface`, `text-ink`, `text-ink-2/3`, `border-line`, `bg-accent` lime, `text-accent-ink`). Archivo variable font: the `headline` utility is the condensed uppercase display style (width axis), `label-caps` the small uppercase labels.
 - Event detail is a native `<dialog>` (`EventModal`).
-- Remote images use plain `<img>` to spare the Vercel optimizer quota, except the hero (the LCP), which goes through next/image when its host is in `src/lib/image-hosts.ts` (also feeds `images.remotePatterns`). List rows use `thumb_url`.
+- No image is loaded from a third-party host and the Next.js optimizer is off (`images.unoptimized`). `EventImage` renders a `<picture>` (AVIF source, WebP `<img>`) from the copied files; each caller passes the `sizes` its box needs. The hero (the LCP) is preloaded from `<head>` with `react-dom`'s `preload`. `/img/*` is served `immutable`, and the service worker leaves it to the HTTP cache.
 
 ## Conventions
 
