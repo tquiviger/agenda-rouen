@@ -40,7 +40,8 @@ export interface TabContent {
 }
 
 const unique = <T,>(values: T[]) => [...new Set(values)];
-const endOf = (e: Event) => e.date_end ?? e.date_start;
+/** Last day of an event. */
+export const endOf = (e: Event) => e.date_end ?? e.date_start;
 const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /** 0 = Sunday ... 6 = Saturday */
@@ -236,22 +237,22 @@ export function withHeroFirst(list: Event[], preferred?: (e: Event) => boolean):
   return [list[pick], ...list.slice(0, pick), ...list.slice(pick + 1)];
 }
 
-/** Kept events ("Mes sorties") not over yet, by date. Ids missing from `events` are ignored. */
+/** Saved events ("Mes sorties") not over yet, by date. Ids missing from `events` are ignored. */
 export function savedEvents(events: Event[], ids: ReadonlySet<string>, filters: Filters, today: string, time = ""): Event[] {
   return visibleEvents(events.filter((e) => ids.has(e.id)), filters, today, time).sort(byDate(today));
 }
 
-/** `time` is now in Paris ("HH:MM"): what is already over today is left out. `saved`: ids kept in "Mes sorties". */
+/** `time` is now in Paris ("HH:MM"): what is already over today is left out. `savedIds`: ids saved in "Mes sorties". */
 export function buildTab(
   events: Event[],
   tab: Tab,
   filters: Filters,
   today: string,
   time = "",
-  saved: ReadonlySet<string> = new Set(),
+  savedIds: ReadonlySet<string> = new Set(),
 ): TabContent {
   if (tab === "saved") {
-    const list = savedEvents(events, saved, filters, today, time);
+    const list = savedEvents(events, savedIds, filters, today, time);
     const sections = list.length ? [{ id: "saved", title: "Mes sorties", events: list, from: today }] : [];
     return { featured: [], featuredFrom: today, sections, total: list.length };
   }

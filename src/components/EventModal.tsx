@@ -3,6 +3,7 @@
 import { CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, Star, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import EventImage from "@/components/EventImage";
+import { starClass } from "@/components/SaveButton";
 import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
 import { downloadIcs, slugify } from "@/lib/download";
 import { buildIcs } from "@/lib/ics";
@@ -13,7 +14,6 @@ interface Props {
   open: boolean;
   today: string;
   onClose: () => void;
-  /** Kept in "Mes sorties". */
   saved: boolean;
   onToggleSave: (event: Event) => void;
 }
@@ -155,7 +155,7 @@ function EventDetails({ event, today, onClose, saved, onToggleSave }: Omit<Props
             <ActionButton
               onClick={() => onToggleSave(event)}
               pressed={saved}
-              icon={<Star className={`size-5 ${saved ? "fill-accent text-accent" : ""}`} aria-hidden />}
+              icon={<Star className={starClass(saved)} aria-hidden />}
             >
               Garder
             </ActionButton>

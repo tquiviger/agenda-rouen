@@ -54,7 +54,7 @@ export default function Magazine({ events, buildDay }: Props) {
 
   const saved = useSaved(events, today);
   const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
-  // Every kept event still ahead, whatever the filters: the tab count and the export.
+  // Every saved event still ahead, whatever the filters: the tab count and the export.
   const allSaved = useMemo(() => savedEvents(events, savedIds, NO_FILTERS, today, time), [events, savedIds, today, time]);
 
   const filters = useMemo(() => ({ category, query: deferredQuery, free }), [category, deferredQuery, free]);
@@ -73,6 +73,7 @@ export default function Magazine({ events, buildDay }: Props) {
   const limit = paging.key === filterKey ? paging.limit : PAGE_SIZE;
   const visible = limitSections(content.sections, limit);
   const [hero, ...carousel] = content.featured;
+  const savedTab = tab === "saved";
 
   const tabOptions: ChipOption<Tab>[] = [
     ...TABS,
@@ -81,7 +82,7 @@ export default function Magazine({ events, buildDay }: Props) {
       narrow: true,
       label: (
         <>
-          <Star className={`size-4 ${tab === "saved" ? "fill-current" : ""}`} aria-hidden />
+          <Star className={`size-4 ${savedTab ? "fill-current" : ""}`} aria-hidden />
           <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Mes sorties</span>
           {allSaved.length > 0 && <span className="tabular-nums">{allSaved.length}</span>}
         </>
@@ -168,7 +169,7 @@ export default function Magazine({ events, buildDay }: Props) {
           </p>
         )}
 
-        {tab === "saved" && allSaved.length > 0 && (
+        {savedTab && allSaved.length > 0 && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-3">
               {allSaved.length} sortie{allSaved.length > 1 ? "s" : ""} gardée{allSaved.length > 1 ? "s" : ""} sur cet appareil
@@ -184,11 +185,11 @@ export default function Magazine({ events, buildDay }: Props) {
           </div>
         )}
 
-        {!hero && hasContent && tab !== "saved" && (
+        {!hero && hasContent && !savedTab && (
           <p className="mt-6 text-ink-2">{emptyLabel}.</p>
         )}
 
-        {!hasContent && tab === "saved" && allSaved.length === 0 && (
+        {!hasContent && savedTab && allSaved.length === 0 && (
           <div className="flex flex-col items-start gap-3 py-14">
             <p className="headline max-w-md text-3xl">Aucune sortie gardée</p>
             <p className="max-w-md text-ink-2">
@@ -197,7 +198,7 @@ export default function Magazine({ events, buildDay }: Props) {
           </div>
         )}
 
-        {!hasContent && (tab !== "saved" || allSaved.length > 0) && (
+        {!hasContent && (!savedTab || allSaved.length > 0) && (
           <div className="flex flex-col items-start gap-4 py-14">
             <p className="headline max-w-md text-3xl">{emptyLabel}</p>
             {filtered && (
@@ -261,7 +262,7 @@ export default function Magazine({ events, buildDay }: Props) {
           </div>
         )}
 
-        {tab !== "upcoming" && tab !== "saved" && upcoming.lastDay && (
+        {tab !== "upcoming" && !savedTab && upcoming.lastDay && (
           <button
             type="button"
             onClick={() => {

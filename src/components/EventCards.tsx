@@ -18,7 +18,6 @@ interface Props {
   /** First day of the list the card is in: earlier-starting events are dated from it. */
   from: string;
   onOpen: (event: Event) => void;
-  /** Kept in "Mes sorties". */
   saved: boolean;
   onToggleSave: (event: Event) => void;
 }

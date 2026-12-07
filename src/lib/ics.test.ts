@@ -197,7 +197,7 @@ describe("buildIcs", () => {
 });
 
 describe("buildCalendar", () => {
-  const sessions: Event = {
+  const atelier: Event = {
     ...base,
     id: "ses1",
     title: "Atelier",
@@ -212,7 +212,7 @@ describe("buildCalendar", () => {
   };
 
   it("writes one calendar with one entry per event, sessions as their next session", () => {
-    const ics = buildCalendar([base, sessions], NOW);
+    const ics = buildCalendar([base, atelier], NOW);
     expect(ics.match(/BEGIN:VCALENDAR/g)).toHaveLength(1);
     expect(ics.match(/END:VCALENDAR/g)).toHaveLength(1);
     expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
@@ -224,7 +224,7 @@ describe("buildCalendar", () => {
 
   it("writes each entry as the single-event export does", () => {
     const entry = (ics: string) => ics.slice(ics.indexOf("BEGIN:VEVENT"), ics.indexOf("END:VEVENT"));
-    expect(buildCalendar([sessions], NOW)).toBe(buildIcs(sessions, NOW));
-    expect(buildCalendar([base, sessions], NOW)).toContain(entry(buildIcs(sessions, NOW)));
+    expect(buildCalendar([atelier], NOW)).toBe(buildIcs(atelier, NOW));
+    expect(buildCalendar([base, atelier], NOW)).toContain(entry(buildIcs(atelier, NOW)));
   });
 });

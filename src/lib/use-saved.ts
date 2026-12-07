@@ -10,7 +10,7 @@ const EMPTY: Saved = {};
 export const toggleSavedEvent = (event: Event) => store.set(toggleSaved(store.get(), event));
 
 /**
- * Kept events ("Mes sorties"). Empty during prerender and hydration (storage is read after), then the stored list,
+ * Saved events ("Mes sorties"). Empty during prerender and hydration (storage is read after), then the stored list,
  * pruned of what is past on `today` and kept in step with other tabs.
  */
 export function useSaved(events: Event[], today: string): Saved {

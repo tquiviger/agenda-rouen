@@ -1,8 +1,9 @@
+import { endOf } from "./agenda";
 import type { Event } from "./types";
 
 /**
- * Kept events ("Mes sorties"): event id -> last day of the event when last seen. The last day lets an id
- * missing from the current build (see the id policy in CLAUDE.md) stay stored, hidden, until it is past.
+ * Saved events ("Mes sorties"): event id -> last day of the event when last seen. The last day lets an id
+ * missing from the current build (ids can change, see the id policy under `merge.ts` in CLAUDE.md) stay stored, hidden, until it is past.
  */
 export type Saved = Readonly<Record<string, string>>;
 
@@ -12,7 +13,6 @@ export const SAVED_KEY = "agenda-rouen:saved:v1";
 export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const lastDay = (e: Event) => e.date_end ?? e.date_start;
 
 export function parseSaved(raw: string | null): Saved {
   try {
@@ -25,7 +25,7 @@ export function parseSaved(raw: string | null): Saved {
 }
 
 export function toggleSaved(saved: Saved, event: Event): Saved {
-  if (!(event.id in saved)) return { ...saved, [event.id]: lastDay(event) };
+  if (!(event.id in saved)) return { ...saved, [event.id]: endOf(event) };
   return Object.fromEntries(Object.entries(saved).filter(([id]) => id !== event.id));
 }
 
@@ -34,7 +34,7 @@ export function pruneSaved(saved: Saved, events: Event[], today: string): Saved 
   const byId = new Map(events.map((e) => [e.id, e]));
   const next = Object.fromEntries(
     Object.entries(saved)
-      .map(([id, day]) => [id, byId.has(id) ? lastDay(byId.get(id)!) : day])
+      .map(([id, day]) => [id, byId.has(id) ? endOf(byId.get(id)!) : day])
       .filter(([, day]) => day >= today),
   );
   const keys = Object.keys(next);
