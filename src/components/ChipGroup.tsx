@@ -52,7 +52,7 @@ export default function ChipGroup<T>({ label, options, value, onChange, variant,
       role={tabs ? "tablist" : "radiogroup"}
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={tabs ? "flex gap-1 rounded-full bg-surface p-1 sm:inline-flex sm:min-w-[40rem]" : "flex gap-2"}
+      className={tabs ? "flex gap-0.5 rounded-full bg-surface p-1 sm:inline-flex sm:min-w-[36rem] sm:gap-1" : "flex gap-2"}
     >
       {options.map((option, i) => {
         const selected = i === selectedIndex;
@@ -73,7 +73,7 @@ export default function ChipGroup<T>({ label, options, value, onChange, variant,
             className={
               tabs
                 ? `inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:text-sm ${
-                    option.narrow ? "shrink-0 px-3.5" : "flex-1 basis-0 px-1"
+                    option.narrow ? "shrink-0 px-2.5 sm:px-3" : "min-w-0 flex-auto px-1"
                   } ${selected ? "bg-accent text-accent-ink" : "text-ink hover:bg-surface-2"}`
                 : chipClass(selected ? "border-ink bg-ink text-bg" : "")
             }
