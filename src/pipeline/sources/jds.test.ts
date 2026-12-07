@@ -92,6 +92,7 @@ describe("parseDetailPage", () => {
       location: "Tour des Archives de Rouen",
       address: "42 Rue Henri II Plantagenêt, 76100 Rouen",
       image_url: "https://www.jds.fr/medias/image/expositions-1-127052-1200-630.webp",
+      status: "EventScheduled",
     });
   });
 
@@ -104,6 +105,7 @@ describe("parseDetailPage", () => {
       address: "2 Rue du Sergent Major Tiremberg, 76300 Sotteville-lès-Rouen",
       image_url:
         "https://www.jds.fr/medias/image/d88acb5db3fc9718bcf7698d9f19083c2a1459026665dc83-1165866-1200-630.webp",
+      status: "EventScheduled",
     });
   });
 
@@ -147,6 +149,14 @@ describe("parseDetailPage", () => {
       const subtyped = cineclubDetail.replace('"@type":"Event"', `"@type":${JSON.stringify(type)}`);
       expect(parseDetailPage(subtyped)).toMatchObject({ date_start: "2026-12-08", location: "Maison Pour Tous" });
     }
+  });
+
+  it("reads the status written as a schema.org URL or as a bare name", () => {
+    const bare = cineclubDetail.replace('"eventStatus":"https:\\/\\/schema.org\\/EventScheduled"', '"eventStatus":"EventCancelled"');
+    const http = cineclubDetail.replace("https:\\/\\/schema.org\\/EventScheduled", "http:\\/\\/schema.org\\/EventPostponed");
+    expect(bare).not.toBe(cineclubDetail);
+    expect(parseDetailPage(bare)?.status).toBe("EventCancelled");
+    expect(parseDetailPage(http)?.status).toBe("EventPostponed");
   });
 
   it("fails on a page without a readable Event block", () => {
@@ -302,6 +312,47 @@ describe("jds source", () => {
     });
     expect(await source.scrape(window)).toEqual(listed);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("time budget"));
+  });
+
+  /** The real cineclub page, moved to the listed day, with only its status changed. */
+  const withStatus = (status: string, dates = { start: window.today, end: window.today }) =>
+    cineclubDetail
+      .replace("https:\\/\\/schema.org\\/EventScheduled", `https:\\/\\/schema.org\\/${status}`)
+      .replace('"startDate":"2026-12-08T20:00:00+01:00"', `"startDate":"${dates.start}T20:00:00+01:00"`)
+      .replace('"endDate":"2026-12-08"', `"endDate":"${dates.end}"`);
+
+  it("drops cancelled and postponed events and logs how many", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const [, vikings] = listed;
+    const source = createJdsSource(
+      fakeFetch({
+        [dayUrl(window.today)]: fixture,
+        ...detailsFor(fixture, expoDetail),
+        [quevilly.url]: withStatus("EventCancelled"),
+        [vikings.url]: withStatus("EventPostponed"),
+      }),
+    );
+    const events = await source.scrape(window);
+
+    expect(events.map((e) => e.url)).toEqual([marche.url, listed[3].url]);
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("dropped 2 cancelled or postponed event(s)"),
+      expect.arrayContaining([`EventCancelled: ${quevilly.url}`, `EventPostponed: ${vikings.url}`]),
+    );
+  });
+
+  it("keeps a rescheduled event at its new dates", async () => {
+    const source = createJdsSource(
+      fakeFetch({
+        [dayUrl(window.today)]: fixture,
+        ...detailsFor(fixture, expoDetail),
+        [quevilly.url]: withStatus("EventRescheduled", { start: window.today, end: "2026-12-14" }),
+      }),
+    );
+    const events = await source.scrape(window);
+
+    expect(events.find((e) => e.url === quevilly.url)).toMatchObject({ date_start: window.today, date_end: "2026-12-14" });
+    expect(events.find((e) => e.url === quevilly.url)).not.toHaveProperty("status");
   });
 
   it("gives an event the same id whether its detail page answers or not", async () => {

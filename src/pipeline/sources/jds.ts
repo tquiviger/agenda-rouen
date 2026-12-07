@@ -8,6 +8,8 @@ const CONCURRENCY = 5;
 const MAX_FAILED_DAYS = 3;
 /** Above this share of failed detail pages, the site has changed rather than hiccuped. */
 const MAX_FAILED_DETAIL_RATIO = 0.1;
+/** Rescheduled events stay: their detail page gives the new dates. */
+const DROPPED_STATUSES = new Set(["EventCancelled", "EventPostponed"]);
 /** Single pages without JSON-LD are tolerated; most pages losing it means JDS changed its markup. */
 const MAX_DETAIL_WITHOUT_EVENT_RATIO = 0.5;
 
@@ -96,7 +98,8 @@ async function completeWithDetailPages(listed: Listed[], fetchPage: FetchPage, b
   const gone: string[] = [];
   const withoutEvent: string[] = [];
   const wrongDates: string[] = [];
-  const completed = await mapWithConcurrency(listed, CONCURRENCY, async ({ event, day }) => {
+  const dropped: string[] = [];
+  const completed = await mapWithConcurrency(listed, CONCURRENCY, async ({ event, day }): Promise<RawEvent | null> => {
     if (Date.now() >= deadline) {
       outOfTime++;
       return event;
@@ -112,7 +115,12 @@ async function completeWithDetailPages(listed: Listed[], fetchPage: FetchPage, b
       (page === "gone" ? gone : withoutEvent).push(event.url);
       return event;
     }
-    const { completed, datesRejected } = applyDetail(event, day, page);
+    const { status, ...fields } = page;
+    if (status && DROPPED_STATUSES.has(status)) {
+      dropped.push(`${status}: ${event.url}`);
+      return null;
+    }
+    const { completed, datesRejected } = applyDetail(event, day, fields);
     if (datesRejected) wrongDates.push(event.url);
     return completed;
   });
@@ -131,7 +139,8 @@ async function completeWithDetailPages(listed: Listed[], fetchPage: FetchPage, b
   if (wrongDates.length) {
     console.warn(`JDS: kept the day-list dates of ${wrongDates.length} detail page(s) whose dates miss the listed day:`, wrongDates);
   }
-  return completed;
+  if (dropped.length) console.log(`JDS: dropped ${dropped.length} cancelled or postponed event(s):`, dropped);
+  return completed.filter((e): e is RawEvent => e !== null);
 }
 
 /** A gone page (404, 410) or one page without an event says nothing of the site's health. */
@@ -152,7 +161,7 @@ async function fetchDetail(url: string, fetchPage: FetchPage): Promise<DetailPag
 function applyDetail(
   listed: RawEvent,
   listedDay: string,
-  detail: JdsDetail,
+  detail: Omit<JdsDetail, "status">,
 ): { completed: RawEvent; datesRejected: boolean } {
   const completed: RawEvent = {
     ...listed,
@@ -214,7 +223,10 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
 }
 
 /** Fields a detail page gives; an absent one keeps the day-list value. */
-export type JdsDetail = Partial<Pick<RawEvent, "date_start" | "date_end" | "time" | "location" | "address" | "image_url">>;
+export type JdsDetail = Partial<Pick<RawEvent, "date_start" | "date_end" | "time" | "location" | "address" | "image_url">> & {
+  /** schema.org `eventStatus` as a bare name ("EventCancelled"), whether JDS writes it as a URL or not. */
+  status?: string;
+};
 
 interface LdEvent {
   "@type"?: unknown;
@@ -223,6 +235,7 @@ interface LdEvent {
   endDate?: string;
   location?: { name?: string; address?: { postalCode?: string; addressLocality?: string } };
   image?: string | { url?: string };
+  eventStatus?: unknown;
 }
 
 /**
@@ -266,6 +279,10 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
 
   const image = typeof ld.image === "string" ? ld.image : ld.image?.url;
   if (image) detail.image_url = image;
+  if (typeof ld.eventStatus === "string") {
+    const status = ld.eventStatus.trim().replace(/^https?:\/\/schema\.org\//i, "");
+    if (status) detail.status = status;
+  }
   return detail;
 }
 
