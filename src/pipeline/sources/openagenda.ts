@@ -1,5 +1,5 @@
 import { isContinuousBySessions } from "../../lib/continuity";
-import { isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
+import { addDays, isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
 import type { Session } from "../../lib/types";
 import { fetchJson } from "../http";
 import type { DateWindow, RawEvent, Source } from "../types";
@@ -84,11 +84,13 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
   const thumb = image?.variants?.find((v) => v.type === "thumbnail")?.filename;
   const thumbUrl = imageUrl && thumb ? image!.base + thumb : imageUrl;
 
+  const dateEnd = lastDay(raw.lastTiming);
+
   return {
     title,
     description: fr(raw.description).trim(),
     date_start: dateStart,
-    date_end: isoDatePart(raw.lastTiming?.end),
+    date_end: dateEnd,
     time: begin.includes("T") ? begin.split("T")[1].slice(0, 5) : "",
     location: loc.name ?? "",
     address,
@@ -97,11 +99,20 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
     thumb_url: thumbUrl,
     source,
     raw_category: "",
-    ...sessionFields(raw.timings ?? [], { start: dateStart, end: isoDatePart(raw.lastTiming?.end) ?? dateStart }, window),
+    ...sessionFields(raw.timings ?? [], { start: dateStart, end: dateEnd ?? dateStart }, window),
   };
 }
 
 type Timing = NonNullable<OaEvent["timings"]>[number];
+
+/** A session ending the next morning (22:00 to 02:00) still belongs to the day it starts. */
+function lastDay(timing: Timing | null | undefined): string | null {
+  const beginDay = isoDatePart(timing?.begin);
+  const endDay = isoDatePart(timing?.end);
+  if (!endDay) return beginDay;
+  const overnight = beginDay && endDay === addDays(beginDay, 1) && timing!.end!.slice(11, 16) <= timing!.begin!.slice(11, 16);
+  return overnight ? beginDay : endDay;
+}
 
 /**
  * Sessions inside the window, plus the continuity flag for events that list several timings.
@@ -114,19 +125,23 @@ function sessionFields(
   span: { start: string; end: string },
   window: DateWindow,
 ): { sessions?: Session[]; continuous?: boolean } {
-  const sessions = sessionsInWindow(timings, window);
+  const dated = timings.filter((t) => t.begin);
+  const sessions = sessionsInWindow(dated, window);
   if (sessions.length === 0) return {};
-  if (timings.length < 2) return { sessions };
+  if (dated.length < 2) return { sessions };
   return { sessions, continuous: isContinuousBySessions(span, sessions, window) };
 }
 
-/** OpenAgenda timings carry the event's local offset, so their date and time parts are Paris time. */
+/**
+ * OpenAgenda timings carry the event's local offset, so their date and time parts are Paris time.
+ * A missing end becomes "" (the UI and the calendar export fall back to a default duration).
+ * A session that started the evening before the build day is dropped: it is over when visitors read the page.
+ */
 function sessionsInWindow(timings: Timing[], window: DateWindow): Session[] {
-  const lastDay = windowLastDay(window);
+  const windowEnd = windowLastDay(window);
   return timings
-    .filter((t) => t.begin && t.end)
-    .map((t) => ({ date: t.begin!.slice(0, 10), start: t.begin!.slice(11, 16), end: t.end!.slice(11, 16) }))
-    .filter((s) => s.date >= window.today && s.date <= lastDay)
+    .map((t) => ({ date: t.begin!.slice(0, 10), start: t.begin!.slice(11, 16), end: t.end?.slice(11, 16) ?? "" }))
+    .filter((s) => s.date >= window.today && s.date <= windowEnd)
     .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 }
 

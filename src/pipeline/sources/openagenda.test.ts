@@ -56,6 +56,34 @@ describe("OpenAgenda sessions (real fixture captured on 2026-12-07)", () => {
     expect(parseOpenAgendaEvent(night, "x", WINDOW)?.sessions).toEqual([{ date: "2026-12-12", start: "22:00", end: "02:00" }]);
   });
 
+  it("keeps sessions whose timing has no end, with an empty end time", () => {
+    const noEnd = {
+      ...sessionsFixture.events.find((e) => e.title === "Sorcellerie")!,
+      timings: [{ begin: "2026-12-09T20:00:00+01:00" }, { begin: "2026-12-12T20:00:00+01:00" }],
+    };
+    const event = parseOpenAgendaEvent(noEnd, "x", WINDOW)!;
+    expect(event.sessions).toEqual([
+      { date: "2026-12-09", start: "20:00", end: "" },
+      { date: "2026-12-12", start: "20:00", end: "" },
+    ]);
+    expect(event.continuous).toBe(false);
+  });
+
+  it("ends the event on the day its last session starts when that session runs past midnight", () => {
+    const overnight = {
+      ...sessionsFixture.events.find((e) => e.title === "Sorcellerie")!,
+      firstTiming: { begin: "2026-12-07T22:00:00+01:00", end: "2026-12-08T02:00:00+01:00" },
+      lastTiming: { begin: "2026-12-14T22:00:00+01:00", end: "2026-12-15T02:00:00+01:00" },
+      timings: [
+        { begin: "2026-12-07T22:00:00+01:00", end: "2026-12-08T02:00:00+01:00" },
+        { begin: "2026-12-14T22:00:00+01:00", end: "2026-12-15T02:00:00+01:00" },
+      ],
+    };
+    const event = parseOpenAgendaEvent(overnight, "x", WINDOW)!;
+    expect(event.date_end).toBe("2026-12-14");
+    expect(event.continuous).toBe(false);
+  });
+
   it("keeps the date-range behaviour when the event lists no timings", () => {
     const noTimings = { ...sessionsFixture.events.find((e) => e.title === "Sorcellerie")!, timings: [] };
     const event = parseOpenAgendaEvent(noTimings, "x", WINDOW)!;
