@@ -11,11 +11,24 @@ Vercel Cron (04:00 UTC)
   └─> GET /api/cron/refresh ──> Deploy Hook (production)
                                    └─> build Vercel
                                          1. npm run data   scrape + classification -> data/events.json
+                                                           copie publique       -> public/events.json
                                                            copie des images     -> public/img
                                          2. next build     page statique avec les données intégrées
 ```
 
 Tout est sur Vercel. Pas de base de données, pas de stockage, pas d'API.
+
+## Données ouvertes
+
+Les données du dernier build sont publiées à `/events.json`, en accès libre (CORS ouvert). Le fichier est remplacé à chaque build, une fois par jour. Il est mis en cache 5 minutes dans le navigateur.
+
+| Champ | Contenu |
+|-------|---------|
+| `generated_at` | Date du build (ISO 8601, UTC) |
+| `sources` | Nombre d'événements bruts par source, avant dédoublonnage |
+| `events` | Événements dédoublonnés et classés (type `Event` de `src/lib/types.ts`) |
+
+Les dates sont au format `YYYY-MM-DD`, les heures en heure de Paris.
 
 Les images sont téléchargées au build et servies par le site, jamais par les sites sources. Chacune est encodée en AVIF et en WebP, en 320 et 1200 px de large. Les images déjà encodées sont conservées dans `.next/cache`, que Vercel restaure d'un build à l'autre : seules les nouvelles images sont téléchargées. Une image impossible à copier est remplacée par le visuel par défaut.
 
@@ -39,7 +52,7 @@ Prérequis : Node 24 à 26.
 ```bash
 npm install
 cp .env.example .env    # renseigner GEMINI_API_KEY
-npm run data            # scrape les sources, écrit data/events.json et public/img (environ 1 min la première fois)
+npm run data            # scrape les sources, écrit data/events.json, public/events.json et public/img (environ 1 min la première fois)
 npm run dev             # http://localhost:3000
 ```
 
@@ -47,7 +60,7 @@ Sans `GEMINI_API_KEY` en local, les événements sans catégorie connue sont cla
 
 | Commande | Rôle |
 |----------|------|
-| `npm run data` | Lance le pipeline, écrit `data/events.json` et copie les images dans `public/img` |
+| `npm run data` | Lance le pipeline, écrit `data/events.json` et sa copie publique `public/events.json`, copie les images dans `public/img` |
 | `npm run dev` | Serveur de dev (nécessite `data/events.json`) |
 | `npm run build` | `data` puis `next build`, c'est ce que lance Vercel |
 | `npm test` | Tests Vitest du pipeline |
