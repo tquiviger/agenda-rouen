@@ -6,6 +6,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { allowSourceDrop, productionBaseline, productionEventsUrl } from "../src/pipeline/baseline";
 import { geminiClassifier } from "../src/pipeline/gemini";
+import { geoplateformeGeocoder } from "../src/pipeline/geocode";
 import { localImageCopier } from "../src/pipeline/images";
 import { runPipeline } from "../src/pipeline/run";
 import { jdsSource } from "../src/pipeline/sources/jds";
@@ -34,11 +35,13 @@ async function main(): Promise<void> {
 
   // Vercel restores .next/cache before each build, and `next build` leaves it in place.
   const copyImages = localImageCopier({ publicDir: "public", cacheDir: ".next/cache/event-images" });
+  const geocode = geoplateformeGeocoder({ cacheFile: ".next/cache/geocoding.json" });
 
   const started = Date.now();
   const { file, skipped } = await runPipeline(sources, classifier, copyImages, new Date(), {
     baseline: productionBaseline(productionEventsUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL)),
     allowSourceDrop: allowSourceDrop(process.env.ALLOW_SOURCE_DROP),
+    geocode,
   });
 
   const json = JSON.stringify(file);

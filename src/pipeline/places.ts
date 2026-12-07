@@ -83,13 +83,13 @@ export const METROPOLE_COMMUNES: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** "Le Grand Quevilly" and "Le Grand-Quevilly" match. */
-const normalizeName = (name: string) =>
+export const normalizeName = (name: string): string =>
   name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 const METROPOLE_BY_NAME = new Map([...METROPOLE_COMMUNES].map(([code, name]) => [normalizeName(name), code]));
 
 /** "76 000", "76000 CEDEX 1" -> "76000"; "" when there is none. */
-const postalDigits = (postalCode: string) => /\b(\d{2}) ?(\d{3})\b/.exec(postalCode)?.slice(1).join("") ?? "";
+export const postalDigits = (postalCode: string): string => /\b(\d{2}) ?(\d{3})\b/.exec(postalCode)?.slice(1).join("") ?? "";
 
 export interface Commune {
   /** INSEE commune code. */
