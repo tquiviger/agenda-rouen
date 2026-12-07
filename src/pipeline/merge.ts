@@ -8,7 +8,8 @@ import type { MergedEvent, RawEvent } from "./types";
  * their normalized titles are equal and either both are on the same single day, or their date ranges
  * overlap, share a start or an end, and their locations do not contradict each other (two
  * "Marché de Noël" ending the same day in Rouen and Elbeuf stay apart). A single-day entry also
- * matches a non-continuous entry whose sessions include that day, when locations are compatible.
+ * matches a non-continuous entry whose sessions include that day, when locations are compatible;
+ * a group holding such an entry is joined only by matching that entry.
  *
  * A group is dropped only if every entry in it has a dropped category. The kept entry is the first
  * non-dropped one from an overridden source, else the one with the richest description.
@@ -19,18 +20,27 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
     (a, b) => priority(a) - priority(b) || b.description.length - a.description.length,
   );
 
+  // Events with sessions start the groups, so cards for different session days all join theirs.
+  const groupingOrder = [...sorted].sort((a, b) => Number(hasSessionDays(b)) - Number(hasSessionDays(a)));
+
   const groupsByTitle = new Map<string, RawEvent[][]>();
-  for (const e of sorted) {
+  for (const e of groupingOrder) {
     const title = normalize(e.title);
     const groups = groupsByTitle.get(title) ?? [];
-    const group = groups.find((g) => g.some((other) => sameEvent(e, other)));
+    // A group with sessions is joined only through them, so a city-only entry cannot chain two productions.
+    const group = groups.find((g) => {
+      const anchor = g.find(hasSessionDays);
+      return anchor ? sameEvent(e, anchor) : g.some((other) => sameEvent(e, other));
+    });
     if (group) group.push(e);
     else groups.push([e]);
     groupsByTitle.set(title, groups);
   }
 
   const events: MergedEvent[] = [];
-  for (const group of [...groupsByTitle.values()].flat()) {
+  const rank = new Map(sorted.map((e, i) => [e, i]));
+  for (const unordered of [...groupsByTitle.values()].flat()) {
+    const group = unordered.sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
     const kept = group.find((e) => categories.get(e) !== null);
     if (!kept) continue;
     events.push(toEvent(kept, group, categories.get(kept) ?? "autre"));
@@ -42,19 +52,20 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
   const withImage = [kept, ...group].find((e) => e.image_url);
   // Only OpenAgenda lists sessions: its entry gives them, whichever entry is kept for the text.
   const withSessions = [kept, ...group].find((e) => e.sessions);
+  // A card for one session day gives only its text: it must not change the id (ICS UID), place or time.
+  const identity = withSessions && isSessionDayOf(kept, withSessions) ? withSessions : kept;
   const dateStart = group.reduce((min, e) => (e.date_start < min ? e.date_start : min), kept.date_start);
   // The entry kept for its text may cover fewer days than another source (e.g. remaining sessions).
   const lastEnd = group.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(kept));
   return {
-    // A JDS card for one session day must not change the id (ICS UID) of the event with sessions.
-    id: eventId(withSessions ?? kept),
+    id: eventId(identity),
     title: kept.title,
     description: kept.description,
     date_start: dateStart,
     date_end: lastEnd === dateStart ? kept.date_end : lastEnd,
-    time: kept.time,
-    location: kept.location,
-    address: kept.address,
+    time: identity.time,
+    location: identity.location,
+    address: identity.address,
     category,
     urls: unique([kept, ...group].map((e) => e.url).filter(Boolean)),
     image_url: withImage?.image_url ?? "",
@@ -75,9 +86,11 @@ function sameEvent(a: RawEvent, b: RawEvent): boolean {
   return overlap && sharedBound && locationsCompatible(a, b);
 }
 
-/** Only events with sessions in the glossary sense: a continuous event's sessions are opening days. */
+/** Events with sessions in the glossary sense: a continuous event's sessions are opening days. */
+const hasSessionDays = (e: RawEvent) => e.continuous === false && !!e.sessions;
+
 const isSessionDayOf = (single: RawEvent, other: RawEvent) =>
-  isSingleDay(single) && other.continuous === false && !!other.sessions?.some((s) => s.date === single.date_start);
+  isSingleDay(single) && hasSessionDays(other) && !!other.sessions?.some((s) => s.date === single.date_start);
 
 /**
  * Words of 4+ characters from the venue and address, so a JDS card that only says "Rouen" matches an

@@ -109,6 +109,53 @@ describe("mergeEvents", () => {
       expect(merged.id).toBe(alone.id);
     });
 
+    it("take the place and time of the event with sessions when the card is kept for its text", () => {
+      const timed = { ...withSessions, time: "20:00" };
+      const card = rawEvent({ title: "Sorcellerie", source: "jds", location: "Rouen", time: "", date_start: "2026-12-12", description: "description JDS bien plus longue" });
+      const [merged] = mergeEvents([card, timed], categorized([card, timed]));
+      expect(merged).toMatchObject({ description: "description JDS bien plus longue", location: "Théâtre des Arts", address: "7 rue du Docteur Rambert, 76000 Rouen", time: "20:00" });
+    });
+
+    it("merge several cards for different session days into one event", () => {
+      // Both cards have longer descriptions, so they come before the entry with sessions.
+      const first = rawEvent({ title: "Sorcellerie", source: "jds", url: "https://jds.fr/a", location: "Rouen", date_start: "2026-12-12", description: "description JDS longue A" });
+      const second = rawEvent({ title: "Sorcellerie", source: "jds", url: "https://jds.fr/b", location: "Rouen", date_start: "2026-12-19", description: "description JDS longue B" });
+      const all = [first, second, withSessions];
+      const [event, ...rest] = mergeEvents(all, categorized(all));
+      expect(rest).toHaveLength(0);
+      expect(event.urls).toEqual(expect.arrayContaining(["https://jds.fr/a", "https://jds.fr/b", "https://oa.fr/s"]));
+    });
+
+    it("join one event with sessions only, even when the card matches two", () => {
+      // Two productions on overlapping dates without a shared bound: the city-only card matches both.
+      const at = (location: string, dates: string[]) =>
+        rawEvent({ title: "Casse-Noisette", source: "openagenda_metropole", location, address: "76000 Rouen", date_start: dates[0], date_end: dates.at(-1)!, sessions: dates.map((date) => ({ date, start: "20:00", end: "22:00" })), continuous: false });
+      const theatre = at("Théâtre des Arts", ["2026-12-12", "2026-12-13"]);
+      const zenith = at("Zénith", ["2026-12-11", "2026-12-12", "2026-12-20"]);
+      const card = rawEvent({ title: "Casse-Noisette", source: "jds", location: "Rouen", date_start: "2026-12-12", description: "description JDS la plus longue" });
+      const all = [card, theatre, zenith];
+      expect(mergeEvents(all, categorized(all))).toHaveLength(2);
+    });
+
+    it("join a group only by matching its event with sessions directly", () => {
+      // The city-only middle entry matches both ends, which do not match each other.
+      const at = (location: string, dates: string[]) =>
+        rawEvent({ title: "Casse-Noisette", source: "openagenda_metropole", location, address: "76000 Rouen", date_start: dates[0], date_end: dates.at(-1)!, sessions: dates.map((date) => ({ date, start: "20:00", end: "22:00" })), continuous: false });
+      const theatre = at("Théâtre des Arts", ["2026-12-12", "2026-12-13"]);
+      const city = { ...at("", ["2026-12-12", "2026-12-20"]), location: "Rouen", address: "" };
+      const zenith = at("Zénith", ["2026-12-15", "2026-12-20"]);
+      const all = [theatre, city, zenith];
+      expect(mergeEvents(all, categorized(all))).toHaveLength(2);
+    });
+
+    it("leave the id of a range merge as it was, when the range entry is kept", () => {
+      const range = rawEvent({ title: "Sorcellerie", source: "jds", location: "Rouen", date_start: "2026-12-01", date_end: "2026-12-19", description: "description JDS bien plus longue" });
+      const rangeAlone = mergeEvents([range], categorized([range]))[0];
+      const [merged, ...rest] = mergeEvents([range, withSessions], categorized([range, withSessions]));
+      expect(rest).toHaveLength(0);
+      expect(merged.id).toBe(rangeAlone.id);
+    });
+
     it("stay apart when the card's day is not a session day", () => {
       const card = rawEvent({ title: "Sorcellerie", source: "jds", location: "Rouen", date_start: "2026-12-15" });
       expect(mergeEvents([card, withSessions], categorized([card, withSessions]))).toHaveLength(2);
