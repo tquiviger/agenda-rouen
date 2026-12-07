@@ -68,13 +68,13 @@ const allDayDates = (first: string, last: string) => [
 ];
 
 /**
- * One date: its slot, else the whole day. Calendars replace an entry with the same UID, so each date
- * gets its own, the same whether it is a session or a single-day event (a series down to one date).
+ * A session: its slot, else its whole day. Calendars replace an entry with the same UID, so each
+ * session day gets its own, built without the time so a changed time updates the entry.
  */
-const dateExport = (id: string, day: string, slot: Slot | null): Export =>
-  slot
-    ? { uid: `${id}-${compactUtc(slot.start)}`, dates: timedDates(slot) }
-    : { uid: `${id}-${compactDate(day)}`, dates: allDayDates(day, day) };
+const sessionExport = (id: string, day: string, slot: Slot | null): Export => ({
+  uid: `${id}-${compactDate(day)}`,
+  dates: slot ? timedDates(slot) : allDayDates(day, day),
+});
 
 /** The first session that has not ended at `now`; relies on sessions being sorted, as the pipeline writes them. */
 function nextSessionExport(event: Event, now: Date): Export | null {
@@ -82,11 +82,11 @@ function nextSessionExport(event: Event, now: Date): Export | null {
   const today = parisToday(now);
   for (const s of event.sessions) {
     if (!s.start) {
-      if (s.date >= today) return dateExport(event.id, s.date, null);
+      if (s.date >= today) return sessionExport(event.id, s.date, null);
       continue;
     }
     const slot = timedSlot(s.date, s.start, s.end, s.end_date);
-    if (slot && slot.finish > now) return dateExport(event.id, s.date, slot);
+    if (slot && slot.finish > now) return sessionExport(event.id, s.date, slot);
   }
   return null;
 }
@@ -105,11 +105,11 @@ function rangeStart(event: Event, now: Date): string {
  */
 export function buildIcs(event: Event, now: Date = new Date()): string {
   const end = event.date_end ?? event.date_start;
-  const { uid, dates } =
-    nextSessionExport(event, now) ??
-    (end === event.date_start
-      ? dateExport(event.id, event.date_start, event.time ? timedSlot(event.date_start, event.time) : null)
-      : { uid: event.id, dates: allDayDates(rangeStart(event, now), end) });
+  const slot = event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null;
+  const { uid, dates } = nextSessionExport(event, now) ?? {
+    uid: event.id,
+    dates: slot ? timedDates(slot) : allDayDates(rangeStart(event, now), end),
+  };
 
   const location = [event.location, event.address].filter(Boolean).join(", ");
   const lines = [
