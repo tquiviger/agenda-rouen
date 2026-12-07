@@ -107,6 +107,17 @@ describe("buildIcs", () => {
       expect(ics).toContain("DTEND:20261212T213000Z");
     });
 
+    it("skips a session without an end started more than an hour ago, as the detail does", () => {
+      // NOW is 11:00 in Paris.
+      const e = withSessions([
+        { date: "2026-12-09", start: "09:30", end: "" },
+        { date: "2026-12-12", start: "15:00", end: "16:00" },
+      ]);
+      expect(buildIcs(e, NOW)).toContain("DTSTART:20261212T140000Z");
+      const recent = withSessions([{ date: "2026-12-09", start: "10:00", end: "" }]);
+      expect(buildIcs(recent, NOW)).toContain("DTSTART:20261209T090000Z");
+    });
+
     it("ends a session that runs past midnight on the next day", () => {
       const ics = buildIcs(withSessions([{ date: "2026-12-12", start: "22:00", end: "02:00" }]), NOW);
       expect(ics).toContain("DTSTART:20261212T210000Z");
