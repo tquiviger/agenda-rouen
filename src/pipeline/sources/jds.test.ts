@@ -53,6 +53,7 @@ describe("parseDayPage", () => {
       "Marché de Noël de Rouen 2026",
       "Cité Immersive Vikings",
       "Quevilly - Aubagne (Football National 1)",
+      'Exposition "De proche en proche, trouver son nom"',
     ]);
   });
 
@@ -67,6 +68,10 @@ describe("parseDayPage", () => {
     expect(events[2].url).toMatch(/^https:\/\/www\.jds\.fr\/.+_A$/);
     expect(events[2].image_url).toMatch(/^https:\/\/www\.jds\.fr\/medias\//);
     expect(events[0].description).not.toBe("");
+  });
+
+  it("drops the leading \"Description :\" label", () => {
+    expect(events[3].description).toMatch(/^Une exposition de Marianne Mispelaëre/);
   });
 
   it("returns nothing when the list markup is gone", () => {

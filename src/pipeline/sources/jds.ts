@@ -83,7 +83,8 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
 
     events.push({
       title,
-      description: card.find(".description").first().text().trim(),
+      // Some cards open with a "Description :" label (non-breaking space before the colon).
+      description: card.find(".description").first().text().trim().replace(/^Description\s*:\s*/i, ""),
       date_start: dates.start,
       date_end: dates.end,
       time: "",

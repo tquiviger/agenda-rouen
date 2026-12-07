@@ -13,7 +13,7 @@ Un agenda public d'où proviennent les événements, par exemple un agenda OpenA
 _Avoid_ : flux, provider
 
 **Séance** :
-Un créneau daté d'un événement, avec une heure de début et une heure de fin.
+Un créneau daté d'un événement, avec une heure de début et une heure de fin quand la source les donne.
 _Avoid_ : occurrence, timing, horaire
 
 **Événement continu** :

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Category } from "../lib/types";
+import type { Category, Session } from "../lib/types";
 import { SOURCE_CATEGORY_OVERRIDES } from "./classify";
 import type { MergedEvent, RawEvent } from "./types";
 
@@ -13,6 +13,8 @@ import type { MergedEvent, RawEvent } from "./types";
  *
  * A group is dropped only if every entry in it has a dropped category. The kept entry is the first
  * non-dropped one from an overridden source, else the one with the richest description.
+ *
+ * Then series (one announcement per date) become one event with sessions: see `groupSeries`.
  */
 export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category | null>): MergedEvent[] {
   const priority = (e: RawEvent) => (e.source in SOURCE_CATEGORY_OVERRIDES ? 0 : 1);
@@ -45,7 +47,7 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
     if (!kept) continue;
     events.push(toEvent(kept, group, categories.get(kept) ?? "autre"));
   }
-  return events.sort((a, b) => a.date_start.localeCompare(b.date_start) || a.title.localeCompare(b.title, "fr"));
+  return groupSeries(events).sort((a, b) => a.date_start.localeCompare(b.date_start) || a.title.localeCompare(b.title, "fr"));
 }
 
 function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedEvent {
@@ -76,9 +78,100 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
   };
 }
 
+/**
+ * Events sharing their normalized title, the first words of their description and their place are
+ * one series. Only single-day events and events with sessions, with a description and a place, join
+ * one: continuous events and date ranges stay as they are.
+ */
+function groupSeries(events: MergedEvent[]): MergedEvent[] {
+  const byKey = new Map<string, MergedEvent[]>();
+  const result: MergedEvent[] = [];
+  for (const e of events) {
+    // Without a description, a title and a place (often just a city on JDS) are too weak a match.
+    const canJoinSeries =
+      (hasSessionDays(e) || (isSingleDay(e) && !e.continuous)) && !!normalize(e.location) && !!normalize(e.description);
+    if (!canJoinSeries) {
+      result.push(e);
+      continue;
+    }
+    const key = seriesKey(e);
+    byKey.set(key, [...(byKey.get(key) ?? []), e]);
+  }
+  const series: [string, MergedEvent][] = [];
+  for (const [key, members] of byKey) {
+    if (members.length > 1) series.push([key, toSeries(members)]);
+    else result.push(members[0]);
+  }
+  const idCounts = new Map<string, number>();
+  for (const [, e] of series) idCounts.set(e.id, (idCounts.get(e.id) ?? 0) + 1);
+  for (const [key, e] of series) {
+    result.push((idCounts.get(e.id) ?? 0) > 1 ? { ...e, id: shortHash(`series|${key}`) } : e);
+  }
+  return result;
+}
+
+const DESCRIPTION_START_WORDS = 10;
+
+// JDS cuts its excerpts at varying lengths, so only the start of the description is compared.
+const seriesKey = (e: MergedEvent) =>
+  [normalize(e.title), normalize(e.description).split(" ").slice(0, DESCRIPTION_START_WORDS).join(" "), normalize(e.location)].join("|");
+
+function toSeries(members: MergedEvent[]): MergedEvent {
+  const byDate = [...members].sort((a, b) => a.date_start.localeCompare(b.date_start) || a.time.localeCompare(b.time));
+  const first = byDate[0];
+  const richest = byDate.reduce((best, e) => (e.description.length > best.description.length ? e : best));
+  const sessions = uniqueSessions(byDate.flatMap(sessionsOf));
+  const lastEnd = byDate.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(first));
+  const sessionsUntil = byDate.map((e) => e.sessions_until ?? "").sort().at(-1);
+  return {
+    id: seriesId(byDate),
+    title: richest.title,
+    description: richest.description,
+    date_start: first.date_start,
+    date_end: lastEnd === first.date_start ? null : lastEnd,
+    time: first.time,
+    location: first.location,
+    address: first.address,
+    category: richest.category,
+    urls: first.urls,
+    image_url: [richest, ...byDate].find((e) => e.image_url)?.image_url ?? "",
+    sources: unique(byDate.flatMap((e) => e.sources)),
+    sessions,
+    ...(sessionsUntil ? { sessions_until: sessionsUntil } : {}),
+    // A source publishing one announcement per date describes separate dates, whatever their number.
+    continuous: false,
+  };
+}
+
+/**
+ * Id policy (the id is the ICS UID): it must not change between builds because the window moves, a date
+ * joins or leaves, or another source wins the text. Events outside series keep `eventId`. A series
+ * takes the id of its event with sessions over several days, which a card joining it must not change,
+ * else hashes title and place: no dates, no description (unless two series share title and place,
+ * see `groupSeries`). A series that drops to one date takes that
+ * date's own id again: unavoidable without keeping state between builds.
+ */
+function seriesId(byDate: MergedEvent[]): string {
+  const withSessions = byDate.find((e) => hasSessionDays(e) && !isSingleDay(e));
+  if (withSessions) return withSessions.id;
+  const [first] = byDate;
+  return shortHash(`series|${normalize(first.title)}|${normalize(first.location)}`);
+}
+
+/** An announcement without sessions (JDS) is one session on its day, with its time if known. */
+const sessionsOf = (e: MergedEvent): Session[] => e.sessions ?? [{ date: e.date_start, start: e.time, end: "" }];
+
+/** One session per day and start; a day known with a time drops its untimed duplicate. */
+function uniqueSessions(sessions: Session[]): Session[] {
+  const timedDays = new Set(sessions.filter((s) => s.start).map((s) => s.date));
+  const byStart = new Map(sessions.filter((s) => s.start || !timedDays.has(s.date)).map((s) => [`${s.date} ${s.start}`, s]));
+  return [...byStart.keys()].sort().map((k) => byStart.get(k)!);
+}
+
 const unique = <T,>(values: T[]) => [...new Set(values)];
-const endOf = (e: RawEvent) => e.date_end ?? e.date_start;
-const isSingleDay = (e: RawEvent) => endOf(e) === e.date_start;
+type Dated = Pick<RawEvent, "date_start" | "date_end">;
+const endOf = (e: Dated) => e.date_end ?? e.date_start;
+const isSingleDay = (e: Dated) => endOf(e) === e.date_start;
 
 function sameEvent(a: RawEvent, b: RawEvent): boolean {
   if (isSingleDay(a) && isSingleDay(b)) return a.date_start === b.date_start;
@@ -89,7 +182,7 @@ function sameEvent(a: RawEvent, b: RawEvent): boolean {
 }
 
 /** Events with sessions in the glossary sense: a continuous event's sessions are opening days. */
-const hasSessionDays = (e: RawEvent) => e.continuous === false && !!e.sessions;
+const hasSessionDays = (e: Pick<RawEvent, "continuous" | "sessions">) => e.continuous === false && !!e.sessions?.length;
 
 const isSessionDayOf = (single: RawEvent, other: RawEvent) =>
   isSingleDay(single) && hasSessionDays(other) && !!other.sessions?.some((s) => s.date === single.date_start);
@@ -125,6 +218,7 @@ function normalize(text: string): string {
  * source agrees on, not the start, which is a placeholder for JDS "Jusqu'au" events.
  */
 function eventId(e: RawEvent): string {
-  const raw = `${normalize(e.title)}|${endOf(e)}|${normalize(e.location)}`;
-  return createHash("sha256").update(raw).digest("hex").slice(0, 16);
+  return shortHash(`${normalize(e.title)}|${endOf(e)}|${normalize(e.location)}`);
 }
+
+const shortHash = (raw: string) => createHash("sha256").update(raw).digest("hex").slice(0, 16);

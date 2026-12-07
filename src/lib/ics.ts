@@ -56,12 +56,37 @@ function timedSlot(day: string, startTime: string, endTime = "", endDate?: strin
   }
 }
 
+interface Export {
+  uid: string;
+  dates: string[];
+}
+
+const timedDates = (slot: Slot) => [`DTSTART:${compactUtc(slot.start)}`, `DTEND:${compactUtc(slot.finish)}`];
+const allDayDates = (first: string, last: string) => [
+  `DTSTART;VALUE=DATE:${compactDate(first)}`,
+  `DTEND;VALUE=DATE:${compactDate(addDays(last, 1))}`,
+];
+
+/**
+ * A session: its slot, else its whole day. Calendars replace an entry with the same UID, so each
+ * session day gets its own, built without the time so a changed time updates the entry.
+ */
+const sessionExport = (id: string, day: string, slot: Slot | null): Export => ({
+  uid: `${id}-${compactDate(day)}`,
+  dates: slot ? timedDates(slot) : allDayDates(day, day),
+});
+
 /** The first session that has not ended at `now`; relies on sessions being sorted, as the pipeline writes them. */
-function nextSessionSlot(event: Event, now: Date): Slot | null {
+function nextSessionExport(event: Event, now: Date): Export | null {
   if (!hasSessionDays(event)) return null;
+  const today = parisToday(now);
   for (const s of event.sessions) {
+    if (!s.start) {
+      if (s.date >= today) return sessionExport(event.id, s.date, null);
+      continue;
+    }
     const slot = timedSlot(s.date, s.start, s.end, s.end_date);
-    if (slot && slot.finish > now) return slot;
+    if (slot && slot.finish > now) return sessionExport(event.id, s.date, slot);
   }
   return null;
 }
@@ -74,18 +99,17 @@ function rangeStart(event: Event, now: Date): string {
 }
 
 /**
- * Events with sessions export their next session; single-day events with a valid time get a 2-hour slot.
- * Slots are written in UTC so no VTIMEZONE block is needed. Everything else is an all-day event (DTEND is exclusive).
+ * Events with sessions export their next session (a session without time on its whole day); single-day
+ * events with a valid time get a 2-hour slot. Slots are written in UTC so no VTIMEZONE block is needed.
+ * Everything else is an all-day event (DTEND is exclusive).
  */
 export function buildIcs(event: Event, now: Date = new Date()): string {
   const end = event.date_end ?? event.date_start;
-  const session = nextSessionSlot(event, now);
-  const slot = session ?? (event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null);
-  // Calendars replace an entry with the same UID: each exported session needs its own.
-  const uid = session ? `${event.id}-${compactUtc(session.start)}` : event.id;
-  const dates = slot
-    ? [`DTSTART:${compactUtc(slot.start)}`, `DTEND:${compactUtc(slot.finish)}`]
-    : [`DTSTART;VALUE=DATE:${compactDate(rangeStart(event, now))}`, `DTEND;VALUE=DATE:${compactDate(addDays(end, 1))}`];
+  const slot = event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null;
+  const { uid, dates } = nextSessionExport(event, now) ?? {
+    uid: event.id,
+    dates: slot ? timedDates(slot) : allDayDates(rangeStart(event, now), end),
+  };
 
   const location = [event.location, event.address].filter(Boolean).join(", ");
   const lines = [

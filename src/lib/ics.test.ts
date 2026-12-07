@@ -26,7 +26,12 @@ describe("buildIcs", () => {
     expect(ics).toContain("DTEND:20261212T213000Z");
     expect(ics).not.toContain("TZID");
     expect(ics).toContain("DTSTAMP:20261209T100000Z");
-    expect(ics).toContain("UID:abc123@agenda-rouen");
+  });
+
+  it("uses the event id as UID for events without sessions", () => {
+    expect(buildIcs(base, NOW)).toContain("UID:abc123@agenda-rouen");
+    expect(buildIcs({ ...base, time: "" }, NOW)).toContain("UID:abc123@agenda-rouen");
+    expect(buildIcs({ ...base, date_end: "2026-12-14" }, NOW)).toContain("UID:abc123@agenda-rouen");
   });
 
   it("creates an all-day event with exclusive end for multi-day events", () => {
@@ -85,13 +90,15 @@ describe("buildIcs", () => {
       expect(ics).toContain("DTEND:20261209T110000Z");
     });
 
-    it("gives each exported session its own UID, so a later export does not replace an earlier one", () => {
+    it("gives each exported session day its own UID, kept when the session's time changes", () => {
       const e = withSessions([
         { date: "2026-12-09", start: "10:30", end: "12:00" },
         { date: "2026-12-12", start: "15:00", end: "16:00" },
       ]);
-      expect(buildIcs(e, NOW)).toContain("UID:abc123-20261209T093000Z@agenda-rouen");
-      expect(buildIcs(e, new Date("2026-12-10T10:00:00Z"))).toContain("UID:abc123-20261212T140000Z@agenda-rouen");
+      expect(buildIcs(e, NOW)).toContain("UID:abc123-20261209@agenda-rouen");
+      expect(buildIcs(e, new Date("2026-12-10T10:00:00Z"))).toContain("UID:abc123-20261212@agenda-rouen");
+      const moved = withSessions([{ date: "2026-12-09", start: "11:00", end: "12:00" }]);
+      expect(buildIcs(moved, NOW)).toContain("UID:abc123-20261209@agenda-rouen");
     });
 
     it("gives a session without an end the default 2 hours", () => {
@@ -116,6 +123,20 @@ describe("buildIcs", () => {
       const lateNow = new Date("2026-12-12T23:30:00Z");
       const ics = buildIcs(withSessions([{ date: "2026-12-12", start: "22:00", end: "02:00" }]), lateNow);
       expect(ics).toContain("DTSTART:20261212T210000Z");
+    });
+
+    it("exports a session without time as that whole day, with its own UID", () => {
+      // A series from JDS: one session per announcement, no time known.
+      const e = withSessions([
+        { date: "2026-12-05", start: "", end: "" },
+        { date: "2026-12-09", start: "", end: "" },
+        { date: "2026-12-16", start: "", end: "" },
+      ]);
+      const ics = buildIcs(e, NOW);
+      expect(ics).toContain("DTSTART;VALUE=DATE:20261209");
+      expect(ics).toContain("DTEND;VALUE=DATE:20261210");
+      expect(ics).toContain("UID:abc123-20261209@agenda-rouen");
+      expect(buildIcs(e, new Date("2026-12-10T10:00:00Z"))).toContain("DTSTART;VALUE=DATE:20261216");
     });
 
     it("falls back to the rest of the date range, from today, once every session has ended", () => {
