@@ -3,6 +3,7 @@ import {
   buildTab,
   FEATURED_COUNT,
   formatKicker,
+  formatNextDates,
   formatTodayStatus,
   formatUntil,
   formatWhen,
@@ -327,6 +328,43 @@ describe("events with sessions", () => {
     const later = event({ title: "Réveillon", date_start: "2026-12-22" });
     expect(upcomingSummary([nuitsPolaires(), later], NO_FILTER, TODAY)).toEqual({ count: 2, lastDay: "2026-12-22" });
     expect(upcomingSummary([], NO_FILTER, TODAY)).toEqual({ count: 0, lastDay: null });
+  });
+});
+
+describe("next dates in the detail view", () => {
+  const withSessions = (sessions: Session[]) =>
+    event({ title: "Les Nuits Polaires", date_start: "2026-12-01", date_end: "2027-01-08", continuous: false, sessions });
+
+  it("lists the next session days from today, each with all its times", () => {
+    const e = withSessions([
+      { date: "2026-12-05", start: "15:00", end: "16:00" },
+      { date: TODAY, start: "19:00", end: "20:00" },
+      { date: TODAY, start: "15:00", end: "16:00" },
+      { date: "2026-12-12", start: "11:00", end: "" },
+      { date: "2027-01-02", start: "22:00", end: "02:00" },
+    ]);
+    expect(formatNextDates(e, TODAY)).toEqual({
+      dates: ["mer. 9 déc. · 15h00, 19h00", "sam. 12 déc. · 11h00", "sam. 2 janv. 2027 · 22h00"],
+      more: "",
+    });
+  });
+
+  it("shows 6 session days, then how many others remain", () => {
+    const days = ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"];
+    const e = withSessions(days.map((date) => ({ date, start: "20:00", end: "22:00" })));
+    const { dates, more } = formatNextDates(e, TODAY);
+    expect(dates).toHaveLength(6);
+    expect(dates.at(-1)).toBe("mar. 15 déc. · 20h00");
+    expect(more).toBe("et 2 autres dates");
+    expect(formatNextDates(withSessions(days.slice(0, 7).map((date) => ({ date, start: "20:00", end: "" }))), TODAY).more).toBe(
+      "et 1 autre date",
+    );
+  });
+
+  it("lists nothing for continuous events or events without sessions", () => {
+    const expo = event({ continuous: true, sessions: [{ date: TODAY, start: "10:00", end: "18:00" }] });
+    expect(formatNextDates(expo, TODAY)).toEqual({ dates: [], more: "" });
+    expect(formatNextDates(event({ time: "20:00" }), TODAY)).toEqual({ dates: [], more: "" });
   });
 });
 

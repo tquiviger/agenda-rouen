@@ -279,7 +279,7 @@ export function formatShortDate(day: string, today: string): string {
 }
 
 /** "mer. 16 déc." or "sam. 2 janv. 2027". */
-const formatNextOpening = (day: string, today: string) =>
+const formatDayShort = (day: string, today: string) =>
   (sameYear(day, today) ? NEXT_OPENING : NEXT_OPENING_YEAR).format(toDate(day));
 
 export const dayOfWeek = (day: string) => DOW[weekday(day)];
@@ -329,7 +329,7 @@ function openingToday(e: WithSessionDays, today: string, lastDays: boolean): str
   const rangesToday = openingRanges(sessionsOn(e, today));
   if (!rangesToday.length) {
     const next = e.sessions.find((s) => s.date > today);
-    if (next) return `Fermé aujourd'hui · prochaine ouverture ${formatNextOpening(next.date, today)}`;
+    if (next) return `Fermé aujourd'hui · prochaine ouverture ${formatDayShort(next.date, today)}`;
     // No session left in the window, yet it runs after it (e.g. closed until after the holidays).
     if (endOf(e) > today && !lastDays) return `Fermé aujourd'hui · jusqu'au ${formatShortDate(endOf(e), today)}`;
     return "Fermé aujourd'hui";
@@ -341,6 +341,29 @@ function openingToday(e: WithSessionDays, today: string, lastDays: boolean): str
   }
   const ranges = rangesToday.map((s) => (s.end ? `${formatHour(s.start)}–${formatHour(s.end)}` : `dès ${formatHour(s.start)}`));
   return `Ouvert aujourd'hui · ${ranges.join(", ")}`;
+}
+
+/** Session days the detail view lists before "et N autres dates". */
+export const NEXT_DATES_SHOWN = 6;
+
+/**
+ * Next session days of an event with sessions, from today on: "sam. 12 déc. · 15h00, 17h00",
+ * then "et 2 autres dates" past `NEXT_DATES_SHOWN`. Empty for other events.
+ */
+export function formatNextDates(e: Event, today: string): { dates: string[]; more: string } {
+  if (!hasSessionDays(e)) return { dates: [], more: "" };
+  const startsByDay = new Map<string, Set<string>>();
+  for (const s of e.sessions) {
+    if (s.date >= today) startsByDay.set(s.date, (startsByDay.get(s.date) ?? new Set()).add(s.start));
+  }
+  const days = [...startsByDay.keys()].sort();
+  const dates = days.slice(0, NEXT_DATES_SHOWN).map((day) => {
+    const times = [...startsByDay.get(day)!].sort().map((t) => t.replace(":", "h"));
+    return `${formatDayShort(day, today)} · ${times.join(", ")}`;
+  });
+  const others = days.length - dates.length;
+  const more = others === 0 ? "" : others === 1 ? "et 1 autre date" : `et ${others} autres dates`;
+  return { dates, more };
 }
 
 /** Label of an event listed in "En cours": today's status when it has sessions, else "Jusqu'au…". */
