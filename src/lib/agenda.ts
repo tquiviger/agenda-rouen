@@ -62,7 +62,7 @@ export const isContinuous = (e: Event) => e.continuous ?? isLongRunning(e);
 type WithSessionDays = Event & { sessions: Session[] };
 
 /** An event with sessions: shown at the days of its sessions rather than over its whole date range. */
-const hasSessionDays = (e: Event): e is WithSessionDays => e.continuous === false && !!e.sessions?.length;
+export const hasSessionDays = (e: Event): e is WithSessionDays => e.continuous === false && !!e.sessions?.length;
 
 const sessionsOn = (e: Event, day: string) => e.sessions?.filter((s) => s.date === day) ?? [];
 
@@ -117,7 +117,7 @@ export function formatMoreDates(e: Event, today: string, day: string): string {
 /** "15h00 · +2 dates" for a card or row shown under `day`; "" when there is neither. */
 export function formatTimeAndMoreDates(e: Event, today: string, day: string): string {
   const time = timeOn(e, day);
-  return [time && time.replace(":", "h"), formatMoreDates(e, today, day)].filter(Boolean).join(" · ");
+  return [time && formatTime(time), formatMoreDates(e, today, day)].filter(Boolean).join(" · ");
 }
 
 function byDate(from: string) {
@@ -266,10 +266,12 @@ const dateFormat = (options: Intl.DateTimeFormatOptions) =>
 const SHORT_DATE = dateFormat({ day: "numeric", month: "short" });
 const SHORT_DATE_YEAR = dateFormat({ day: "numeric", month: "short", year: "numeric" });
 const LONG_DATE = dateFormat({ weekday: "long", day: "numeric", month: "long" });
-const NEXT_OPENING = dateFormat({ weekday: "short", day: "numeric", month: "short" });
-const NEXT_OPENING_YEAR = dateFormat({ weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const DAY_SHORT = dateFormat({ weekday: "short", day: "numeric", month: "short" });
+const DAY_SHORT_YEAR = dateFormat({ weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const DOW = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 
+/** "15h00": the card and detail time format (see `formatHour` for opening hours). */
+const formatTime = (time: string) => time.replace(":", "h");
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const sameYear = (a: string, b: string) => a.slice(0, 4) === b.slice(0, 4);
 
@@ -279,8 +281,8 @@ export function formatShortDate(day: string, today: string): string {
 }
 
 /** "mer. 16 déc." or "sam. 2 janv. 2027". */
-const formatNextOpening = (day: string, today: string) =>
-  (sameYear(day, today) ? NEXT_OPENING : NEXT_OPENING_YEAR).format(toDate(day));
+const formatDayShort = (day: string, today: string) =>
+  (sameYear(day, today) ? DAY_SHORT : DAY_SHORT_YEAR).format(toDate(day));
 
 export const dayOfWeek = (day: string) => DOW[weekday(day)];
 export const dayOfMonth = (day: string) => String(toDate(day).getUTCDate());
@@ -329,7 +331,7 @@ function openingToday(e: WithSessionDays, today: string, lastDays: boolean): str
   const rangesToday = openingRanges(sessionsOn(e, today));
   if (!rangesToday.length) {
     const next = e.sessions.find((s) => s.date > today);
-    if (next) return `Fermé aujourd'hui · prochaine ouverture ${formatNextOpening(next.date, today)}`;
+    if (next) return `Fermé aujourd'hui · prochaine ouverture ${formatDayShort(next.date, today)}`;
     // No session left in the window, yet it runs after it (e.g. closed until after the holidays).
     if (endOf(e) > today && !lastDays) return `Fermé aujourd'hui · jusqu'au ${formatShortDate(endOf(e), today)}`;
     return "Fermé aujourd'hui";
@@ -341,6 +343,34 @@ function openingToday(e: WithSessionDays, today: string, lastDays: boolean): str
   }
   const ranges = rangesToday.map((s) => (s.end ? `${formatHour(s.start)}–${formatHour(s.end)}` : `dès ${formatHour(s.start)}`));
   return `Ouvert aujourd'hui · ${ranges.join(", ")}`;
+}
+
+/** Session days the detail view lists before "et N autres dates". */
+export const NEXT_DATES_SHOWN = 6;
+
+/**
+ * Next session days of an event with sessions, from today on: "sam. 12 déc. · 15h00, 17h00",
+ * then "et 2 autres dates" past `NEXT_DATES_SHOWN`, or "et d'autres dates jusqu'au…" when it runs past
+ * the days its sessions cover. Empty for other events.
+ */
+export function formatNextDates(e: Event, today: string): { dates: string[]; more: string } {
+  if (!hasSessionDays(e)) return { dates: [], more: "" };
+  const startsByDay = new Map<string, Set<string>>();
+  for (const s of e.sessions) {
+    if (s.date >= today) startsByDay.set(s.date, (startsByDay.get(s.date) ?? new Set()).add(s.start));
+  }
+  const days = [...startsByDay.keys()].sort();
+  const dates = days.slice(0, NEXT_DATES_SHOWN).map((day) => {
+    const times = [...startsByDay.get(day)!].filter(Boolean).sort().map(formatTime);
+    return [formatDayShort(day, today), times.join(", ")].filter(Boolean).join(" · ");
+  });
+  // Past `sessions_until` the sessions are unknown, so the count would be wrong.
+  if (e.sessions_until && endOf(e) > e.sessions_until) {
+    return { dates, more: `et d'autres dates jusqu'au ${formatShortDate(endOf(e), today)}` };
+  }
+  const others = days.length - dates.length;
+  const more = others === 0 ? "" : others === 1 ? "et 1 autre date" : `et ${others} autres dates`;
+  return { dates, more };
 }
 
 /** Label of an event listed in "En cours": today's status when it has sessions, else "Jusqu'au…". */
@@ -368,7 +398,7 @@ export function formatWhen(e: Event, today: string): string {
   if (end === e.date_start) {
     const day = capitalize(LONG_DATE.format(toDate(e.date_start)));
     const withYear = sameYear(e.date_start, today) ? day : `${day} ${e.date_start.slice(0, 4)}`;
-    return e.time ? `${withYear} à ${e.time.replace(":", "h")}` : withYear;
+    return e.time ? `${withYear} à ${formatTime(e.time)}` : withYear;
   }
   if (e.date_start < today) return `Jusqu'au ${formatShortDate(end, today)}`;
   return `Du ${formatShortDate(e.date_start, today)} au ${formatShortDate(end, today)}`;

@@ -3,7 +3,7 @@
 import { CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import EventImage from "@/components/EventImage";
-import { formatTodayStatus, formatWhen } from "@/lib/agenda";
+import { formatNextDates, formatTodayStatus, formatWhen } from "@/lib/agenda";
 import { buildIcs } from "@/lib/ics";
 import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
@@ -65,6 +65,7 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
   const [shareState, setShareState] = useState<"idle" | "copied" | "failed">("idle");
   const mainUrl = event.urls[0];
   const status = formatTodayStatus(event, today);
+  const nextDates = formatNextDates(event, today);
   const place = [event.location, event.address].filter(Boolean).join(", ");
   const mapsUrl = place
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.includes("Rouen") ? place : `${place}, Rouen`)}`
@@ -119,7 +120,18 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
 
         <dl className="space-y-3 text-sm">
           <DetailRow icon={<Clock className="size-[1.125rem]" aria-hidden />} label="Date">
-            <span className="font-semibold text-accent">{formatWhen(event, today)}</span>
+            {nextDates.dates.length ? (
+              <ul className="space-y-0.5">
+                {nextDates.dates.map((line, i) => (
+                  <li key={line} className={i === 0 ? "font-semibold text-accent" : "font-medium text-ink"}>
+                    {line}
+                  </li>
+                ))}
+                {nextDates.more && <li className="text-ink-3">{nextDates.more}</li>}
+              </ul>
+            ) : (
+              <span className="font-semibold text-accent">{formatWhen(event, today)}</span>
+            )}
             {status && <span className="block text-ink-2">{status}</span>}
           </DetailRow>
           {event.location && (

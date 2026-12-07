@@ -15,6 +15,8 @@ export interface Session {
   date: string;
   start: string;
   end: string;
+  /** Day `end` falls on, only when it differs from `date` (kept off same-day sessions to spare page weight). */
+  end_date?: string;
 }
 
 export interface Event {

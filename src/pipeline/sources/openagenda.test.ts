@@ -58,7 +58,9 @@ describe("OpenAgenda sessions (real fixture captured on 2026-12-07)", () => {
       ...sessionsFixture.events.find((e) => e.title === "Sorcellerie")!,
       timings: [{ begin: "2026-12-12T22:00:00+01:00", end: "2026-12-13T02:00:00+01:00" }],
     };
-    expect(parseOpenAgendaEvent(night, "x", WINDOW)?.sessions).toEqual([{ date: "2026-12-12", start: "22:00", end: "02:00" }]);
+    expect(parseOpenAgendaEvent(night, "x", WINDOW)?.sessions).toEqual([
+      { date: "2026-12-12", start: "22:00", end: "02:00", end_date: "2026-12-13" },
+    ]);
   });
 
   it("keeps sessions whose timing has no end, with an empty end time", () => {
@@ -112,7 +114,7 @@ describe("OpenAgenda sessions (real fixture captured on 2026-12-07)", () => {
     };
     const event = parseOpenAgendaEvent(longTiming, "x", WINDOW)!;
     expect(event.continuous).toBeUndefined();
-    expect(event.sessions).toEqual([{ date: "2026-12-10", start: "10:00", end: "18:00" }]);
+    expect(event.sessions).toEqual([{ date: "2026-12-10", start: "10:00", end: "18:00", end_date: "2026-12-20" }]);
   });
 });
 

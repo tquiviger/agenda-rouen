@@ -1,4 +1,5 @@
-import { addDays, parisOffset } from "./dates";
+import { addDays, parisOffset, parisToday } from "./dates";
+import { hasSessionDays } from "./agenda";
 import type { Event } from "./types";
 
 const DEFAULT_DURATION_HOURS = 2;
@@ -29,30 +30,62 @@ function fold(line: string): string {
   return parts.join("\r\n ");
 }
 
-/** DTSTART/DTEND in UTC for a timed slot, or null if the time can't be resolved (bad format, old browser). */
-function timedSlot(day: string, time: string): string[] | null {
-  if (!/^\d{2}:\d{2}$/.test(time)) return null;
+const TIME = /^\d{2}:\d{2}$/;
+
+interface Slot {
+  start: Date;
+  finish: Date;
+}
+
+/**
+ * A timed slot in Paris time, or null if it can't be resolved (bad format, old browser).
+ * Without `endDate`, an end earlier than the start falls on the next day; no usable end means the default duration.
+ */
+function timedSlot(day: string, startTime: string, endTime = "", endDate?: string): Slot | null {
+  if (!TIME.test(startTime)) return null;
   try {
-    const start = new Date(`${day}T${time}:00${parisOffset(day, time)}`);
-    const finish = new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000);
-    return [`DTSTART:${compactUtc(start)}`, `DTEND:${compactUtc(finish)}`];
+    const start = new Date(`${day}T${startTime}:00${parisOffset(day, startTime)}`);
+    if (!TIME.test(endTime) || (!endDate && endTime === startTime)) {
+      return { start, finish: new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000) };
+    }
+    const endDay = endDate ?? (endTime < startTime ? addDays(day, 1) : day);
+    return { start, finish: new Date(`${endDay}T${endTime}:00${parisOffset(endDay, endTime)}`) };
   } catch {
     // Intl "longOffset" throws a RangeError on Safari < 15.4.
     return null;
   }
 }
 
+/** The first session that has not ended at `now`; relies on sessions being sorted, as the pipeline writes them. */
+function nextSessionSlot(event: Event, now: Date): Slot | null {
+  if (!hasSessionDays(event)) return null;
+  for (const s of event.sessions) {
+    const slot = timedSlot(s.date, s.start, s.end, s.end_date);
+    if (slot && slot.finish > now) return slot;
+  }
+  return null;
+}
+
+/** An event with sessions whose sessions have all ended keeps only the rest of its range; others keep their whole range. */
+function rangeStart(event: Event, now: Date): string {
+  const today = parisToday(now);
+  const end = event.date_end ?? event.date_start;
+  return hasSessionDays(event) && event.date_start < today && today <= end ? today : event.date_start;
+}
+
 /**
- * Single-day events with a valid time get a 2-hour slot, written in UTC so no VTIMEZONE block is needed.
- * Everything else is an all-day event (DTEND is exclusive).
+ * Events with sessions export their next session; single-day events with a valid time get a 2-hour slot.
+ * Slots are written in UTC so no VTIMEZONE block is needed. Everything else is an all-day event (DTEND is exclusive).
  */
 export function buildIcs(event: Event, now: Date = new Date()): string {
   const end = event.date_end ?? event.date_start;
-  const slot = event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null;
-  const dates = slot ?? [
-    `DTSTART;VALUE=DATE:${compactDate(event.date_start)}`,
-    `DTEND;VALUE=DATE:${compactDate(addDays(end, 1))}`,
-  ];
+  const session = nextSessionSlot(event, now);
+  const slot = session ?? (event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null);
+  // Calendars replace an entry with the same UID: each exported session needs its own.
+  const uid = session ? `${event.id}-${compactUtc(session.start)}` : event.id;
+  const dates = slot
+    ? [`DTSTART:${compactUtc(slot.start)}`, `DTEND:${compactUtc(slot.finish)}`]
+    : [`DTSTART;VALUE=DATE:${compactDate(rangeStart(event, now))}`, `DTEND;VALUE=DATE:${compactDate(addDays(end, 1))}`];
 
   const location = [event.location, event.address].filter(Boolean).join(", ");
   const lines = [
@@ -61,7 +94,7 @@ export function buildIcs(event: Event, now: Date = new Date()): string {
     "PRODID:-//Agenda Rouen//FR",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
-    `UID:${event.id}@agenda-rouen`,
+    `UID:${uid}@agenda-rouen`,
     `DTSTAMP:${compactUtc(now)}`,
     ...dates,
     `SUMMARY:${escapeText(event.title)}`,
