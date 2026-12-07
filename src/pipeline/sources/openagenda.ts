@@ -121,7 +121,7 @@ function positionAndSector(loc: NonNullable<OaEvent["location"]>): Located {
   const { latitude: lat, longitude: lng } = loc;
   return locatedFields({
     ...(typeof lat === "number" && typeof lng === "number" ? { lat: roundCoordinate(lat), lng: roundCoordinate(lng) } : {}),
-    sector: sectorOf(loc.insee ?? undefined, loc.postalCode),
+    sector: sectorOf(loc),
   });
 }
 

@@ -186,6 +186,7 @@ describe("parseOpenAgendaEvent edge cases", () => {
       image_url: "https://img.openagenda.com/main/dacc660e.base.image.jpg",
       source: "openagenda_rouen",
       raw_category: "",
+      sector: "rive-droite",
     });
   });
 
@@ -205,14 +206,13 @@ describe("parseOpenAgendaEvent edge cases", () => {
     expect(fullAddress("", "76000", "Rouen")).toBe("76000, Rouen");
   });
 
-  it("keeps the position of a place without INSEE code, which gets no sector", () => {
+  it("gives a place without INSEE code its sector from its city and postal code", () => {
     const event = parseOpenAgendaEvent(
       { ...base, location: { ...base.location, latitude: 49.437949, longitude: 1.105227, insee: null } },
       "x",
       WINDOW,
     );
-    expect(event).toMatchObject({ lat: 49.43795, lng: 1.10523 });
-    expect(event).not.toHaveProperty("sector");
+    expect(event).toMatchObject({ lat: 49.43795, lng: 1.10523, sector: "rive-droite" });
   });
 
   it("reads multilingual fields", () => {

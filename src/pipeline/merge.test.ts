@@ -368,6 +368,18 @@ describe("mergeEvents", () => {
         ]);
       });
 
+      it("takes its position and sector from a member at its place when its first date is a JDS card", () => {
+        const card = rawEvent({ ...parment, source: "jds", url: "https://jds.fr/declics", sessions: undefined, sessions_until: undefined });
+        const located = [
+          card,
+          { ...aretha, lat: 49.43142, lng: 1.08127, sector: "rive-gauche" as const },
+          { ...parmentAgain, lat: 49.44296, lng: 1.09311, sector: "rive-droite" as const },
+        ];
+        const [event, ...rest] = mergeEvents(located, categorized(located));
+        expect(rest).toHaveLength(0);
+        expect(event).toMatchObject({ location: "Bibliothèque Parment", lat: 49.44296, lng: 1.09311, sector: "rive-droite" });
+      });
+
       it("keeps its id while the window moves, whichever place's event with sessions comes first", () => {
         const conversation = (location: string, dates: string[]) =>
           rawEvent({ title: "Ateliers de conversation en français", source: "openagenda_bibliotheques", description: "Vous apprenez le français ? Ce rendez-vous est pour vous.", location, date_start: dates[0], date_end: dates.at(-1)!, sessions: dates.map((date) => ({ date, start: "14:00", end: "16:00" })), continuous: false });
@@ -481,6 +493,29 @@ describe("mergeEvents", () => {
       const positionOnly = rawEvent({ title: "Soirée jazz", source: "openagenda_metropole", location: "Le 106", lat: 49.43338, lng: 1.07869 });
       const [event] = mergeEvents([sectorOnly, positionOnly], categorized([sectorOnly, positionOnly]));
       expect(event).toMatchObject({ lat: 49.43338, lng: 1.07869, sector: "rive-gauche" });
+    });
+
+    it("takes the place, with its address and position, from OpenAgenda when the kept JDS card gives only the city", () => {
+      const card = rawEvent({ title: "Soirée jazz", source: "jds", location: "Rouen", description: "une description bien plus longue" });
+      const oa = rawEvent({ title: "Soirée jazz", source: "openagenda_metropole", location: "Le 106", address: "Quai Jean de Béthencourt, 76100 Rouen", lat: 49.43338, lng: 1.07869, sector: "rive-gauche" });
+      const [event] = mergeEvents([card, oa], categorized([card, oa]));
+      expect(event).toMatchObject({ location: "Le 106", address: "Quai Jean de Béthencourt, 76100 Rouen", lat: 49.43338, lng: 1.07869, sector: "rive-gauche" });
+    });
+
+    it("also takes it from OpenAgenda when the kept JDS card's address is only a postal code and city", () => {
+      const card = rawEvent({ title: "Dire Straits Experience", source: "jds", location: "Zénith de Rouen", address: "76120 Le Grand-Quevilly", description: "une description bien plus longue" });
+      const oa = rawEvent({ title: "Dire Straits Experience", source: "openagenda_metropole", location: "Zénith", address: "44 Avenue des Canadiens, 76120 Le Grand-Quevilly", lat: 49.40542, lng: 1.05412, sector: "metropole" });
+      const [event] = mergeEvents([card, oa], categorized([card, oa]));
+      expect(event).toMatchObject({ location: "Zénith", address: "44 Avenue des Canadiens, 76120 Le Grand-Quevilly", sector: "metropole" });
+    });
+
+    it("takes no position from an entry at another place than the kept one's", () => {
+      const jds = rawEvent({ title: "Marché de Noël", source: "jds", date_start: "2026-12-05", date_end: "2026-12-24", location: "Centre Marc Sangnier", address: "Rue Jean Mermoz, Mont-Saint-Aignan", description: "une description bien plus longue" });
+      const oa = rawEvent({ title: "Marché de Noël", source: "openagenda_metropole", date_start: "2026-12-05", date_end: "2026-12-20", location: "Place Marc Sangnier", address: "Place Marc Sangnier, 76130 Mont-Saint-Aignan", lat: 49.46, lng: 1.08, sector: "metropole" });
+      const [event, ...rest] = mergeEvents([jds, oa], categorized([jds, oa]));
+      expect(rest).toHaveLength(0);
+      expect(event.location).toBe("Centre Marc Sangnier");
+      for (const field of ["lat", "lng", "sector"]) expect(event).not.toHaveProperty(field);
     });
 
     it("adds no field when no entry knows them", () => {
