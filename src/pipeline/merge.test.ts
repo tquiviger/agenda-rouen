@@ -286,7 +286,7 @@ describe("mergeEvents", () => {
     });
 
     it("gets an id of its own next to a same-titled series at the same place", () => {
-      // Two themed tours, each repeated: the id leaves the description out, yet ids must stay unique.
+      // Two themed tours, each repeated.
       const visit = (date: string, description: string) =>
         rawEvent({ title: "Visite commentée", source: "openagenda_metropole", date_start: date, time: "15:00", description, location: "Musée des Beaux-Arts" });
       const all = [
@@ -300,10 +300,44 @@ describe("mergeEvents", () => {
       expect(new Set(events.map((e) => e.id)).size).toBe(2);
     });
 
-    it("stays apart from the same announcement at another place", () => {
-      const madeleine = { ...echecs("2026-12-19", "10:30", "12:00", "https://oa.fr/a"), location: "Bibliothèque Madeleine-Riffaud" };
-      const simone = echecs("2026-12-23", "14:30", "16:00", "https://oa.fr/b");
-      expect(mergeEvents([madeleine, simone], categorized([madeleine, simone]))).toHaveLength(2);
+    describe("over several places", () => {
+      // From the data of December 7, 2026: "Déclics" in several libraries, one OpenAgenda event per date.
+      const declics = (date: string, start: string, location: string, address: string) =>
+        rawEvent({ title: "Déclics : rendez-vous numériques individuels novembre-décembre", source: "openagenda_bibliotheques", url: `https://oa.fr/declics-${date}`, description: "Venez à nos rendez-vous individuels gratuits pour résoudre vos soucis numériques.", location, address, date_start: date, date_end: date, time: start, sessions: [{ date, start, end: "14:45" }], sessions_until: "2027-01-06" });
+      const parment = declics("2026-12-08", "14:00", "Bibliothèque Parment", "8 All. Eugène Delacroix, 76000 Rouen");
+      const aretha = declics("2026-12-10", "14:00", "Bibliothèque Aretha-Franklin", "65 Avenue de Bretagne, 76100 Rouen");
+      const parmentAgain = declics("2026-12-22", "14:00", "Bibliothèque Parment", "8 All. Eugène Delacroix, 76000 Rouen");
+
+      it("becomes one event with sessions, each session giving its place when it is not the event's", () => {
+        const all = [aretha, parmentAgain, parment];
+        const [event, ...rest] = mergeEvents(all, categorized(all));
+        expect(rest).toHaveLength(0);
+        expect(event).toMatchObject({ location: "Bibliothèque Parment", address: "8 All. Eugène Delacroix, 76000 Rouen", continuous: false });
+        expect(event.sessions).toEqual([
+          { date: "2026-12-08", start: "14:00", end: "14:45" },
+          { date: "2026-12-10", start: "14:00", end: "14:45", location: "Bibliothèque Aretha-Franklin", address: "65 Avenue de Bretagne, 76100 Rouen" },
+          { date: "2026-12-22", start: "14:00", end: "14:45" },
+        ]);
+      });
+
+      it("keeps both sessions of a day at the same time in two places", () => {
+        // "Ateliers de conversation en français": one event with sessions per library.
+        const conversation = (location: string, dates: string[]) =>
+          rawEvent({ title: "Ateliers de conversation en français", source: "openagenda_bibliotheques", description: "Vous apprenez le français ? Ce rendez-vous est pour vous.", location, date_start: dates[0], date_end: dates.at(-1)!, sessions: dates.map((date) => ({ date, start: "14:00", end: "16:00" })), continuous: false });
+        const all = [conversation("Bibliothèque Madeleine-Riffaud", ["2026-12-08", "2026-12-15"]), conversation("Bibliothèque Émilie-du-Châtelet", ["2026-12-15", "2026-12-29"])];
+        const [event, ...rest] = mergeEvents(all, categorized(all));
+        expect(rest).toHaveLength(0);
+        expect(event.sessions?.filter((s) => s.date === "2026-12-15").map((s) => s.location ?? event.location)).toEqual(["Bibliothèque Madeleine-Riffaud", "Bibliothèque Émilie-du-Châtelet"]);
+      });
+
+      it("keeps its id when its first date, at another place, leaves the window", () => {
+        const before = mergeEvents([parment, aretha, parmentAgain], categorized([parment, aretha, parmentAgain]));
+        const after = mergeEvents([aretha, parmentAgain], categorized([aretha, parmentAgain]));
+        expect(before).toHaveLength(1);
+        expect(after).toHaveLength(1);
+        expect(after[0].location).toBe("Bibliothèque Aretha-Franklin");
+        expect(after[0].id).toBe(before[0].id);
+      });
     });
 
     it("never forms without description", () => {
