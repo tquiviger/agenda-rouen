@@ -1,8 +1,11 @@
 import { CATEGORIES, type Category } from "../lib/types";
 import type { RawEvent } from "./types";
 
-/** Maps each input string to a category name. Values outside CATEGORIES are treated as "autre". */
-export type Classifier = (system: string, items: string[]) => Promise<Record<string, string>>;
+/**
+ * Returns one category name per input item, in the same order (undefined when the model skipped one).
+ * Values outside CATEGORIES are treated as "autre".
+ */
+export type Classifier = (system: string, items: string[]) => Promise<(string | undefined)[]>;
 
 const TITLE_BATCH_SIZE = 100;
 
@@ -54,13 +57,13 @@ const CATEGORY_LIST = CATEGORIES.join(", ");
 
 const CATEGORY_PROMPT = `Tu classes des événements culturels et sportifs à Rouen et ses environs.
 Catégories disponibles : ${CATEGORY_LIST}.
-Tu reçois une liste JSON de catégories brutes venant de sites d'agenda. Assigne à chacune la catégorie la plus pertinente.
-Réponds en JSON strict : un objet dont les clés sont les catégories brutes et les valeurs des catégories de la liste.`;
+Tu reçois un objet JSON dont les clés sont des numéros et les valeurs des catégories brutes venant de sites d'agenda. Assigne à chacune la catégorie la plus pertinente.
+Réponds en JSON strict : un objet avec les mêmes numéros comme clés et une catégorie de la liste comme valeur.`;
 
 const TITLE_PROMPT = `Tu classes des événements culturels et sportifs à Rouen et ses environs.
 Catégories disponibles : ${CATEGORY_LIST}.
-Tu reçois une liste JSON de titres d'événements. Assigne à chacun la catégorie la plus pertinente.
-Réponds en JSON strict : un objet dont les clés sont les titres et les valeurs des catégories de la liste.`;
+Tu reçois un objet JSON dont les clés sont des numéros et les valeurs des titres d'événements. Assigne à chacun la catégorie la plus pertinente.
+Réponds en JSON strict : un objet avec les mêmes numéros comme clés et une catégorie de la liste comme valeur.`;
 
 /**
  * Returns the category for each raw event, or null when the event must be dropped.
@@ -77,15 +80,18 @@ export async function categorize(
   );
   const uncategorizedTitles = unique(needsLlm.filter((e) => !e.raw_category).map((e) => e.title));
 
-  const llmCategories: Record<string, string> = {};
-  const llmTitles: Record<string, string> = {};
+  const llmCategories = new Map<string, string | undefined>();
+  const llmTitles = new Map<string, string | undefined>();
   if (classifier) {
-    if (unknownCategories.length) {
-      Object.assign(llmCategories, await classifier(CATEGORY_PROMPT, unknownCategories));
-    }
+    const run = async (prompt: string, items: string[], into: Map<string, string | undefined>) => {
+      const answers = await classifier(prompt, items);
+      items.forEach((item, i) => into.set(item, answers[i]));
+      const missing = items.filter((_, i) => !answers[i]).length;
+      if (missing) console.warn(`LLM left ${missing}/${items.length} items unclassified (they become "autre")`);
+    };
+    if (unknownCategories.length) await run(CATEGORY_PROMPT, unknownCategories, llmCategories);
     for (let i = 0; i < uncategorizedTitles.length; i += TITLE_BATCH_SIZE) {
-      const batch = uncategorizedTitles.slice(i, i + TITLE_BATCH_SIZE);
-      Object.assign(llmTitles, await classifier(TITLE_PROMPT, batch));
+      await run(TITLE_PROMPT, uncategorizedTitles.slice(i, i + TITLE_BATCH_SIZE), llmTitles);
     }
   }
 
@@ -96,9 +102,9 @@ export async function categorize(
     } else if (e.raw_category in STATIC_CATEGORY_MAPPING) {
       result.set(e, STATIC_CATEGORY_MAPPING[e.raw_category]);
     } else if (e.raw_category) {
-      result.set(e, asCategory(llmCategories[e.raw_category]));
+      result.set(e, asCategory(llmCategories.get(e.raw_category)));
     } else {
-      result.set(e, asCategory(llmTitles[e.title]));
+      result.set(e, asCategory(llmTitles.get(e.title)));
     }
   }
   return result;

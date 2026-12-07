@@ -21,10 +21,11 @@ const base: Event = {
 };
 
 describe("buildIcs", () => {
-  it("creates a 2-hour Europe/Paris slot for timed single-day events", () => {
+  it("creates a 2-hour slot in UTC for timed single-day events", () => {
     const ics = buildIcs(base, NOW);
-    expect(ics).toContain("DTSTART;TZID=Europe/Paris:20261212T203000");
-    expect(ics).toContain("DTEND;TZID=Europe/Paris:20261212T223000");
+    expect(ics).toContain("DTSTART:20261212T193000Z");
+    expect(ics).toContain("DTEND:20261212T213000Z");
+    expect(ics).not.toContain("TZID");
     expect(ics).toContain("DTSTAMP:20261209T100000Z");
     expect(ics).toContain("UID:abc123@agenda-rouen");
   });
@@ -49,7 +50,9 @@ describe("buildIcs", () => {
     expect(lines.some((l) => l.startsWith(" é"))).toBe(true);
   });
 
-  it("caps late events at 23:59", () => {
-    expect(buildIcs({ ...base, time: "22:30" }, NOW)).toContain("DTEND;TZID=Europe/Paris:20261212T235900");
+  it("uses summer time offsets", () => {
+    const ics = buildIcs({ ...base, date_start: "2026-07-14", time: "22:30" }, NOW);
+    expect(ics).toContain("DTSTART:20260714T203000Z");
+    expect(ics).toContain("DTEND:20260714T223000Z");
   });
 });

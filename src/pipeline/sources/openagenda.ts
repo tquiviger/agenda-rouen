@@ -1,4 +1,4 @@
-import { addDays, isoDatePart } from "../../lib/dates";
+import { addDays, isoDatePart, parisOffset } from "../../lib/dates";
 import { fetchJson } from "../http";
 import type { DateWindow, RawEvent, Source } from "../types";
 
@@ -42,14 +42,15 @@ export function openAgendaSources(): Source[] {
 async function scrapeAgenda(name: string, uid: number, window: DateWindow): Promise<RawEvent[]> {
   const events: RawEvent[] = [];
   let after: (string | number)[] | undefined;
+  const lastDay = addDays(window.today, window.days - 1);
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const url = new URL(`https://openagenda.com/agendas/${uid}/events.v2.json`);
     url.searchParams.set("detailed", "1");
     url.searchParams.set("limit", String(PAGE_SIZE));
     url.searchParams.set("monolingual", "fr");
-    url.searchParams.set("timings[gte]", `${window.today}T00:00:00Z`);
-    url.searchParams.set("timings[lte]", `${addDays(window.today, window.days)}T23:59:59Z`);
+    url.searchParams.set("timings[gte]", `${window.today}T00:00:00${parisOffset(window.today)}`);
+    url.searchParams.set("timings[lte]", `${lastDay}T23:59:59${parisOffset(lastDay)}`);
     for (const value of after ?? []) url.searchParams.append("after[]", String(value));
 
     const data = await fetchJson<OaPage>(url);

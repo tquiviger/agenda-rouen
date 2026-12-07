@@ -24,10 +24,10 @@ Failing the build is the error-handling strategy: `runPipeline` throws `Pipeline
 
 - `sources/`: each exports a `Source` (`name`, `enabled`, `scrape(window)`). Window is 30 days from today in Europe/Paris.
   - `openagenda.ts`: 3 agendas via the public v2 JSON API, cursor pagination with `after[]`. Image URL is `image.base + image.filename`.
-  - `jds.ts`: one HTML page per day, parsed with cheerio. Month names in URLs must be unaccented (`decembre`): accented URLs return an empty page with a 200. Date formats: `Le DD/MM/YYYY`, `DD/MM/YYYY → DD/MM/YYYY`, `Du … au …`, `Jusqu'au DD/MM/YYYY`.
+  - `jds.ts`: one HTML page per day, parsed with cheerio; up to 3 failed day pages are tolerated. Month names in URLs must be unaccented (`decembre`): accented URLs return an empty page with a 200. Date formats: `Le DD/MM/YYYY`, `DD/MM/YYYY → DD/MM/YYYY`, `Du … au …`, `Jusqu'au DD/MM/YYYY`.
 - `classify.ts`: source overrides, then static raw-category mapping (null drops the event), then the LLM for unknown categories and for events without a category (by title, batches of 100).
-- `gemini.ts`: `@google/genai`, JSON output, retries on 429/5xx/network, 60 s timeout. Default model `gemini-3.5-flash-lite` (newer flash models were overloaded); `GEMINI_MODEL` overrides it.
-- `merge.ts`: dedup by normalized title + start date, merges urls/sources, deterministic 16-hex id.
+- `gemini.ts`: `@google/genai`, items sent and answered by index (`{"0": …}`), retries only on 429/5xx/network, 60 s timeout. Default model `gemini-3.5-flash-lite` (newer flash models were overloaded); `GEMINI_MODEL` overrides it.
+- `merge.ts`: dedup by normalized title (accents, punctuation, years ignored) + start day, or + end day for multi-day events (JDS "Jusqu'au" starts are placeholders). Merges urls/sources, keeps the earliest start, id stable across builds.
 
 Shared types (`Event`, `EventsFile`, `Category`, `CATEGORIES`) live in `src/lib/types.ts`. Date helpers shared by pipeline and UI live in `src/lib/dates.ts`; all dates are `YYYY-MM-DD` strings, never `Date` objects in local time.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, isoDatePart, parisToday, parseFrDate } from "./dates";
+import { addDays, isoDatePart, parisOffset, parisToday, parseFrDate } from "./dates";
 
 describe("dates", () => {
   it("computes today in Paris, not UTC", () => {
@@ -16,6 +16,11 @@ describe("dates", () => {
     expect(parseFrDate("24/03/2026")).toBe("2026-03-24");
     expect(parseFrDate("31/02/2026")).toBeNull();
     expect(parseFrDate("2026-03-24")).toBeNull();
+  });
+
+  it("returns the Paris offset for winter and summer time", () => {
+    expect(parisOffset("2026-12-09")).toBe("+01:00");
+    expect(parisOffset("2026-07-01")).toBe("+02:00");
   });
 
   it("extracts the date part of ISO strings", () => {

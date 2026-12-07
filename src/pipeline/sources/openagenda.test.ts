@@ -1,5 +1,35 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseOpenAgendaEvent } from "./openagenda";
+
+const page = JSON.parse(
+  readFileSync(new URL("./__fixtures__/openagenda-page.json", import.meta.url), "utf8"),
+) as { events: Parameters<typeof parseOpenAgendaEvent>[0][] };
+
+describe("parseOpenAgendaEvent on a real API page", () => {
+  const events = page.events.map((raw) => parseOpenAgendaEvent(raw, "openagenda_rouen"));
+
+  it("parses every event", () => {
+    expect(events.map((e) => e?.title)).toEqual([
+      "Puzzle participatif",
+      "S'emparer du paysage",
+      "Installations lumineuses à l'Aître Saint-Maclou",
+      "Ensemble nous sommes Monet, l’incroyable défi",
+    ]);
+  });
+
+  it("produces valid dates, canonical URLs and real image files", () => {
+    for (const e of events) {
+      expect(e?.date_start).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(e?.url).toMatch(/^https:\/\/openagenda\.com\/.+\/events\//);
+      if (e?.image_url) {
+        expect(e.image_url).toMatch(/\.base\.image\.jpg$/);
+        expect(e.thumb_url).toMatch(/\.thumb\.image\.jpg$/);
+      }
+    }
+    expect(events[0]).toMatchObject({ date_start: "2026-12-05", time: "10:00", location: "Bibliothèque Parment" });
+  });
+});
 
 const base = {
   title: "Puzzle participatif",
@@ -18,7 +48,7 @@ const base = {
   canonicalUrl: "https://openagenda.com/rouen-bibliotheques/events/5730067_puzzle-participatif",
 };
 
-describe("parseOpenAgendaEvent", () => {
+describe("parseOpenAgendaEvent edge cases", () => {
   it("maps a real-shaped event", () => {
     expect(parseOpenAgendaEvent(base, "openagenda_rouen")).toEqual({
       title: "Puzzle participatif",

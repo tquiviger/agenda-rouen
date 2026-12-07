@@ -57,10 +57,11 @@ export default function EventList({ events, buildDay }: Props) {
 
   const categoryOptions: ChipOption<Category | null>[] = [
     { value: null, label: "Toutes", count: Object.values(counts).reduce((a, b) => a + b, 0) },
-    ...CATEGORIES.filter((c) => counts[c]).map((c) => ({
+    // The selected category stays listed (with 0) so the active filter remains visible and removable.
+    ...CATEGORIES.filter((c) => counts[c] || c === category).map((c) => ({
       value: c,
       label: CATEGORY_CONFIG[c].label,
-      count: counts[c],
+      count: counts[c] ?? 0,
       style: categoryStyle(c),
       selectedClassName: "cat",
     })),

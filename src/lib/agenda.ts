@@ -170,7 +170,8 @@ export function formatWhen(e: Event, today: string): string {
     const withYear = sameYear(e.date_start, today) ? day : `${day} ${e.date_start.slice(0, 4)}`;
     return e.time ? `${withYear} à ${e.time.replace(":", "h")}` : withYear;
   }
-  if (e.date_start < today) return `Jusqu'au ${formatShortDate(end, today)}`;
+  // Already running (JDS "Jusqu'au" events carry the build day as a placeholder start).
+  if (e.date_start <= today) return `Jusqu'au ${formatShortDate(end, today)}`;
   return `Du ${formatShortDate(e.date_start, today)} au ${formatShortDate(end, today)}`;
 }
 

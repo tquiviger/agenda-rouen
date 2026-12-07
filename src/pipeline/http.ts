@@ -1,4 +1,4 @@
-const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
+const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
 const MAX_RETRIES = 3;
 const BACKOFF_BASE_MS = 1500;
 const TIMEOUT_MS = 30_000;
@@ -7,7 +7,7 @@ export const USER_AGENT = "AgendaRouen/1.0";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** GET with exponential backoff on timeouts, network errors and 429/502/503/504. */
+/** GET with exponential backoff on timeouts, network errors, 429 and 5xx gateway errors. */
 export async function fetchWithRetry(url: string | URL): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     const isLast = attempt === MAX_RETRIES;

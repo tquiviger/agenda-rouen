@@ -63,7 +63,7 @@ export default function EventModal({ event, open, today, onClose }: Props) {
 }
 
 function EventDetails({ event, today, onClose }: { event: Event; today: string; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const [shareState, setShareState] = useState<"idle" | "copied" | "failed">("idle");
   const mainUrl = event.urls[0];
   const place = [event.location, event.address].filter(Boolean).join(", ");
   const mapsUrl = place
@@ -76,9 +76,13 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
       await navigator.share({ title: event.title, url: mainUrl }).catch(() => {});
       return;
     }
-    await navigator.clipboard.writeText(mainUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(mainUrl);
+      setShareState("copied");
+    } catch {
+      setShareState("failed");
+    }
+    setTimeout(() => setShareState("idle"), 2500);
   };
 
   return (
@@ -147,9 +151,9 @@ function EventDetails({ event, today, onClose }: { event: Event; today: string; 
             {mainUrl && (
               <ActionButton
                 onClick={share}
-                icon={copied ? <Check className="size-5" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
+                icon={shareState === "copied" ? <Check className="size-5" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
               >
-                {copied ? "Lien copié" : "Partager"}
+                {{ idle: "Partager", copied: "Lien copié", failed: "Copie impossible" }[shareState]}
               </ActionButton>
             )}
           </div>

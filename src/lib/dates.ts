@@ -29,3 +29,11 @@ function isValidIsoDate(iso: string): boolean {
   const d = new Date(`${iso}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
 }
+
+/** Europe/Paris UTC offset ("+01:00" or "+02:00") in effect at noon on the given day. */
+export function parisOffset(isoDate: string): string {
+  const name = new Intl.DateTimeFormat("en", { timeZone: "Europe/Paris", timeZoneName: "longOffset" })
+    .formatToParts(new Date(`${isoDate}T12:00:00Z`))
+    .find((p) => p.type === "timeZoneName")?.value;
+  return name?.replace("GMT", "") || "+00:00";
+}

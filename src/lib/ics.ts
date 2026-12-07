@@ -1,9 +1,10 @@
-import { addDays } from "./dates";
+import { addDays, parisOffset } from "./dates";
 import type { Event } from "./types";
 
 const DEFAULT_DURATION_HOURS = 2;
 
 const compactDate = (iso: string) => iso.replaceAll("-", "");
+const compactUtc = (date: Date) => date.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
 
 function escapeText(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
@@ -29,7 +30,7 @@ function fold(line: string): string {
 }
 
 /**
- * Single-day events with a time get a 2-hour slot in Europe/Paris.
+ * Single-day events with a time get a 2-hour slot, written in UTC so no VTIMEZONE block is needed.
  * Everything else is an all-day event (DTEND is exclusive).
  */
 export function buildIcs(event: Event, now: Date = new Date()): string {
@@ -38,14 +39,9 @@ export function buildIcs(event: Event, now: Date = new Date()): string {
 
   let dates: string[];
   if (timed) {
-    const [hours, minutes] = event.time.split(":").map(Number);
-    const endHours = Math.min(hours + DEFAULT_DURATION_HOURS, 23);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const day = compactDate(event.date_start);
-    dates = [
-      `DTSTART;TZID=Europe/Paris:${day}T${pad(hours)}${pad(minutes)}00`,
-      `DTEND;TZID=Europe/Paris:${day}T${pad(endHours)}${pad(endHours === 23 ? 59 : minutes)}00`,
-    ];
+    const start = new Date(`${event.date_start}T${event.time}:00${parisOffset(event.date_start)}`);
+    const finish = new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000);
+    dates = [`DTSTART:${compactUtc(start)}`, `DTEND:${compactUtc(finish)}`];
   } else {
     dates = [
       `DTSTART;VALUE=DATE:${compactDate(event.date_start)}`,
@@ -61,7 +57,7 @@ export function buildIcs(event: Event, now: Date = new Date()): string {
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
     `UID:${event.id}@agenda-rouen`,
-    `DTSTAMP:${now.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
+    `DTSTAMP:${compactUtc(now)}`,
     ...dates,
     `SUMMARY:${escapeText(event.title)}`,
     location && `LOCATION:${escapeText(location)}`,

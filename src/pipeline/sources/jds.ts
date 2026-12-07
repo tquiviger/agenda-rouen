@@ -5,6 +5,7 @@ import type { DateWindow, RawEvent, Source } from "../types";
 
 const BASE_DAY_URL = "https://www.jds.fr/rouen/agenda/agenda-du-jour";
 const CONCURRENCY = 5;
+const MAX_FAILED_DAYS = 3;
 
 const FR_WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 // Unaccented on purpose: "décembre" URLs return an empty agenda with a 200.
@@ -31,7 +32,18 @@ export function dayUrl(isoDate: string): string {
 
 async function scrapeJds(window: DateWindow): Promise<RawEvent[]> {
   const days = Array.from({ length: window.days }, (_, i) => addDays(window.today, i));
-  const perDay = await mapWithConcurrency(days, CONCURRENCY, fetchDay);
+  const failures: string[] = [];
+  const perDay = await mapWithConcurrency(days, CONCURRENCY, (day) =>
+    fetchDay(day).catch((err: unknown) => {
+      failures.push(`${day}: ${String(err)}`);
+      return [];
+    }),
+  );
+  // A few broken day pages should not cost the whole source; many mean the site is down or changed.
+  if (failures.length > MAX_FAILED_DAYS) {
+    throw new Error(`${failures.length} day pages failed, e.g. ${failures[0]}`);
+  }
+  if (failures.length) console.warn(`JDS: skipped ${failures.length} day page(s):`, failures);
 
   // Multi-day events appear on every day page; the first (earliest) occurrence wins.
   const seen = new Set<string>();

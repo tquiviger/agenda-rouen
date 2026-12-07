@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI } from "@google/genai";
 import type { Classifier } from "./classify";
 
 const MAX_RETRIES = 3;
@@ -11,15 +11,25 @@ const TIMEOUT_MS = 60_000;
  */
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
+/** Only overload and transport failures are worth retrying; bad output would fail the same way. */
+function isTransient(err: unknown): boolean {
+  if (err instanceof ApiError) return err.status === 429 || err.status >= 500;
+  const name = (err as { name?: string }).name;
+  return err instanceof TypeError || name === "AbortError" || name === "TimeoutError";
+}
+
+/** Items are sent as {"0": item, ...} and answers read back by index, so rewritten keys cannot cause misses. */
 export function geminiClassifier(apiKey: string, model: string = DEFAULT_MODEL): Classifier {
   const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: TIMEOUT_MS } });
 
   return async (system, items) => {
+    const input = Object.fromEntries(items.map((item, i) => [String(i), item]));
     for (let attempt = 0; ; attempt++) {
+      let text: string | undefined;
       try {
         const response = await ai.models.generateContent({
           model,
-          contents: JSON.stringify(items),
+          contents: JSON.stringify(input),
           config: {
             systemInstruction: system,
             temperature: 0,
@@ -27,21 +37,32 @@ export function geminiClassifier(apiKey: string, model: string = DEFAULT_MODEL):
             maxOutputTokens: 16384,
           },
         });
-        const parsed: unknown = JSON.parse(response.text ?? "");
-        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-          throw new Error(`non-object JSON: ${String(response.text).slice(0, 200)}`);
-        }
-        return parsed as Record<string, string>;
+        text = response.text;
       } catch (err) {
-        const status = (err as { status?: number }).status ?? 0;
-        const retryable = status === 429 || status >= 500 || status === 0;
-        if (retryable && attempt < MAX_RETRIES) {
+        if (isTransient(err) && attempt < MAX_RETRIES) {
           await new Promise((r) => setTimeout(r, BACKOFF_BASE_MS * 2 ** attempt));
           continue;
         }
-        const message = err instanceof Error ? err.message : String(err);
-        throw new Error(`Gemini (${model}): ${message}`, { cause: err });
+        throw new Error(`Gemini (${model}): ${err instanceof Error ? err.message : String(err)}`, { cause: err });
       }
+      return parseAnswers(text, items.length, model);
     }
   };
+}
+
+function parseAnswers(text: string | undefined, count: number, model: string): (string | undefined)[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text ?? "");
+  } catch {
+    throw new Error(`Gemini (${model}): invalid JSON: ${String(text).slice(0, 200)}`);
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error(`Gemini (${model}): expected a JSON object, got ${String(text).slice(0, 200)}`);
+  }
+  const answers = parsed as Record<string, unknown>;
+  return Array.from({ length: count }, (_, i) => {
+    const value = answers[String(i)];
+    return typeof value === "string" ? value : undefined;
+  });
 }

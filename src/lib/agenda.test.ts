@@ -132,6 +132,7 @@ describe("formatting", () => {
       "Du 12 déc. au 3 janv. 2027",
     );
     expect(formatWhen(event({ date_start: "2026-11-01", date_end: "2026-12-31" }), TODAY)).toBe("Jusqu'au 31 déc.");
+    expect(formatWhen(event({ date_start: TODAY, date_end: "2026-12-31" }), TODAY)).toBe("Jusqu'au 31 déc.");
   });
 
   it("flags last days of long-running events", () => {

@@ -31,6 +31,21 @@ describe("mergeEvents", () => {
     expect(mergeEvents([a, b], categorized([a, b]))[0].sources[0]).toBe("openagenda_bibliotheques");
   });
 
+  it("merges multi-day events on title and end date, keeping the earliest start and an image", () => {
+    const jds = rawEvent({ title: "Marché de Noël de Rouen 2026", source: "jds", date_start: "2026-12-09", date_end: "2026-12-27", description: "longue description" });
+    const oa = rawEvent({ title: "Marche de noël de Rouen !", source: "openagenda_rouen", date_start: "2026-11-25", date_end: "2026-12-27", image_url: "https://img/x.jpg", thumb_url: "https://img/t.jpg" });
+    const [event, ...rest] = mergeEvents([jds, oa], categorized([jds, oa]));
+    expect(rest).toHaveLength(0);
+    expect(event).toMatchObject({ date_start: "2026-11-25", image_url: "https://img/x.jpg", thumb_url: "https://img/t.jpg" });
+    expect(event.sources).toEqual(["jds", "openagenda_rouen"]);
+  });
+
+  it("gives multi-day events the same id whatever their placeholder start", () => {
+    const monday = rawEvent({ date_start: "2026-12-07", date_end: "2026-12-27" });
+    const tuesday = rawEvent({ date_start: "2026-12-08", date_end: "2026-12-27" });
+    expect(mergeEvents([monday], categorized([monday]))[0].id).toBe(mergeEvents([tuesday], categorized([tuesday]))[0].id);
+  });
+
   it("drops events categorized as null", () => {
     const a = rawEvent();
     expect(mergeEvents([a], categorized([a], null))).toEqual([]);

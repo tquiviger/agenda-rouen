@@ -25,7 +25,7 @@ describe("categorize", () => {
 
   it("asks the LLM for unknown categories and untitled events, once per unique value", async () => {
     const classifier = vi.fn<Classifier>(async (_system, items) =>
-      Object.fromEntries(items.map((i) => [i, i.includes("Jazz") || i.includes("Opéra") ? "musique" : "sport"])),
+      items.map((i) => (i.includes("Jazz") || i.includes("Opéra") ? "musique" : "sport")),
     );
     const a = rawEvent({ raw_category: "Opéra à Rouen" });
     const b = rawEvent({ raw_category: "Opéra à Rouen", title: "Autre" });
@@ -41,7 +41,7 @@ describe("categorize", () => {
   });
 
   it("batches titles by 100", async () => {
-    const classifier = vi.fn<Classifier>(async () => ({}));
+    const classifier = vi.fn<Classifier>(async (_system, items) => items.map(() => undefined));
     const events = Array.from({ length: 250 }, (_, i) => rawEvent({ title: `Event ${i}` }));
     await categorize(events, classifier);
     expect(classifier.mock.calls.map((call) => call[1].length)).toEqual([100, 100, 50]);
@@ -49,8 +49,16 @@ describe("categorize", () => {
 
   it("falls back to 'autre' for invalid LLM answers or no classifier", async () => {
     const e = rawEvent({ title: "Truc" });
-    expect((await categorize([e], async () => ({ Truc: "cuisine" }))).get(e)).toBe("autre");
+    expect((await categorize([e], async () => ["cuisine"])).get(e)).toBe("autre");
+    expect((await categorize([e], async () => [undefined])).get(e)).toBe("autre");
     expect((await categorize([e], null)).get(e)).toBe("autre");
+  });
+
+  it("maps answers back by position, not by text", async () => {
+    const a = rawEvent({ title: "Concert « Jazz » – Hangar 23" });
+    const b = rawEvent({ title: "Match de foot" });
+    const result = await categorize([a, b], async () => ["musique", "sport"]);
+    expect([result.get(a), result.get(b)]).toEqual(["musique", "sport"]);
   });
 
   it("propagates LLM failures so the build fails", async () => {

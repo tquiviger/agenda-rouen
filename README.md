@@ -75,7 +75,7 @@ src/pipeline/
   sources/                    un fichier par source, avec tests et fixtures HTML réelles
   classify.ts                 mapping statique + appel LLM
   gemini.ts                   client Gemini (retries, timeout)
-  merge.ts                    dédoublonnage titre + date, fusion des URLs et sources
+  merge.ts                    dédoublonnage entre sources, fusion des URLs et sources
   run.ts                      orchestration et garde-fous
 src/app/page.tsx              page statique, lit data/events.json au build
 src/app/api/cron/refresh/     route appelée par Vercel Cron
