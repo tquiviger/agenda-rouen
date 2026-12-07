@@ -173,11 +173,14 @@ const UNAVAILABLE = /(^|[^\p{L}])(complet|annul[ée]e?|report[ée]e?)(?![\p{L}])
 /**
  * Moves the best cover candidate first: available, with an image and a headline category;
  * else available with an image. Otherwise the order is kept.
+ * With `preferred`, candidates passing it are tried first.
  */
-export function withHeroFirst(list: Event[]): Event[] {
-  const candidate = (e: Event) => e.image_id && !UNAVAILABLE.test(e.title);
-  const strong = list.findIndex((e) => candidate(e) && !LOW_KEY_CATEGORIES.has(e.category));
-  const pick = strong >= 0 ? strong : list.findIndex(candidate);
+export function withHeroFirst(list: Event[], preferred?: (e: Event) => boolean): Event[] {
+  const candidate = (e: Event) => !!e.image_id && !UNAVAILABLE.test(e.title);
+  const strong = (e: Event) => candidate(e) && !LOW_KEY_CATEGORIES.has(e.category);
+  const tiers = preferred ? [(e: Event) => preferred(e) && strong(e), (e: Event) => preferred(e) && candidate(e)] : [];
+  tiers.push(strong, candidate);
+  const pick = tiers.map((tier) => list.findIndex(tier)).find((i) => i >= 0) ?? -1;
   if (pick <= 0) return list;
   return [list[pick], ...list.slice(0, pick), ...list.slice(pick + 1)];
 }
@@ -187,7 +190,10 @@ export function buildTab(events: Event[], tab: Tab, filters: Filters, today: str
   const sunday = sundayOf(today);
 
   if (tab === "ongoing") {
-    const list = withHeroFirst(visible.filter((e) => isOngoing(e, today)).sort(byEndDate));
+    const list = withHeroFirst(
+      visible.filter((e) => isOngoing(e, today)).sort(byEndDate),
+      (e) => !!e.sessions?.some((s) => s.date === today),
+    );
     return withOverflow(list, today, [], "Toutes les expositions et événements en cours");
   }
 
@@ -255,6 +261,8 @@ const dateFormat = (options: Intl.DateTimeFormatOptions) =>
 const SHORT_DATE = dateFormat({ day: "numeric", month: "short" });
 const SHORT_DATE_YEAR = dateFormat({ day: "numeric", month: "short", year: "numeric" });
 const LONG_DATE = dateFormat({ weekday: "long", day: "numeric", month: "long" });
+const NEXT_OPENING = dateFormat({ weekday: "short", day: "numeric", month: "short" });
+const NEXT_OPENING_YEAR = dateFormat({ weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const DOW = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -264,6 +272,10 @@ const sameYear = (a: string, b: string) => a.slice(0, 4) === b.slice(0, 4);
 export function formatShortDate(day: string, today: string): string {
   return (sameYear(day, today) ? SHORT_DATE : SHORT_DATE_YEAR).format(toDate(day));
 }
+
+/** "mer. 16 déc." or "sam. 2 janv. 2027". */
+const formatNextOpening = (day: string, today: string) =>
+  (sameYear(day, today) ? NEXT_OPENING : NEXT_OPENING_YEAR).format(toDate(day));
 
 export const dayOfWeek = (day: string) => DOW[weekday(day)];
 export const dayOfMonth = (day: string) => String(toDate(day).getUTCDate());
@@ -275,12 +287,40 @@ export function formatUntil(e: Event, today: string): string {
   return `Jusqu'au ${formatShortDate(end, today)}`;
 }
 
+/** "13h30", "9h". */
+function formatHour(time: string): string {
+  const [hours, minutes] = time.split(":");
+  return `${Number(hours)}h${minutes === "00" ? "" : minutes}`;
+}
+
+/**
+ * Today's status of an ongoing continuous event with sessions: "Ouvert aujourd'hui de 13h30 à 17h30".
+ * "" for other events, which keep "Jusqu'au…" (see `formatUntil`).
+ */
+export function formatTodayStatus(e: Event, today: string): string {
+  if (e.continuous !== true || !e.sessions?.length || !isOngoing(e, today)) return "";
+  const slots = e.sessions.filter((s) => s.date === today);
+  if (!slots.length) {
+    const next = e.sessions.find((s) => s.date > today);
+    return next ? `Fermé aujourd'hui · prochaine ouverture ${formatNextOpening(next.date, today)}` : "Fermé aujourd'hui";
+  }
+  if (slots.length === 1) {
+    const { start, end } = slots[0];
+    return end ? `Ouvert aujourd'hui de ${formatHour(start)} à ${formatHour(end)}` : `Ouvert aujourd'hui dès ${formatHour(start)}`;
+  }
+  const ranges = slots.map((s) => (s.end ? `${formatHour(s.start)}–${formatHour(s.end)}` : formatHour(s.start)));
+  return `Ouvert aujourd'hui · ${ranges.join(", ")}`;
+}
+
+/** Label of an event listed in "En cours": today's status when it has sessions, else "Jusqu'au…". */
+export const formatOngoing = (e: Event, today: string) => formatTodayStatus(e, today) || formatUntil(e, today);
+
 /**
  * Short label above titles: "Aujourd'hui · 18h00", "Sam 12 · 20h00", "Mer 16 déc.", "Jusqu'au 30 déc.".
  * `from` is the first day of the list the event is shown in (Saturday in the weekend tab).
  */
 export function formatKicker(e: Event, today: string, from: string = today): string {
-  if (isOngoing(e, today)) return formatUntil(e, today);
+  if (isOngoing(e, today)) return formatOngoing(e, today);
   const day = effectiveDay(e, from);
   let label: string;
   if (day === today) label = "Aujourd'hui";

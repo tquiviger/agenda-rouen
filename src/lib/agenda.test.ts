@@ -3,6 +3,7 @@ import {
   buildTab,
   FEATURED_COUNT,
   formatKicker,
+  formatTodayStatus,
   formatUntil,
   formatWhen,
   limitSections,
@@ -15,7 +16,7 @@ import {
   visibleEvents,
   weekendRange,
 } from "./agenda";
-import type { Event } from "./types";
+import type { Event, Session } from "./types";
 
 // 2026-12-09 is a Wednesday
 const TODAY = "2026-12-09";
@@ -326,6 +327,70 @@ describe("events with sessions", () => {
     const later = event({ title: "Réveillon", date_start: "2026-12-22" });
     expect(upcomingSummary([nuitsPolaires(), later], NO_FILTER, TODAY)).toEqual({ count: 2, lastDay: "2026-12-22" });
     expect(upcomingSummary([], NO_FILTER, TODAY)).toEqual({ count: 0, lastDay: null });
+  });
+});
+
+describe("today's status of continuous events with sessions", () => {
+  const expo = (sessions: Session[]) =>
+    event({
+      title: "Mirage",
+      category: "expositions",
+      date_start: "2026-11-02",
+      date_end: "2026-12-31",
+      continuous: true,
+      sessions,
+    });
+
+  it("gives today's opening hours when open today", () => {
+    const e = expo([{ date: TODAY, start: "13:30", end: "17:30" }, { date: "2026-12-10", start: "13:30", end: "17:30" }]);
+    expect(formatTodayStatus(e, TODAY)).toBe("Ouvert aujourd'hui de 13h30 à 17h30");
+    expect(formatKicker(e, TODAY)).toBe("Ouvert aujourd'hui de 13h30 à 17h30");
+  });
+
+  it("lists every opening range of today", () => {
+    const e = expo([{ date: TODAY, start: "09:30", end: "12:00" }, { date: TODAY, start: "14:00", end: "18:00" }]);
+    expect(formatTodayStatus(e, TODAY)).toBe("Ouvert aujourd'hui · 9h30–12h, 14h–18h");
+  });
+
+  it("gives the next opening day when closed today", () => {
+    const e = expo([{ date: "2026-12-08", start: "10:00", end: "18:00" }, { date: "2026-12-16", start: "10:00", end: "18:00" }]);
+    expect(formatTodayStatus(e, TODAY)).toBe("Fermé aujourd'hui · prochaine ouverture mer. 16 déc.");
+  });
+
+  it("says only closed today when no session is left in the window", () => {
+    const e = expo([{ date: "2026-12-08", start: "10:00", end: "18:00" }]);
+    expect(formatTodayStatus(e, TODAY)).toBe("Fermé aujourd'hui");
+  });
+
+  it("gives only the opening time of a session without an end time", () => {
+    expect(formatTodayStatus(expo([{ date: TODAY, start: "10:00", end: "" }]), TODAY)).toBe("Ouvert aujourd'hui dès 10h");
+    const twoSlots = expo([{ date: TODAY, start: "10:00", end: "" }, { date: TODAY, start: "14:00", end: "18:00" }]);
+    expect(formatTodayStatus(twoSlots, TODAY)).toBe("Ouvert aujourd'hui · 10h, 14h–18h");
+  });
+
+  it("leaves continuous events without sessions on « Jusqu'au… » and « Derniers jours »", () => {
+    const jds = event({ title: "Expo JDS", date_start: "2026-11-01", date_end: "2026-12-31" });
+    const endingSoon = event({ title: "Expo JDS", date_start: "2026-11-01", date_end: "2026-12-11" });
+    const singleTiming = event({
+      date_start: "2026-12-05",
+      date_end: "2026-12-20",
+      sessions: [{ date: "2026-12-05", start: "10:00", end: "18:00" }],
+    });
+    expect(formatTodayStatus(jds, TODAY)).toBe("");
+    expect(formatKicker(jds, TODAY)).toBe("Jusqu'au 31 déc.");
+    expect(formatKicker(endingSoon, TODAY)).toBe("Derniers jours");
+    expect(formatKicker(singleTiming, TODAY)).toBe("Jusqu'au 20 déc.");
+  });
+
+  it("puts forward in En cours an event open today, with the usual cover criteria", () => {
+    const closed = expo([{ date: "2026-12-10", start: "10:00", end: "18:00" }]);
+    const endsFirst = { ...closed, id: "closed", title: "Fermée", date_end: "2026-12-20", image_id: "img" };
+    const openNoImage = { ...expo([{ date: TODAY, start: "10:00", end: "18:00" }]), id: "open-no-image", title: "Ouverte sans image" };
+    const open = { ...openNoImage, id: "open", title: "Ouverte", image_id: "img" };
+    const jds = event({ title: "Expo JDS", date_start: "2026-11-01", date_end: "2026-12-15", image_id: "img" });
+    const tab = buildTab([open, openNoImage, endsFirst, jds], "ongoing", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Ouverte", "Expo JDS", "Fermée", "Ouverte sans image"]);
+    expect(titles(buildTab([endsFirst, jds], "ongoing", NO_FILTER, TODAY).featured)).toEqual(["Expo JDS", "Fermée"]);
   });
 });
 
