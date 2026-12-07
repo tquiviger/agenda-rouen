@@ -9,7 +9,8 @@ import type { MergedEvent, RawEvent } from "./types";
  * overlap, share a start or an end, and their locations do not contradict each other (two
  * "Marché de Noël" ending the same day in Rouen and Elbeuf stay apart). A single-day entry also
  * matches a non-continuous entry whose sessions include that day, when locations are compatible;
- * a group holding such an entry is joined only by matching that entry.
+ * a group holding such an entry is joined only by matching that entry. A title extended by a subtitle
+ * also matches, on the same day and place: see `titleKeys`.
  *
  * A group is dropped only if every entry in it has a dropped category. The kept entry is the first
  * non-dropped one from an overridden source, else the one with the richest description.
@@ -25,9 +26,10 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
   // Events with sessions start the groups, so cards for different session days all join theirs.
   const groupingOrder = [...sorted].sort((a, b) => Number(hasSessionDays(b)) - Number(hasSessionDays(a)));
 
+  const keys = titleKeys(raw);
   const groupsByTitle = new Map<string, RawEvent[][]>();
   for (const e of groupingOrder) {
-    const title = normalize(e.title);
+    const title = keys.get(e) ?? normalize(e.title);
     const groups = groupsByTitle.get(title) ?? [];
     // A group with sessions is joined only through them, so a city-only entry cannot chain two productions.
     const group = groups.find((g) => {
@@ -56,12 +58,15 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
   const withSessions = [kept, ...group].find((e) => e.sessions);
   // A card for one session day gives only its text: it must not change the id (ICS UID), place or time.
   const identity = withSessions && isSessionDayOf(kept, withSessions) ? withSessions : kept;
+  // Several titles only with a subtitle (see `titleKeys`): the subtitled entry gives the title and the id, so
+  // the id is the one it has alone, whichever entry is kept for its text.
+  const titled = [identity, ...group].reduce((best, e) => (normalize(e.title).length > normalize(best.title).length ? e : best));
   const dateStart = group.reduce((min, e) => (e.date_start < min ? e.date_start : min), kept.date_start);
   // The entry kept for its text may cover fewer days than another source (e.g. remaining sessions).
   const lastEnd = group.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(kept));
   return {
-    id: eventId(identity),
-    title: kept.title,
+    id: eventId(titled),
+    title: titled === identity ? kept.title : titled.title,
     description: kept.description,
     date_start: dateStart,
     date_end: lastEnd === dateStart ? kept.date_end : lastEnd,
@@ -184,6 +189,47 @@ const unique = <T,>(values: T[]) => [...new Set(values)];
 type Dated = Pick<RawEvent, "date_start" | "date_end">;
 const endOf = (e: Dated) => e.date_end ?? e.date_start;
 const isSingleDay = (e: Dated) => endOf(e) === e.date_start;
+
+/**
+ * The normalized title each entry is grouped under: its own, unless another single-day entry of the same day,
+ * place and time extends it with a subtitle ("Comptines signées" and "Comptines signées : comptines en langue
+ * des signes française"), whose title it then takes. Two different subtitles of one title leave it alone.
+ */
+function titleKeys(raw: RawEvent[]): Map<RawEvent, string> {
+  const keys = new Map(raw.map((e) => [e, normalize(e.title)]));
+  const singles = raw.filter(isSingleDay);
+  for (const short of singles) {
+    const longer = unique(singles.filter((long) => extendsTitle(long, short)).map((long) => normalize(long.title)));
+    const longest = longer.reduce((max, t) => (t.length > max.length ? t : max), "");
+    // Chained subtitles ("A", "A : B", "A : B - C") are nested, so all take the longest.
+    if (longest && longer.every((t) => longest === t || longest.startsWith(`${t} `))) keys.set(short, longest);
+  }
+  return keys;
+}
+
+const timesCompatible = (a: RawEvent, b: RawEvent) => !a.time || !b.time || a.time === b.time;
+
+// Cheapest checks first: this runs on every pair of single-day entries.
+const extendsTitle = (long: RawEvent, short: RawEvent) =>
+  long.date_start === short.date_start &&
+  timesCompatible(long, short) &&
+  isSubtitled(long.title, short.title) &&
+  samePlace(long, short);
+
+const SUBTITLE_SEPARATOR = /\s*(?:[:|(–—]|\s-\s)/g;
+const MIN_TITLE_WORDS = 2;
+
+/**
+ * "Title : subtitle", "Title - subtitle" or "Title (subtitle)". The title needs two words of 3+ characters, so a
+ * generic "Concert" never absorbs "Concert : Trio Esquisse".
+ */
+function isSubtitled(long: string, short: string): boolean {
+  const title = normalize(short);
+  if (title.split(" ").filter((w) => w.length >= 3).length < MIN_TITLE_WORDS) return false;
+  return [...long.matchAll(SUBTITLE_SEPARATOR)].some(
+    (m) => normalize(long.slice(0, m.index)) === title && !!normalize(long.slice(m.index)),
+  );
+}
 
 function sameEvent(a: RawEvent, b: RawEvent): boolean {
   if (isSingleDay(a) && isSingleDay(b)) return a.date_start === b.date_start && samePlace(a, b);

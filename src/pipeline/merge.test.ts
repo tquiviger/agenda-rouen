@@ -481,4 +481,65 @@ describe("mergeEvents", () => {
     expect(rest).toHaveLength(0);
     expect(event.sources).toEqual(expect.arrayContaining(["jds", "openagenda_metropole"]));
   });
+
+  describe("a title and the same title with a subtitle, on the same day", () => {
+    const library = { location: "Bibliothèque Aretha-Franklin", address: "Rue Jean-Baptiste Lully, 76800 Saint-Étienne-du-Rouvray", time: "10:30" };
+    const short = rawEvent({ ...library, title: "Comptines signées", source: "openagenda_metropole", url: "https://oa.fr/short", description: "Des comptines en langue des signes." });
+    const long = rawEvent({ ...library, title: "Comptines signées : comptines en langue des signes française", source: "openagenda_metropole", url: "https://oa.fr/long" });
+    const merge = (events: RawEvent[]) => mergeEvents(events, categorized(events));
+
+    it("merge at the same place, keeping the longer title", () => {
+      const [event, ...rest] = merge([short, long]);
+      expect(rest).toHaveLength(0);
+      expect(event.title).toBe(long.title);
+      expect(event.description).toBe(short.description);
+      expect(event.urls).toEqual(["https://oa.fr/short", "https://oa.fr/long"]);
+    });
+
+    it("keep the id of the subtitled entry, whichever entry is kept for its text", () => {
+      const alone = merge([long])[0].id;
+      expect(merge([short, long])[0].id).toBe(alone);
+      const richLong = { ...long, description: "Une description bien plus longue que celle de l'autre annonce." };
+      expect(merge([short, richLong])[0].id).toBe(alone);
+    });
+
+    it("merge across sources with a dash separator and a venue given with its city", () => {
+      const oa = rawEvent({ title: "The Dire Straits Experience", source: "openagenda_metropole", location: "Zénith", address: "44 Avenue des Canadiens, 76120 Le Grand-Quevilly", time: "20:00" });
+      const jds = rawEvent({ title: "The Dire Straits Experience - The Long Highway Tour 2026", source: "jds", location: "Zénith de Rouen", time: "20:00" });
+      const [event, ...rest] = merge([oa, jds]);
+      expect(rest).toHaveLength(0);
+      expect(event.title).toBe(jds.title);
+      expect(event.sources).toEqual(expect.arrayContaining(["jds", "openagenda_metropole"]));
+    });
+
+    it("stay apart when the shorter title is a single word", () => {
+      const concert = rawEvent({ ...library, title: "Concert" });
+      const named = rawEvent({ ...library, title: "Concert : Trio Esquisse" });
+      expect(merge([concert, named])).toHaveLength(2);
+    });
+
+    it("stay apart when the longer title goes on without a separator", () => {
+      const magic = rawEvent({ ...library, title: "La magie de Noël" });
+      const village = rawEvent({ ...library, title: "La Magie de Noël à Sainte-Marguerite-sur-Duclair" });
+      expect(merge([magic, village])).toHaveLength(2);
+    });
+
+    it("stay apart in two libraries", () => {
+      const other = { ...long, location: "Bibliothèque Émilie-du-Châtelet", address: "Place Émilie-du-Châtelet, 76000 Rouen" };
+      expect(merge([short, other])).toHaveLength(2);
+    });
+
+    it("stay apart at two different times", () => {
+      expect(merge([short, { ...long, time: "15:00" }])).toHaveLength(2);
+    });
+
+    it("stay apart on two days", () => {
+      expect(merge([short, { ...long, date_start: "2026-12-13" }])).toHaveLength(2);
+    });
+
+    it("stay apart when two different subtitles extend the title", () => {
+      const songs = { ...long, title: "Comptines signées : chansons de Noël" };
+      expect(merge([short, long, songs])).toHaveLength(3);
+    });
+  });
 });
