@@ -21,7 +21,6 @@ export const SOURCE_CATEGORY_OVERRIDES: Record<string, Category> = {
 const STATIC_CATEGORY_MAPPING: Record<string, Category | null> = {
   "Ateliers à Rouen": "ateliers",
   "Balades à Rouen": "famille",
-  "Bien-être à Rouen": "autre",
   "Carnaval à Rouen": "festival",
   "Chanson française à Rouen": "musique",
   "Cinéma à Rouen": "cinéma",
@@ -36,7 +35,6 @@ const STATIC_CATEGORY_MAPPING: Record<string, Category | null> = {
   "Gastronomie à Rouen": null,
   "Humour à Rouen": "spectacles",
   "Lotos à Rouen": "autre",
-  "Manifestations à Rouen": "autre",
   "Marchés à Rouen": null,
   "Matchs à Rouen": "sport",
   "Marché de Noël à Rouen": "festival",
@@ -57,11 +55,11 @@ const STATIC_CATEGORY_MAPPING: Record<string, Category | null> = {
 };
 
 /** Raw categories too broad to mean anything: their events are classified like events without one. */
-const UNINFORMATIVE_CATEGORIES = new Set(["Manifestations à Rouen", "Bien-être à Rouen", "Dates majeures"]);
+const UNINFORMATIVE_CATEGORIES = new Set(["Manifestations à Rouen", "Bien-être à Rouen"]);
 
 const CATEGORY_LIST = CATEGORIES.join(", ");
 
-// Mirrors the static mapping, so the LLM files JDS-style events where the mapping would.
+// Mirrors the static mapping where it names a category; the LLM cannot drop, so dropped kinds get "autre".
 const CATEGORY_HINTS = `Ateliers, initiations et cours, même gratuits ou pour adultes : ateliers. Visites guidées, balades, jeux de société et activités parents-enfants : famille. Marchés de Noël, fêtes, feux d'artifice : festival. Soirées festives, bars, karaoké : vie-nocturne. Conférences, débats, ventes et trocs : autre. Réserve "autre" à ce qui n'entre dans aucune catégorie.`;
 
 const CATEGORY_PROMPT = `Tu classes des événements culturels et sportifs à Rouen et ses environs.
@@ -86,7 +84,9 @@ export async function categorize(
   const needsLlm = events.filter((e) => !(e.source in SOURCE_CATEGORY_OVERRIDES));
 
   const unknownCategories = unique(
-    needsLlm.map((e) => e.raw_category).filter((c) => c && !(c in STATIC_CATEGORY_MAPPING)),
+    needsLlm
+      .map((e) => e.raw_category)
+      .filter((c) => c && !(c in STATIC_CATEGORY_MAPPING) && !UNINFORMATIVE_CATEGORIES.has(c)),
   );
   const eventItems = unique(needsLlm.filter(needsEventClassification).map(eventItem));
 
@@ -126,15 +126,19 @@ function needsEventClassification(e: RawEvent): boolean {
 
 /**
  * Also the dedup key. Keep the place: a description is often just a season tagline that alone turns
- * an exhibition into a show.
+ * an exhibition into a show. JDS's day-list place, since its detail page may or may not answer.
  */
 function eventItem(e: RawEvent): string {
-  const location = e.location.trim();
-  let description = [...e.description.replace(/\s+/g, " ").trim()].slice(0, DESCRIPTION_CHARS).join("").trim();
-  if (description.toLowerCase() === e.title.trim().toLowerCase()) description = "";
+  const location = (e.id_basis?.location ?? e.location).trim();
+  let description = [...squash(e.description)].slice(0, DESCRIPTION_CHARS).join("").trim();
+  if (description.toLowerCase() === squash(e.title).toLowerCase()) description = "";
   return [e.title, location && `lieu : ${location}`, description && `description : ${description}`]
     .filter(Boolean)
     .join(" | ");
+}
+
+function squash(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
 }
 
 function asCategory(value: string | undefined): Category {

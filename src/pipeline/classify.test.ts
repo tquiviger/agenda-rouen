@@ -62,6 +62,22 @@ describe("categorize", () => {
     expect(classifier.mock.calls[0][1]).toEqual(["Soirée Jazz", "Avant Première Surprise"]);
   });
 
+  it("uses the JDS day-list place, so a detail page answering or not gives the same item", async () => {
+    const classifier = vi.fn<Classifier>(async (_system, items) => items.map(() => "musique"));
+    const id_basis = { location: "Le 106", end: "2026-12-12" };
+    const a = rawEvent({ title: "Concert", location: "Le 106 - Grande salle", id_basis });
+    const b = rawEvent({ title: "Concert", location: "Le 106", id_basis });
+    await categorize([a, b], classifier);
+    expect(classifier.mock.calls[0][1]).toEqual(["Concert | lieu : Le 106"]);
+  });
+
+  it("ignores whitespace when checking whether the description repeats the title", async () => {
+    const classifier = vi.fn<Classifier>(async (_system, items) => items.map(() => "musique"));
+    const e = rawEvent({ title: "Soirée  Jazz ", description: "soirée jazz" });
+    await categorize([e], classifier);
+    expect(classifier.mock.calls[0][1]).toEqual(["Soirée  Jazz "]);
+  });
+
   it("classifies same-titled events with different descriptions separately", async () => {
     const classifier = vi.fn<Classifier>(async (_system, items) =>
       items.map((i) => (i.includes("contes") ? "famille" : "musique")),
