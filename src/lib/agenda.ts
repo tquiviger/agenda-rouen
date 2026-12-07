@@ -126,8 +126,8 @@ const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? 
 export function visibleEvents(events: Event[], filters: Filters, today: string, time = ""): Event[] {
   const query = normalizeText(filters.query);
   return events.flatMap((e) => {
-    const left = remaining(e, today, time);
-    return (left && inSector(left, filters.sector)) ?? [];
+    const notOver = remaining(e, today, time);
+    return (notOver && inSector(notOver, filters.sector)) ?? [];
   }).filter(
     (e) =>
       endOf(e) >= today &&

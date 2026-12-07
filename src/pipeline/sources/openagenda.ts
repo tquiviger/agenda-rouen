@@ -111,13 +111,13 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
     source,
     raw_category: "",
     ...(free === null ? {} : { free }),
-    ...placeLocation(loc),
+    ...positionAndSector(loc),
     ...sessionFields(raw.timings ?? [], { start: dateStart, end: dateEnd ?? dateStart }, window),
   };
 }
 
 /** Position as entered by the organizer, sector from the commune and postal code: no extra request. */
-function placeLocation(loc: NonNullable<OaEvent["location"]>): Located {
+function positionAndSector(loc: NonNullable<OaEvent["location"]>): Located {
   const { latitude: lat, longitude: lng } = loc;
   return locatedFields({
     ...(typeof lat === "number" && typeof lng === "number" ? { lat: roundCoordinate(lat), lng: roundCoordinate(lng) } : {}),

@@ -71,7 +71,8 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
   // The entry kept for its text may cover fewer days than another source (e.g. remaining sessions).
   const lastEnd = group.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(kept));
   // Only OpenAgenda knows positions at this stage: they are what the organizer entered.
-  const located = [identity, ...group].find((e) => e.lat !== undefined || e.sector) ?? identity;
+  const withPosition = [identity, ...group].find((e) => e.lat !== undefined);
+  const withSector = [identity, ...group].find((e) => e.sector);
   return {
     id,
     title,
@@ -81,7 +82,7 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
     time: identity.time,
     location: identity.location,
     address: identity.address,
-    ...locatedFields(located),
+    ...locatedFields({ lat: withPosition?.lat, lng: withPosition?.lng, sector: withSector?.sector }),
     category,
     urls: unique([kept, ...group].map((e) => e.url).filter(Boolean)),
     image_url: withImage?.image_url ?? "",
@@ -158,10 +159,7 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   };
 }
 
-/**
- * A session of `member` carries the member's place, with its position and sector, only when it is not the event's
- * (that of `first`), address aside.
- */
+/** A session of `member` carries the member's place only when it is not the event's (that of `first`), address aside. */
 function withPlace(s: Session, member: MergedEvent, first: MergedEvent): Session {
   if (normalize(member.location) === normalize(first.location)) return s;
   return { ...s, location: member.location, address: member.address, ...locatedFields(member) };

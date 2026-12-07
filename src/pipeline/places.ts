@@ -27,8 +27,8 @@ export function sectorOf(insee: string | undefined, postalCode: string | undefin
   return METROPOLE_COMMUNES.has(insee) ? "metropole" : "hors-metropole";
 }
 
-/** About 1 m: more digits only weigh on the page. */
-export const roundCoordinate = (value: number) => Math.round(value * 1e5) / 1e5;
+/** More digits only weigh on the page. */
+export const roundCoordinate = (value: number): number => Math.round(value * 1e5) / 1e5;
 
 /** The `Located` fields of `place` that are known, so unknown ones add no key to the events file. */
 export function locatedFields({ lat, lng, sector }: Located): Located {

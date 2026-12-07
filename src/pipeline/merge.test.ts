@@ -476,6 +476,13 @@ describe("mergeEvents", () => {
       expect(event).toMatchObject({ description: "une description bien plus longue", lat: 49.43338, lng: 1.07869, sector: "rive-gauche" });
     });
 
+    it("takes position and sector each from the entry that knows it", () => {
+      const sectorOnly = rawEvent({ title: "Soirée jazz", source: "openagenda_rouen", location: "Le 106", sector: "rive-gauche" });
+      const positionOnly = rawEvent({ title: "Soirée jazz", source: "openagenda_metropole", location: "Le 106", lat: 49.43338, lng: 1.07869 });
+      const [event] = mergeEvents([sectorOnly, positionOnly], categorized([sectorOnly, positionOnly]));
+      expect(event).toMatchObject({ lat: 49.43338, lng: 1.07869, sector: "rive-gauche" });
+    });
+
     it("adds no field when no entry knows them", () => {
       const [event] = mergeEvents([rawEvent()], categorized([rawEvent()]));
       for (const field of ["lat", "lng", "sector"]) expect(event).not.toHaveProperty(field);

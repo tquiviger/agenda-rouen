@@ -10,8 +10,8 @@ export const DEFAULT_URL_STATE: UrlState = { tab: "today", category: null, free:
 
 const TAB_VALUES: readonly string[] = [...TABS.map((t) => t.value), "saved" satisfies Tab];
 const CATEGORY_VALUES: readonly string[] = CATEGORIES;
-const isTab = (value: string): value is Tab => TAB_VALUES.includes(value);
 const SECTOR_VALUES: readonly string[] = SECTORS;
+const isTab = (value: string): value is Tab => TAB_VALUES.includes(value);
 const isCategory = (value: string): value is Category => CATEGORY_VALUES.includes(value);
 const isSector = (value: string): value is Sector => SECTOR_VALUES.includes(value);
 
