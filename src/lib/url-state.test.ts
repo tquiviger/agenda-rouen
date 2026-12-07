@@ -3,7 +3,7 @@ import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, urlSearch } from "./ur
 
 describe("URL state", () => {
   it("round-trips tab, category, free, sector and search", () => {
-    const state = { tab: "weekend", category: "musique", free: true, sector: "rive-gauche", query: "jazz" } as const;
+    const state = { tab: "weekend", category: "musique", free: true, sector: "rive-gauche", query: "jazz", view: "list" } as const;
     expect(urlSearch(state)).toBe("?tab=weekend&cat=musique&free=1&sector=rive-gauche&q=jazz");
     expect(parseUrlState("?tab=weekend&cat=musique&free=1&sector=rive-gauche&q=jazz")).toEqual(state);
   });
@@ -28,6 +28,13 @@ describe("URL state", () => {
   it("restores the Mes sorties tab", () => {
     expect(parseUrlState("?tab=saved").tab).toBe("saved");
   });
+
+  it("carries the map view, the list being the default", () => {
+    expect(urlSearch({ ...DEFAULT_URL_STATE, tab: "weekend", view: "map" })).toBe("?tab=weekend&view=map");
+    expect(parseUrlState("?tab=weekend&view=map")).toEqual({ ...DEFAULT_URL_STATE, tab: "weekend", view: "map" });
+    expect(parseUrlState("?view=list").view).toBe("list");
+    expect(parseUrlState("?view=carte").view).toBe("list");
+  });
 });
 
 describe("historyUpdate", () => {
@@ -47,6 +54,14 @@ describe("historyUpdate", () => {
       mode: "push",
       search: "?q=jazz",
     });
+  });
+
+  it("adds a history entry when the view changes", () => {
+    expect(historyUpdate("?tab=weekend&q=jazz", { ...weekend, query: "jazz", view: "map" })).toEqual({
+      mode: "push",
+      search: "?tab=weekend&q=jazz&view=map",
+    });
+    expect(historyUpdate("?view=map", DEFAULT_URL_STATE)).toEqual({ mode: "push", search: "" });
   });
 
   it("adds a history entry when the tab, category or free filter changes", () => {
