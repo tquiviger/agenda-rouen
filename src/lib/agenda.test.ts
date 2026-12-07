@@ -10,6 +10,7 @@ import {
   normalizeText,
   sundayOf,
   upcomingEvents,
+  upcomingSummary,
   withHeroFirst,
   visibleEvents,
   weekendRange,
@@ -169,8 +170,8 @@ describe("withHeroFirst", () => {
   });
 });
 
-describe("événements à séances", () => {
-  // Séances le mercredi 9 (deux), le samedi 12 et le mercredi 16 : étalé sur 18 jours mais non continu.
+describe("events with sessions", () => {
+  // Sessions on Wednesday 9 (two), Saturday 12 and Wednesday 16: spread over 18 days but not continuous.
   const nuitsPolaires = () =>
     event({
       title: "Les Nuits Polaires",
@@ -185,17 +186,17 @@ describe("événements à séances", () => {
       ],
     });
 
-  it("apparaît dans Aujourd'hui quand il a une séance aujourd'hui, et plus dans En cours", () => {
+  it("shows in Aujourd'hui when it has a session today, and no longer in En cours", () => {
     const e = nuitsPolaires();
     expect(titles(buildTab([e], "today", NO_FILTER, TODAY).featured)).toEqual(["Les Nuits Polaires"]);
     expect(buildTab([e], "ongoing", NO_FILTER, TODAY).featured).toEqual([]);
   });
 
-  it("est daté de la séance du jour, avec son heure et le nombre d'autres jours de séance", () => {
+  it("is dated from today's session, with its time and the number of other session days", () => {
     expect(formatKicker(nuitsPolaires(), TODAY)).toBe("Aujourd'hui · 15h00 · +2 dates");
   });
 
-  it("n'apparaît qu'une fois dans Week-end, daté de sa séance du samedi", () => {
+  it("shows once in Week-end, dated from its Saturday session", () => {
     const e = nuitsPolaires();
     const tab = buildTab([e], "weekend", NO_FILTER, TODAY);
     expect(titles(tab.featured)).toEqual(["Les Nuits Polaires"]);
@@ -203,7 +204,7 @@ describe("événements à séances", () => {
     expect(formatKicker(e, TODAY, tab.featuredFrom)).toBe("Sam 12 · 11h00 · +2 dates");
   });
 
-  it("apparaît une fois dans À venir, daté de sa première séance après dimanche", () => {
+  it("shows once in À venir, dated from its first session after Sunday", () => {
     const e = nuitsPolaires();
     const tab = buildTab([e], "upcoming", NO_FILTER, TODAY);
     expect(titles(tab.featured)).toEqual(["Les Nuits Polaires"]);
@@ -211,7 +212,7 @@ describe("événements à séances", () => {
     expect(formatKicker(e, TODAY, tab.featuredFrom)).toBe("Mer 16 déc. · 15h00 · +2 dates");
   });
 
-  it("figure dans « Plus tard cette semaine » à son prochain jour de séance", () => {
+  it("shows in « Plus tard cette semaine » on its next session day", () => {
     const fridayOnly = event({
       title: "Atelier du vendredi",
       date_start: "2026-12-04",
@@ -229,7 +230,7 @@ describe("événements à séances", () => {
     expect(formatKicker(fridayOnly, TODAY, tab.sections[0].from)).toBe("Ven 11 · 10h00 · +1 date");
   });
 
-  it("reste dans En cours quand il est continu", () => {
+  it("stays in En cours when it is continuous", () => {
     const expo = event({
       title: "S'emparer du paysage",
       date_start: "2026-11-02",
@@ -239,6 +240,29 @@ describe("événements à séances", () => {
     });
     expect(titles(buildTab([expo], "ongoing", NO_FILTER, TODAY).featured)).toEqual(["S'emparer du paysage"]);
     expect(buildTab([expo], "today", NO_FILTER, TODAY).featured).toEqual([]);
+  });
+
+  it("treats an event with a single long session and no continuity flag by its duration", () => {
+    // One timing from December 5 to 20: not an event with sessions, so the duration rule applies.
+    const longSession = event({
+      title: "Installation",
+      date_start: "2026-12-05",
+      date_end: "2026-12-20",
+      sessions: [{ date: "2026-12-05", start: "10:00", end: "18:00" }],
+    });
+    expect(titles(buildTab([longSession], "ongoing", NO_FILTER, TODAY).featured)).toEqual(["Installation"]);
+  });
+
+  it("keeps sorting events without sessions by their own time", () => {
+    const multiDay = event({ title: "Festival", date_start: "2026-12-08", date_end: "2026-12-10", time: "10:00" });
+    const evening = event({ title: "Concert", time: "18:00" });
+    expect(titles(buildTab([evening, multiDay], "today", NO_FILTER, TODAY).featured)).toEqual(["Festival", "Concert"]);
+  });
+
+  it("summarises À venir for the following-weeks teaser", () => {
+    const later = event({ title: "Réveillon", date_start: "2026-12-22" });
+    expect(upcomingSummary([nuitsPolaires(), later], NO_FILTER, TODAY)).toEqual({ count: 2, lastDay: "2026-12-22" });
+    expect(upcomingSummary([], NO_FILTER, TODAY)).toEqual({ count: 0, lastDay: null });
   });
 });
 

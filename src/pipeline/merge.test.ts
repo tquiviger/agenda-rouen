@@ -83,6 +83,14 @@ describe("mergeEvents", () => {
     expect(event.continuous).toBe(false);
   });
 
+  it("takes the latest end date across merged entries", () => {
+    // The JDS card is kept for its text but only covers December 9-12; OpenAgenda runs to December 19.
+    const jds = rawEvent({ title: "Les Nuits Polaires", source: "jds", date_start: "2026-12-09", date_end: "2026-12-12", description: "description JDS bien plus longue" });
+    const oa = rawEvent({ title: "Les Nuits Polaires", source: "openagenda_metropole", date_start: "2026-12-09", date_end: "2026-12-19" });
+    const [event] = mergeEvents([jds, oa], categorized([jds, oa]));
+    expect(event).toMatchObject({ description: "description JDS bien plus longue", date_start: "2026-12-09", date_end: "2026-12-19" });
+  });
+
   it("drops events categorized as null", () => {
     const a = rawEvent();
     expect(mergeEvents([a], categorized([a], null))).toEqual([]);

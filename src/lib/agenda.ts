@@ -1,8 +1,6 @@
-import { addDays } from "./dates";
-import type { Category, Event } from "./types";
-
-/** Events lasting longer than this (expos, weekly classes) live in the "En cours" tab. */
-export const LONG_RUNNING_DAYS = 7;
+import { isSpreadOut } from "./continuity";
+import { addDays, daysBetween } from "./dates";
+import type { Category, Event, Session } from "./types";
 
 /** Hero + carousel; the rest of a tab goes to a list section. */
 export const FEATURED_COUNT = 13;
@@ -40,10 +38,6 @@ export interface TabContent {
 const endOf = (e: Event) => e.date_end ?? e.date_start;
 const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
-function daysBetween(from: string, to: string): number {
-  return Math.round((toDate(to).getTime() - toDate(from).getTime()) / 86_400_000);
-}
-
 /** 0 = Sunday ... 6 = Saturday */
 const weekday = (iso: string) => toDate(iso).getUTCDay();
 
@@ -59,15 +53,16 @@ export function weekendRange(today: string): { from: string; to: string } {
   return { from: saturday, to: addDays(saturday, 1) };
 }
 
-export function isLongRunning(e: Event): boolean {
-  return daysBetween(e.date_start, endOf(e)) > LONG_RUNNING_DAYS;
-}
+/** Duration rule, used for events whose source gives no continuity flag. */
+export const isLongRunning = (e: Event) => isSpreadOut(e.date_start, endOf(e));
 
-/** The build's continuity flag (sources with sessions), else the duration rule (sources without). */
+/** The build's continuity flag (events listing several sessions), else the duration rule. */
 export const isContinuous = (e: Event) => e.continuous ?? isLongRunning(e);
 
-/** Shown at the days of its sessions rather than over its whole date range. */
-const hasSessionDays = (e: Event) => !isContinuous(e) && !!e.sessions?.length;
+type WithSessionDays = Event & { sessions: Session[] };
+
+/** An event with sessions: shown at the days of its sessions rather than over its whole date range. */
+const hasSessionDays = (e: Event): e is WithSessionDays => e.continuous === false && !!e.sessions?.length;
 
 /** Continuous and already started: what the "En cours" tab lists. */
 export const isOngoing = (e: Event, today: string) => isContinuous(e) && e.date_start <= today;
@@ -93,7 +88,7 @@ const overlaps = (e: Event, from: string, to: string) => e.date_start <= to && e
 /** The day an event shows up under in a list starting on `from`: its first session day from then on, else max(start, from). */
 export function effectiveDay(e: Event, from: string): string {
   if (hasSessionDays(e)) {
-    const next = e.sessions!.find((s) => s.date >= from);
+    const next = e.sessions.find((s) => s.date >= from);
     if (next) return next.date;
   }
   return e.date_start < from ? from : e.date_start;
@@ -101,27 +96,31 @@ export function effectiveDay(e: Event, from: string): string {
 
 /** "HH:MM" shown for an event on a given day: its first session that day, else its own time if single-day, else "". */
 export function timeOn(e: Event, day: string): string {
-  if (hasSessionDays(e)) return e.sessions!.find((s) => s.date === day)?.start ?? "";
+  if (hasSessionDays(e)) return e.sessions.find((s) => s.date === day)?.start ?? "";
   return endOf(e) === e.date_start ? e.time : "";
 }
 
 /** "+2 dates": other session days from today on, counting days rather than sessions. "" when there are none. */
 export function formatMoreDates(e: Event, today: string, day: string): string {
   if (!hasSessionDays(e)) return "";
-  const others = new Set(e.sessions!.filter((s) => s.date >= today && s.date !== day).map((s) => s.date)).size;
-  if (others === 0) return "";
-  return others === 1 ? "+1 date" : `+${others} dates`;
+  const otherDays = new Set(e.sessions.filter((s) => s.date >= today && s.date !== day).map((s) => s.date)).size;
+  if (otherDays === 0) return "";
+  return otherDays === 1 ? "+1 date" : `+${otherDays} dates`;
+}
+
+/** "15h00 · +2 dates" for a card or row shown under `day`; "" when there is neither. */
+export function formatTimeAndMoreDates(e: Event, today: string, day: string): string {
+  const time = timeOn(e, day);
+  return [time && time.replace(":", "h"), formatMoreDates(e, today, day)].filter(Boolean).join(" · ");
 }
 
 function byDate(from: string) {
+  // Events without sessions keep sorting by their own time, displayed or not.
+  const sortTime = (e: Event, day: string) => (hasSessionDays(e) ? timeOn(e, day) : e.time) || "99";
   return (a: Event, b: Event) => {
     const dayA = effectiveDay(a, from);
     const dayB = effectiveDay(b, from);
-    return (
-      dayA.localeCompare(dayB) ||
-      (timeOn(a, dayA) || "99").localeCompare(timeOn(b, dayB) || "99") ||
-      a.title.localeCompare(b.title, "fr")
-    );
+    return dayA.localeCompare(dayB) || sortTime(a, dayA).localeCompare(sortTime(b, dayB)) || a.title.localeCompare(b.title, "fr");
   };
 }
 
@@ -134,8 +133,15 @@ export const upcomingFrom = (today: string) => addDays(sundayOf(today), 1);
 export function upcomingEvents(events: Event[], filters: Filters, today: string): Event[] {
   const from = upcomingFrom(today);
   return visibleEvents(events, filters, today)
-    .filter((e) => (hasSessionDays(e) ? e.sessions!.some((s) => s.date >= from) : e.date_start >= from))
+    .filter((e) => (hasSessionDays(e) ? e.sessions.some((s) => s.date >= from) : e.date_start >= from))
     .sort(byDate(from));
+}
+
+/** For the "following weeks" teaser: how many events "À venir" holds, and the day of the last one. */
+export function upcomingSummary(events: Event[], filters: Filters, today: string): { count: number; lastDay: string | null } {
+  const list = upcomingEvents(events, filters, today);
+  const last = list.at(-1);
+  return { count: list.length, lastDay: last ? effectiveDay(last, upcomingFrom(today)) : null };
 }
 
 /**
@@ -143,7 +149,7 @@ export function upcomingEvents(events: Event[], filters: Filters, today: string)
  * their opening day (once open, they live in "En cours"), others when they overlap it.
  */
 function listedIn(e: Event, from: string, to: string): boolean {
-  if (hasSessionDays(e)) return e.sessions!.some((s) => s.date >= from && s.date <= to);
+  if (hasSessionDays(e)) return e.sessions.some((s) => s.date >= from && s.date <= to);
   if (isContinuous(e)) return e.date_start >= from && e.date_start <= to;
   return overlaps(e, from, to);
 }
@@ -266,8 +272,7 @@ export function formatKicker(e: Event, today: string, from: string = today): str
   else if (day === addDays(today, 1)) label = "Demain";
   else if (day <= sundayOf(today)) label = `${dayOfWeek(day)} ${dayOfMonth(day)}`;
   else label = `${dayOfWeek(day)} ${formatShortDate(day, today)}`;
-  const time = timeOn(e, day);
-  return [label, time && time.replace(":", "h"), formatMoreDates(e, today, day)].filter(Boolean).join(" · ");
+  return [label, formatTimeAndMoreDates(e, today, day)].filter(Boolean).join(" · ");
 }
 
 /** Full human description of when an event happens, for the detail view. */

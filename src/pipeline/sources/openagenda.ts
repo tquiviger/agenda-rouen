@@ -1,13 +1,8 @@
-import { addDays, isoDatePart, parisOffset } from "../../lib/dates";
-import { fetchJson } from "../http";
-import { LONG_RUNNING_DAYS } from "../../lib/agenda";
+import { isContinuousBySessions } from "../../lib/continuity";
+import { isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
 import type { Session } from "../../lib/types";
+import { fetchJson } from "../http";
 import type { DateWindow, RawEvent, Source } from "../types";
-
-/** A spread-out event is continuous (an exhibition with opening hours) with this many session days in the window. */
-export const CONTINUOUS_MIN_DAYS = 8;
-/** ...or when its session days cover this share of its days inside the window (exhibitions in their last days). */
-export const CONTINUOUS_MIN_COVERAGE = 0.6;
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 50;
@@ -20,7 +15,7 @@ export const AGENDAS = {
 
 type Multilingual = string | Record<string, string> | null | undefined;
 
-interface OaEvent {
+export interface OaEvent {
   title?: Multilingual;
   description?: Multilingual;
   firstTiming?: { begin?: string; end?: string } | null;
@@ -50,7 +45,7 @@ export function openAgendaSources(): Source[] {
 async function scrapeAgenda(name: string, uid: number, window: DateWindow): Promise<RawEvent[]> {
   const events: RawEvent[] = [];
   let after: (string | number)[] | undefined;
-  const lastDay = addDays(window.today, window.days - 1);
+  const lastDay = windowLastDay(window);
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const url = new URL(`https://openagenda.com/agendas/${uid}/events.v2.json`);
@@ -102,36 +97,33 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
     thumb_url: thumbUrl,
     source,
     raw_category: "",
-    // Without timings the event keeps the date-range behaviour (no sessions, no continuity flag).
-    ...(raw.timings?.length ? sessionsAndContinuity(raw, dateStart, isoDatePart(raw.lastTiming?.end), window) : {}),
+    ...sessionFields(raw.timings ?? [], { start: dateStart, end: isoDatePart(raw.lastTiming?.end) ?? dateStart }, window),
   };
 }
 
-function sessionsAndContinuity(
-  raw: OaEvent,
-  dateStart: string,
-  dateEnd: string | null,
+type Timing = NonNullable<OaEvent["timings"]>[number];
+
+/**
+ * Sessions inside the window, plus the continuity flag for events that list several timings.
+ * No session in the window: the event keeps the date-range behaviour (no fields at all).
+ * A single timing, even over several days, is not an event with sessions: `continuous` stays unset
+ * so the duration rule applies.
+ */
+function sessionFields(
+  timings: Timing[],
+  span: { start: string; end: string },
   window: DateWindow,
-): { sessions: Session[]; continuous: boolean } {
-  const sessions = sessionsInWindow(raw, window);
-  const end = dateEnd ?? dateStart;
-  const sessionDays = new Set(sessions.map((s) => s.date)).size;
-  // Days of the event that fall inside the window.
-  const lastDay = addDays(window.today, window.days - 1);
-  const daysInWindow = daysBetween(dateStart > window.today ? dateStart : window.today, end < lastDay ? end : lastDay) + 1;
-  const spreadOut = daysBetween(dateStart, end) > LONG_RUNNING_DAYS;
-  const continuous =
-    spreadOut && (sessionDays >= CONTINUOUS_MIN_DAYS || (daysInWindow > 0 && sessionDays / daysInWindow >= CONTINUOUS_MIN_COVERAGE));
-  return { sessions, continuous };
+): { sessions?: Session[]; continuous?: boolean } {
+  const sessions = sessionsInWindow(timings, window);
+  if (sessions.length === 0) return {};
+  if (timings.length < 2) return { sessions };
+  return { sessions, continuous: isContinuousBySessions(span, sessions, window) };
 }
 
-const daysBetween = (from: string, to: string) =>
-  (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
-
 /** OpenAgenda timings carry the event's local offset, so their date and time parts are Paris time. */
-function sessionsInWindow(raw: OaEvent, window: DateWindow): Session[] {
-  const lastDay = addDays(window.today, window.days - 1);
-  return (raw.timings ?? [])
+function sessionsInWindow(timings: Timing[], window: DateWindow): Session[] {
+  const lastDay = windowLastDay(window);
+  return timings
     .filter((t) => t.begin && t.end)
     .map((t) => ({ date: t.begin!.slice(0, 10), start: t.begin!.slice(11, 16), end: t.end!.slice(11, 16) }))
     .filter((s) => s.date >= window.today && s.date <= lastDay)

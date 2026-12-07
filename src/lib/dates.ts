@@ -9,6 +9,13 @@ export function addDays(isoDate: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Last day covered by a window that starts on `today` and spans `days` days. */
+export const windowLastDay = (window: { today: string; days: number }) => addDays(window.today, window.days - 1);
+
 /** "24/03/2026" -> "2026-03-24", or null if malformed. */
 export function parseFrDate(text: string): string | null {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim());

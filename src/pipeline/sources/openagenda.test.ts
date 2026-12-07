@@ -1,19 +1,18 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { DateWindow } from "../types";
-import { fullAddress, parseOpenAgendaEvent } from "./openagenda";
+import { fullAddress, type OaEvent, parseOpenAgendaEvent } from "./openagenda";
 
-type OaRaw = Parameters<typeof parseOpenAgendaEvent>[0];
 const WINDOW: DateWindow = { today: "2026-12-07", days: 30 };
 
 const sessionsFixture = JSON.parse(
   readFileSync(new URL("./__fixtures__/openagenda-sessions.json", import.meta.url), "utf8"),
-) as { events: OaRaw[] };
+) as { events: OaEvent[] };
 const parseFixture = (title: string, window: DateWindow = WINDOW) =>
   parseOpenAgendaEvent(sessionsFixture.events.find((e) => e.title === title)!, "openagenda_metropole", window)!;
 
-describe("séances OpenAgenda (fixture réelle du 7 décembre 2026)", () => {
-  it("garde les séances d'un événement à séances, avec leur heure de début et de fin", () => {
+describe("OpenAgenda sessions (real fixture captured on 2026-12-07)", () => {
+  it("keeps the sessions of an event with sessions, with their start and end times", () => {
     const sorcellerie = parseFixture("Sorcellerie");
     expect(sorcellerie.continuous).toBe(false);
     expect(sorcellerie.sessions).toEqual([
@@ -26,30 +25,30 @@ describe("séances OpenAgenda (fixture réelle du 7 décembre 2026)", () => {
     ]);
   });
 
-  it("classe continu un événement étalé avec au moins 8 jours de séance dans la fenêtre", () => {
-    // Exposition ouverte en semaine : 10 jours d'ouverture entre le 7 et le 18 décembre.
+  it("flags as continuous a spread-out event with at least 8 session days in the window", () => {
+    // Exhibition open on weekdays: 10 opening days between December 7 and 18.
     expect(parseFixture("S'emparer du paysage").continuous).toBe(true);
   });
 
-  it("garde continu un événement dans ses derniers jours si ses séances couvrent 60 % de ses jours restants", () => {
-    // Fin le 12 décembre : 4 jours de séance sur les 6 jours restants dans la fenêtre.
+  it("keeps an event continuous in its last days when its sessions cover 60% of its remaining days", () => {
+    // Ends on December 12: 4 session days out of its 6 remaining days in the window.
     expect(parseFixture("Mirage").continuous).toBe(true);
   });
 
-  it("classe à séances les événements ponctuels, quelle que soit leur durée", () => {
-    // 4 jours de séance sur 11 jours ; 5 séances sur 4 jours, dont deux le 9 décembre.
+  it("flags occasional events as events with sessions, whatever their duration", () => {
+    // 4 session days over 11 days; 5 sessions over 4 days, two of them on December 9.
     expect(parseFixture("Les Nuits Polaires").continuous).toBe(false);
     const concerts = parseFixture("Concerts de Noël du conservatoire");
     expect(concerts.continuous).toBe(false);
     expect(concerts.sessions?.filter((s) => s.date === "2026-12-09").map((s) => s.start)).toEqual(["17:00", "19:00"]);
   });
 
-  it("ignore les séances hors de la fenêtre", () => {
+  it("ignores sessions outside the window", () => {
     const sorcellerie = parseFixture("Sorcellerie", { today: "2026-12-10", days: 12 });
     expect(sorcellerie.sessions?.map((s) => s.date)).toEqual(["2026-12-21", "2026-12-21", "2026-12-21"]);
   });
 
-  it("garde l'heure de fin réelle d'une séance qui finit après minuit", () => {
+  it("keeps the real end time of a session ending after midnight", () => {
     const night = {
       ...sessionsFixture.events.find((e) => e.title === "Sorcellerie")!,
       timings: [{ begin: "2026-12-12T22:00:00+01:00", end: "2026-12-13T02:00:00+01:00" }],
@@ -57,12 +56,30 @@ describe("séances OpenAgenda (fixture réelle du 7 décembre 2026)", () => {
     expect(parseOpenAgendaEvent(night, "x", WINDOW)?.sessions).toEqual([{ date: "2026-12-12", start: "22:00", end: "02:00" }]);
   });
 
-  it("garde le comportement par plage de dates sans liste de séances", () => {
+  it("keeps the date-range behaviour when the event lists no timings", () => {
     const noTimings = { ...sessionsFixture.events.find((e) => e.title === "Sorcellerie")!, timings: [] };
     const event = parseOpenAgendaEvent(noTimings, "x", WINDOW)!;
     expect(event.sessions).toBeUndefined();
     expect(event.continuous).toBeUndefined();
     expect(event).toMatchObject({ date_start: "2026-12-09", date_end: "2026-12-21" });
+  });
+
+  it("keeps the date-range behaviour when no timing falls inside the window", () => {
+    const event = parseFixture("Sorcellerie", { today: "2026-12-22", days: 30 });
+    expect(event.sessions).toBeUndefined();
+    expect(event.continuous).toBeUndefined();
+  });
+
+  it("does not treat a single timing over several days as an event with sessions", () => {
+    const longTiming = {
+      ...sessionsFixture.events.find((e) => e.title === "Sorcellerie")!,
+      firstTiming: { begin: "2026-12-10T10:00:00+01:00", end: "2026-12-20T18:00:00+01:00" },
+      lastTiming: { begin: "2026-12-10T10:00:00+01:00", end: "2026-12-20T18:00:00+01:00" },
+      timings: [{ begin: "2026-12-10T10:00:00+01:00", end: "2026-12-20T18:00:00+01:00" }],
+    };
+    const event = parseOpenAgendaEvent(longTiming, "x", WINDOW)!;
+    expect(event.continuous).toBeUndefined();
+    expect(event.sessions).toEqual([{ date: "2026-12-10", start: "10:00", end: "18:00" }]);
   });
 });
 

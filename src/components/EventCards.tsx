@@ -4,10 +4,9 @@ import {
   dayOfWeek,
   effectiveDay,
   formatKicker,
-  formatMoreDates,
+  formatTimeAndMoreDates,
   formatUntil,
   isOngoing,
-  timeOn,
 } from "@/lib/agenda";
 import type { Event } from "@/lib/types";
 
@@ -69,8 +68,8 @@ export function CarouselCard({ event, today, from, onOpen }: Props) {
 export function EventRow({ event, today, from, onOpen }: Props) {
   const day = effectiveDay(event, from);
   const long = isOngoing(event, today);
-  const when = long ? formatUntil(event, today) : timeOn(event, day).replace(":", "h");
-  const meta = [when, long ? "" : formatMoreDates(event, today, day), event.location].filter(Boolean).join(" · ");
+  const when = long ? formatUntil(event, today) : formatTimeAndMoreDates(event, today, day);
+  const meta = [when, event.location].filter(Boolean).join(" · ");
   return (
     <li className="cv-auto border-b border-line-soft">
       <button
