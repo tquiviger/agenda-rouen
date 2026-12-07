@@ -1,0 +1,58 @@
+import { TABS, type Filters, type Tab } from "./agenda";
+import { CATEGORIES, type Category } from "./types";
+
+/** What the URL carries: the tab and the filters (`?tab=weekend&cat=musique&free=1&q=jazz`). */
+export interface UrlState extends Filters {
+  tab: Tab;
+}
+
+export const DEFAULT_URL_STATE: UrlState = { tab: "today", category: null, free: false, query: "" };
+
+const TAB_VALUES: readonly string[] = [...TABS.map((t) => t.value), "saved"];
+const CATEGORY_VALUES: readonly string[] = CATEGORIES;
+
+/** Unknown or invalid params fall back to the default. */
+export function parseUrlState(search: string): UrlState {
+  const params = new URLSearchParams(search);
+  const tab = params.get("tab") ?? "";
+  const category = params.get("cat") ?? "";
+  return {
+    tab: TAB_VALUES.includes(tab) ? (tab as Tab) : DEFAULT_URL_STATE.tab,
+    category: CATEGORY_VALUES.includes(category) ? (category as Category) : null,
+    free: params.get("free") === "1",
+    query: (params.get("q") ?? "").trim(),
+  };
+}
+
+/** The query string for `state`, "" for the default state so the plain URL stays clean. */
+export function urlSearch(state: UrlState): string {
+  const params = new URLSearchParams();
+  if (state.tab !== DEFAULT_URL_STATE.tab) params.set("tab", state.tab);
+  if (state.category) params.set("cat", state.category);
+  if (state.free) params.set("free", "1");
+  const query = state.query.trim();
+  if (query) params.set("q", query);
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+export interface HistoryUpdate {
+  mode: "push" | "replace";
+  search: string;
+}
+
+/**
+ * How to bring the URL (`current` search) to `next`: a new entry when the tab or a filter changes, or a search starts
+ * or is cleared, so Back returns to the previous filter; the same entry while the search text changes.
+ */
+export function historyUpdate(current: string, next: UrlState): HistoryUpdate | null {
+  const search = urlSearch(next);
+  if (search === current) return null;
+  const shown = parseUrlState(current);
+  const sameFilters =
+    shown.tab === next.tab &&
+    shown.category === next.category &&
+    shown.free === next.free &&
+    (shown.query === "") === (next.query.trim() === "");
+  return { mode: sameFilters ? "replace" : "push", search };
+}

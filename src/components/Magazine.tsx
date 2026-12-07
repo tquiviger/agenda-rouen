@@ -2,7 +2,7 @@
 
 import { ArrowRight, CalendarPlus, ChevronDown, Star } from "lucide-react";
 import Link from "next/link";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
@@ -22,9 +22,12 @@ import { downloadIcs } from "@/lib/download";
 import { buildCalendar } from "@/lib/ics";
 import { CATEGORIES, CATEGORY_LABELS, type Category, type Event } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
-import { toggleSavedEvent, useSaved } from "@/lib/use-saved";
+import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState } from "@/lib/url-state";
+import { currentSavedIds, toggleSavedEvent, useSaved } from "@/lib/use-saved";
 
 const PAGE_SIZE = 20;
+/** The URL follows the search once typing pauses (Safari throttles history updates). */
+const SEARCH_URL_DELAY_MS = 400;
 
 const PERIOD_LABELS: Record<Tab, string> = {
   today: "aujourd'hui",
@@ -53,6 +56,43 @@ export default function Magazine({ events, buildDay }: Props) {
   const [open, setOpen] = useState(false);
   // Ids listed when "Mes sorties" was opened: a row un-starred there stays (star unpressed) until the tab is left.
   const [heldIds, setHeldIds] = useState<ReadonlySet<string>>(new Set());
+  // The search as written in the URL, which lags behind typing.
+  const [urlQuery, setUrlQuery] = useState("");
+  // The URL is only written once its state has been restored, or the default state would wipe it at hydration.
+  const [urlRestored, setUrlRestored] = useState(false);
+
+  // The page is static: the URL state is read after hydration, and again on Back/Forward.
+  useEffect(() => {
+    const restore = () => {
+      const state = parseUrlState(window.location.search);
+      if (state.tab === "saved") setHeldIds(currentSavedIds());
+      setTab(state.tab);
+      setCategory(state.category);
+      setFree(state.free);
+      setQuery(state.query);
+      setUrlQuery(state.query);
+      setUrlRestored(true);
+    };
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+
+  useEffect(() => {
+    if (query.trim() === urlQuery.trim()) return;
+    const id = setTimeout(() => setUrlQuery(query), query.trim() ? SEARCH_URL_DELAY_MS : 0);
+    return () => clearTimeout(id);
+  }, [query, urlQuery]);
+
+  useEffect(() => {
+    if (!urlRestored) return;
+    const { pathname, search, hash } = window.location;
+    const update = historyUpdate(search, { tab, category, free, query: urlQuery });
+    if (!update) return;
+    const url = `${pathname}${update.search}${hash}`;
+    if (update.mode === "push") window.history.pushState(null, "", url);
+    else window.history.replaceState(null, "", url);
+  }, [urlRestored, tab, category, free, urlQuery]);
 
   const saved = useSaved(events, today);
   const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
@@ -113,6 +153,15 @@ export default function Magazine({ events, buildDay }: Props) {
     setTab(next);
   };
 
+  const showState = (state: UrlState) => {
+    changeTab(state.tab);
+    setCategory(state.category);
+    setFree(state.free);
+    setQuery(state.query);
+    // Written at once with the other filters, so the change makes a single history entry.
+    setUrlQuery(state.query);
+  };
+
   const openEvent = (event: Event) => {
     setSelected(event);
     setOpen(true);
@@ -130,7 +179,17 @@ export default function Magazine({ events, buildDay }: Props) {
   return (
     <>
       <header className="flex h-[4.5rem] items-center justify-between gap-4 pt-2">
-        <Link href="/" prefetch={false} className="headline shrink-0 text-2xl tracking-wide">
+        <Link
+          href="/"
+          prefetch={false}
+          onClick={(e) => {
+            // Back to the default view through the state, so the URL and the filters stay in step.
+            e.preventDefault();
+            showState(DEFAULT_URL_STATE);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          className="headline shrink-0 text-2xl tracking-wide"
+        >
           Rouen<span className="text-accent">/</span>Sorties
         </Link>
         <SearchBar value={query} onChange={setQuery} />
@@ -215,11 +274,7 @@ export default function Magazine({ events, buildDay }: Props) {
             {filtered && (
               <button
                 type="button"
-                onClick={() => {
-                  setCategory(null);
-                  setFree(false);
-                  setQuery("");
-                }}
+                onClick={() => showState({ ...DEFAULT_URL_STATE, tab })}
                 className="h-11 rounded-full bg-accent px-5 text-sm font-extrabold text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Réinitialiser les filtres
