@@ -137,6 +137,12 @@ export function upcomingEvents(events: Event[], filters: Filters, today: string)
     .sort(byDate(from));
 }
 
+/** Mondays of the "À venir" weeks an event is listed in: each week with one of its sessions, else the week it is dated in. */
+function upcomingWeeks(e: Event, from: string): Set<string> {
+  if (!hasSessionDays(e)) return new Set([mondayOf(effectiveDay(e, from))]);
+  return new Set(e.sessions.filter((s) => s.date >= from).map((s) => mondayOf(s.date)));
+}
+
 /** For the "following weeks" teaser: how many events "À venir" holds, and the day of the last one. */
 export function upcomingSummary(events: Event[], filters: Filters, today: string): { count: number; lastDay: string | null } {
   const list = upcomingEvents(events, filters, today);
@@ -184,18 +190,23 @@ export function buildTab(events: Event[], tab: Tab, filters: Filters, today: str
   if (tab === "upcoming") {
     const from = upcomingFrom(today);
     const list = upcomingEvents(events, filters, today);
-    const [first, ...rest] = withHeroFirst(list);
+    const [first] = withHeroFirst(list);
+    const heroWeek = first && mondayOf(effectiveDay(first, from));
     const byWeek = new Map<string, Event[]>();
-    for (const e of rest) {
-      const monday = mondayOf(effectiveDay(e, from));
-      byWeek.set(monday, [...(byWeek.get(monday) ?? []), e]);
+    for (const e of list) {
+      for (const monday of upcomingWeeks(e, from)) {
+        if (e === first && monday === heroWeek) continue;
+        byWeek.set(monday, [...(byWeek.get(monday) ?? []), e]);
+      }
     }
-    const sections = [...byWeek.entries()].map(([monday, weekEvents]) => ({
-      id: `week-${monday}`,
-      title: `Semaine du ${formatShortDate(monday, today)}`,
-      events: weekEvents,
-      from,
-    }));
+    const sections = [...byWeek.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([monday, weekEvents]) => ({
+        id: `week-${monday}`,
+        title: `Semaine du ${formatShortDate(monday, today)}`,
+        events: weekEvents.sort(byDate(monday)),
+        from: monday,
+      }));
     return { featured: first ? [first] : [], featuredFrom: from, sections, total: list.length };
   }
 

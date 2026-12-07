@@ -211,6 +211,58 @@ describe("events with sessions", () => {
     expect(formatKicker(e, TODAY, tab.featuredFrom)).toBe("Mer 16 déc. · 15h00 · +2 dates");
   });
 
+  // Sessions this week, then in three weeks of À venir: Monday 14 and Wednesday 16, Tuesday 22, Saturday 2 January.
+  const atelier = () =>
+    event({
+      title: "Atelier hebdo",
+      date_start: "2026-12-09",
+      date_end: "2027-01-02",
+      continuous: false,
+      sessions: [
+        { date: "2026-12-09", start: "10:00", end: "12:00" },
+        { date: "2026-12-14", start: "18:00", end: "20:00" },
+        { date: "2026-12-16", start: "10:00", end: "12:00" },
+        { date: "2026-12-22", start: "14:30", end: "16:00" },
+        { date: "2027-01-02", start: "11:00", end: "12:00" },
+      ],
+    });
+
+  it("shows in every week of À venir where it has a session, and in no other", () => {
+    const e = atelier();
+    const cover = event({ title: "Couverture", date_start: "2026-12-15", image_id: "img" });
+    const january = event({ title: "Janvier", date_start: "2027-01-05" });
+    const tab = buildTab([e, cover, january], "upcoming", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Couverture"]);
+    expect(tab.sections.map((s) => [s.title, titles(s.events)])).toEqual([
+      ["Semaine du 14 déc.", ["Atelier hebdo"]],
+      ["Semaine du 21 déc.", ["Atelier hebdo"]],
+      ["Semaine du 28 déc.", ["Atelier hebdo"]],
+      ["Semaine du 4 janv. 2027", ["Janvier"]],
+    ]);
+  });
+
+  it("is dated in each week of À venir from its first session of that week, with its time", () => {
+    const e = atelier();
+    const cover = event({ title: "Couverture", date_start: "2026-12-15", image_id: "img" });
+    const tab = buildTab([e, cover], "upcoming", NO_FILTER, TODAY);
+    expect(tab.sections.map((s) => formatKicker(e, TODAY, s.from))).toEqual([
+      "Lun 14 déc. · 18h00 · +4 dates",
+      "Mar 22 déc. · 14h30 · +4 dates",
+      "Sam 2 janv. 2027 · 11h00 · +4 dates",
+    ]);
+  });
+
+  it("as the hero of À venir, is not repeated in its own week but shows in its later weeks", () => {
+    const e = atelier();
+    const tab = buildTab([e], "upcoming", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Atelier hebdo"]);
+    expect(formatKicker(e, TODAY, tab.featuredFrom)).toBe("Lun 14 déc. · 18h00 · +4 dates");
+    expect(tab.sections.map((s) => [s.title, titles(s.events)])).toEqual([
+      ["Semaine du 21 déc.", ["Atelier hebdo"]],
+      ["Semaine du 28 déc.", ["Atelier hebdo"]],
+    ]);
+  });
+
   it("shows in « Plus tard cette semaine » on its next session day", () => {
     const fridayOnly = event({
       title: "Atelier du vendredi",
