@@ -4,11 +4,14 @@ import {
   dayOfMonth,
   dayOfWeek,
   effectiveDay,
+  formatDistance,
   formatKicker,
   formatOngoing,
   formatTimeAndMoreDates,
   isOngoing,
   placeOn,
+  rowDistance,
+  type Position,
 } from "@/lib/agenda";
 import type { Event } from "@/lib/types";
 
@@ -20,11 +23,19 @@ interface Props {
   onOpen: (event: Event) => void;
   saved: boolean;
   onToggleSave: (event: Event) => void;
+  /** "Près de moi" is on: the distance from there is shown. */
+  origin?: Position;
+}
+
+/** "350 m" to the place the card shows, "" when the sort is off or the place has no position. */
+function distanceLabel(event: Event, from: string, origin?: Position): string {
+  const km = origin && rowDistance(event, from, origin);
+  return km === undefined || km === null ? "" : formatDistance(km);
 }
 
 /** The featured event at the top of a tab. */
-export function HeroCard({ event, today, from, onOpen, saved, onToggleSave }: Props) {
-  const { location } = placeOn(event, effectiveDay(event, from));
+export function HeroCard({ event, today, from, onOpen, saved, onToggleSave, origin }: Props) {
+  const place = [placeOn(event, effectiveDay(event, from)).location, distanceLabel(event, from, origin)].filter(Boolean).join(" · ");
   return (
     <div className="relative">
       <button
@@ -44,7 +55,7 @@ export function HeroCard({ event, today, from, onOpen, saved, onToggleSave }: Pr
         <div className="flex flex-col gap-2 lg:pb-4">
           <span className="label-caps text-[13px] text-accent">{formatKicker(event, today, from)}</span>
           <h2 className="headline text-[2.5rem] sm:text-6xl">{event.title}</h2>
-          {location && <span className="text-[15px] text-ink-3 sm:text-base">{location}</span>}
+          {place && <span className="text-[15px] text-ink-3 sm:text-base">{place}</span>}
         </div>
       </button>
       {/* Top right of the image: on lg it is the 1.5fr column, so 40% of the width plus the gap's share stays to its right. */}
@@ -59,7 +70,8 @@ export function HeroCard({ event, today, from, onOpen, saved, onToggleSave }: Pr
   );
 }
 
-export function CarouselCard({ event, today, from, onOpen, saved, onToggleSave }: Props) {
+export function CarouselCard({ event, today, from, onOpen, saved, onToggleSave, origin }: Props) {
+  const distance = distanceLabel(event, from, origin);
   return (
     <div className="relative w-40 shrink-0 snap-start sm:w-56">
       <button
@@ -78,6 +90,7 @@ export function CarouselCard({ event, today, from, onOpen, saved, onToggleSave }
         </div>
         <span className="label-caps mt-2 block text-xs text-accent">{formatKicker(event, today, from)}</span>
         <span className="mt-0.5 line-clamp-2 block font-bold leading-tight">{event.title}</span>
+        {distance && <span className="mt-0.5 block text-[13px] text-ink-3">{distance}</span>}
       </button>
       <SaveButton event={event} saved={saved} onToggle={onToggleSave} variant="overlay" className="absolute right-1.5 top-1.5" />
     </div>
@@ -85,11 +98,12 @@ export function CarouselCard({ event, today, from, onOpen, saved, onToggleSave }
 }
 
 /** Compact row: date block, title and place, thumbnail. */
-export function EventRow({ event, today, from, onOpen, saved, onToggleSave }: Props) {
+export function EventRow({ event, today, from, onOpen, saved, onToggleSave, origin }: Props) {
   const day = effectiveDay(event, from);
   const long = isOngoing(event, today);
   const when = long ? formatOngoing(event, today) : formatTimeAndMoreDates(event, today, day);
   const meta = [when, placeOn(event, day).location].filter(Boolean).join(" · ");
+  const distance = distanceLabel(event, from, origin);
   return (
     <li className="cv-auto flex items-center gap-1 border-b border-line-soft">
       <button
@@ -107,7 +121,14 @@ export function EventRow({ event, today, from, onOpen, saved, onToggleSave }: Pr
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="line-clamp-2 font-bold leading-snug">{event.title}</span>
-          {meta && <span className="line-clamp-1 text-[13px] text-ink-3">{meta}</span>}
+          {(meta || distance) && (
+            <span className="line-clamp-1 text-[13px] text-ink-3">
+              {/* First, so the one-line clamp never cuts it. */}
+              {distance && <span className="font-bold text-ink-2">{distance}</span>}
+              {distance && meta && " · "}
+              {meta}
+            </span>
+          )}
         </span>
         <EventImage event={event} sizes="52px" className="size-13 shrink-0 rounded-xl" />
       </button>

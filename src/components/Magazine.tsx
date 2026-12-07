@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CalendarPlus, ChevronDown, Map as MapIcon, Star } from "lucide-react";
+import { ArrowRight, CalendarPlus, ChevronDown, LocateFixed, Map as MapIcon, Star } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
@@ -15,6 +15,7 @@ import {
   limitSections,
   mapPoints,
   savedEvents,
+  sortByDistance,
   tabSectors,
   TABS,
   upcomingSummary,
@@ -25,6 +26,7 @@ import { downloadIcs } from "@/lib/download";
 import { buildCalendar } from "@/lib/ics";
 import { CATEGORIES, CATEGORY_LABELS, SECTOR_LABELS, SECTORS, type Category, type Event, type Sector } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
+import { useNearMe } from "@/lib/use-near-me";
 import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState, type View } from "@/lib/url-state";
 import { currentSavedIds, toggleSavedEvent, useSaved } from "@/lib/use-saved";
 
@@ -140,10 +142,12 @@ export default function Magazine({ events, buildDay }: Props) {
   const allSaved = useMemo(() => savedEvents(events, savedIds, NO_FILTERS, today, time), [events, savedIds, today, time]);
 
   const filters = useMemo(() => ({ category, query: deferredQuery, free, sector }), [category, deferredQuery, free, sector]);
-  const content = useMemo(
-    () => buildTab(events, tab, filters, today, time, listedIds),
-    [events, tab, filters, today, time, listedIds],
-  );
+  const { nearMe, toggle: toggleNearMe } = useNearMe();
+  const origin = nearMe.status === "on" ? nearMe.origin : undefined;
+  const content = useMemo(() => {
+    const built = buildTab(events, tab, filters, today, time, listedIds);
+    return origin ? sortByDistance(built, tab, origin) : built;
+  }, [events, tab, filters, today, time, listedIds, origin]);
   const showMap = view === "map";
   const mapData = useMemo(() => (showMap ? mapPoints(content, tab, today) : null), [showMap, content, tab, today]);
   const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
@@ -227,7 +231,7 @@ export default function Magazine({ events, buildDay }: Props) {
     setOpen(true);
   };
 
-  const cardProps = (event: Event) => ({ onOpen: openEvent, saved: event.id in saved, onToggleSave: toggleSavedEvent });
+  const cardProps = (event: Event) => ({ onOpen: openEvent, saved: event.id in saved, onToggleSave: toggleSavedEvent, origin });
 
   const searchTerm = deferredQuery.trim();
   const hasContent = content.featured.length > 0 || content.sections.length > 0;
@@ -303,10 +307,23 @@ export default function Magazine({ events, buildDay }: Props) {
                 <MapIcon className="size-4" aria-hidden />
                 Carte
               </button>
+              <button
+                type="button"
+                onClick={toggleNearMe}
+                aria-pressed={nearMe.status === "on"}
+                aria-busy={nearMe.status === "locating"}
+                className={`${chipClass(nearMe.status === "on" ? "border-accent bg-accent text-accent-ink" : "")} inline-flex items-center gap-1.5 whitespace-nowrap`}
+              >
+                <LocateFixed className={`size-4 ${nearMe.status === "locating" ? "animate-pulse" : ""}`} aria-hidden />
+                Près de moi
+              </button>
               <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
             </>
           }
         />
+        <p aria-live="polite" className="text-sm text-ink-2 empty:hidden">
+          {nearMe.status === "off" && nearMe.error}
+        </p>
       </div>
 
       <div role="tabpanel" id="period-panel" aria-labelledby={`period-tab-${tab}`}>
@@ -367,7 +384,7 @@ export default function Magazine({ events, buildDay }: Props) {
 
         {mapData && hasContent && (
           <>
-            <EventMap className={MAP_BOX} points={mapData.points} onOpen={openEvent} />
+            <EventMap className={MAP_BOX} points={mapData.points} onOpen={openEvent} origin={origin} />
             {mapData.unlocated > 0 && (
               <p className="mt-3 text-sm text-ink-3">
                 {mapData.unlocated === 1

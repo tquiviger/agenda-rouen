@@ -5,6 +5,7 @@ import {
   eventAt,
   FEATURED_COUNT,
   formatKicker,
+  formatDistance,
   formatNextDates,
   formatTimeAndMoreDates,
   formatTodayStatus,
@@ -15,7 +16,9 @@ import {
   mondayOf,
   normalizeText,
   savedEvents,
+  sortByDistance,
   placeOn,
+  rowDistance,
   tabSectors,
   sundayOf,
   upcomingEvents,
@@ -1032,5 +1035,67 @@ describe("formatting", () => {
 
   it("normalizes text for search", () => {
     expect(normalizeText("  Église Saint-Ouen ")).toBe("eglise saint-ouen");
+  });
+});
+
+describe("près de moi", () => {
+  it("formats distances in metres under a kilometre, with one decimal under 10 km", () => {
+    expect(formatDistance(0.347)).toBe("350 m");
+    expect(formatDistance(0.004)).toBe("10 m");
+    expect(formatDistance(0.998)).toBe("1 km");
+    expect(formatDistance(2.43)).toBe("2,4 km");
+    expect(formatDistance(3.02)).toBe("3 km");
+    expect(formatDistance(18.2)).toBe("18 km");
+  });
+
+  // From the cathedral; one degree of latitude is 111.2 km on a 6,371 km sphere.
+  const ORIGIN = { lat: 49.44, lng: 1.09 };
+
+  it("measures the distance as the crow flies to the place of the row", () => {
+    expect(rowDistance(event({ lat: 50.44, lng: 1.09 }), TODAY, ORIGIN)).toBeCloseTo(111.2, 1);
+    expect(rowDistance(event({ location: "Salle inconnue" }), TODAY, ORIGIN)).toBeNull();
+  });
+
+  it("measures an event with sessions to the place of the session its row shows", () => {
+    const series = event({
+      lat: 49.44,
+      lng: 1.09,
+      date_end: "2026-12-12",
+      continuous: false,
+      sessions: [
+        { date: TODAY, start: "14:00", end: "15:00" },
+        { date: "2026-12-12", start: "14:00", end: "15:00", location: "Ailleurs", address: "", lat: 49.54, lng: 1.09 },
+      ],
+    });
+    expect(rowDistance(series, TODAY, ORIGIN)).toBe(0);
+    expect(rowDistance(series, "2026-12-12", ORIGIN)).toBeCloseTo(11.1, 1);
+  });
+
+  const at = (km: number) => ({ lat: ORIGIN.lat + km / 111.195, lng: ORIGIN.lng });
+
+  it("sorts each section by distance, events without position last in their usual order, the featured ones untouched", () => {
+    const featured = Array.from({ length: FEATURED_COUNT }, (_, i) => event({ title: `Une ${i}`, time: "08:00", ...at(20) }));
+    const events = [
+      ...featured,
+      event({ title: "Loin", time: "18:00", ...at(5) }),
+      event({ title: "Sans lieu A", time: "19:00" }),
+      event({ title: "Près", time: "20:00", ...at(0.3) }),
+      event({ title: "Sans lieu B", time: "21:00" }),
+      event({ title: "Demain loin", date_start: "2026-12-10", ...at(3) }),
+      event({ title: "Demain près", date_start: "2026-12-10", ...at(1) }),
+    ];
+    const content = buildTab(events, "today", NO_FILTER, TODAY);
+    const sorted = sortByDistance(content, "today", ORIGIN);
+    expect(sorted.featured).toEqual(content.featured);
+    expect(sorted.sections.map((s) => titles(s.events))).toEqual([
+      ["Près", "Loin", "Sans lieu A", "Sans lieu B"],
+      ["Demain près", "Demain loin"],
+    ]);
+  });
+
+  it("keeps Mes sorties in date order", () => {
+    const events = [event({ id: "a", title: "Ce soir loin", time: "20:00", ...at(5) }), event({ id: "b", title: "Demain près", date_start: "2026-12-10", ...at(1) })];
+    const content = buildTab(events, "saved", NO_FILTER, TODAY, "", new Set(["a", "b"]));
+    expect(titles(sortByDistance(content, "saved", ORIGIN).sections[0].events)).toEqual(["Ce soir loin", "Demain près"]);
   });
 });

@@ -185,6 +185,28 @@ export function placeOn(e: Event, day: string): Place {
   return session ? sessionPlace(e, session) : mainPlace(e);
 }
 
+export interface Position {
+  lat: number;
+  lng: number;
+}
+
+const EARTH_RADIUS_KM = 6371;
+
+/** Haversine distance in km. */
+export function distanceKm(a: Position, b: Position): number {
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const h =
+    Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
+}
+
+/** Km as the crow flies from `origin` to the place of an event's row in a list starting on `from`; null without position. */
+export function rowDistance(e: Event, from: string, origin: Position): number | null {
+  const { lat, lng } = placeOn(e, effectiveDay(e, from));
+  return lat === undefined || lng === undefined ? null : distanceKm(origin, { lat, lng });
+}
+
 /** "+2 dates": other session days from today on, counting days rather than sessions. "" when there are none. */
 export function formatMoreDates(e: Event, today: string, day: string): string {
   if (!hasSessionDays(e)) return "";
@@ -411,6 +433,21 @@ export function mapPoints(content: TabContent, tab: Tab, today: string): { point
   return { points: [...points.values()], unlocated };
 }
 
+/**
+ * "Près de moi": each section by distance to `origin`, nearest first, events without position last in their usual
+ * order. The featured events are untouched. "Mes sorties" is one section over all dates: it keeps its date order.
+ */
+export function sortByDistance(content: TabContent, tab: Tab, origin: Position): TabContent {
+  if (tab === "saved") return content;
+  const sortSection = (section: Section): Section => {
+    const rows = section.events.map((event, index) => ({ event, index, km: rowDistance(event, section.from, origin) ?? Infinity }));
+    // Infinity - Infinity is NaN: the index breaks ties, including between events without position.
+    rows.sort((a, b) => (a.km === b.km ? 0 : a.km - b.km) || a.index - b.index);
+    return { ...section, events: rows.map((row) => row.event) };
+  };
+  return { ...content, sections: content.sections.map(sortSection) };
+}
+
 /** Keeps whole sections until `limit` events are reached, cutting the last one if needed. */
 export function limitSections(sections: Section[], limit: number): { sections: Section[]; hidden: number } {
   const result: Section[] = [];
@@ -459,6 +496,14 @@ const isEndingSoon = (e: Event, today: string) => daysBetween(today, endOf(e)) <
 export function formatUntil(e: Event, today: string): string {
   if (isEndingSoon(e, today)) return "Derniers jours";
   return `Jusqu'au ${formatShortDate(endOf(e), today)}`;
+}
+
+/** "350 m" under a kilometre (to 10 m), "2,4 km" under 10 km, "18 km" beyond. */
+export function formatDistance(km: number): string {
+  const metres = Math.max(10, Math.round(km * 100) * 10);
+  if (metres < 1000) return `${metres} m`;
+  if (km < 9.95) return `${String(Math.round(km * 10) / 10).replace(".", ",")} km`;
+  return `${Math.round(km)} km`;
 }
 
 /** "13h30", "9h". */
