@@ -487,6 +487,51 @@ describe("mergeEvents", () => {
     const short = rawEvent({ ...library, title: "Comptines signées", source: "openagenda_metropole", url: "https://oa.fr/short", description: "Des comptines en langue des signes." });
     const long = rawEvent({ ...library, title: "Comptines signées : comptines en langue des signes française", source: "openagenda_metropole", url: "https://oa.fr/long" });
     const merge = (events: RawEvent[]) => mergeEvents(events, categorized(events));
+    const withUrl = (events: ReturnType<typeof merge>, url: string) => events.find((e) => e.urls.includes(url));
+
+    it("never use a city-only card as a bridge between two venues", () => {
+      const parment = { location: "Bibliothèque Parment", address: "Rue Parment, 76000 Rouen" };
+      const sP = { ...short, ...parment, url: "https://oa.fr/sp" };
+      const card = { ...short, source: "jds", url: "https://jds.fr/card", location: "Rouen", address: "", description: "" };
+      const lP = { ...long, ...parment, title: "Comptines signées : LSF", url: "https://oa.fr/lp" };
+      const lQ = { ...lP, location: "Bibliothèque Simone de Beauvoir", address: "Rue Saint-Julien, 76100 Rouen", url: "https://oa.fr/lq" };
+      const events = merge([sP, card, lP, lQ]);
+      expect(withUrl(events, "https://oa.fr/sp")?.urls).toEqual(expect.arrayContaining(["https://oa.fr/lp"]));
+      expect(withUrl(events, "https://oa.fr/lq")?.urls).toEqual(["https://oa.fr/lq"]);
+    });
+
+    it("stay apart when the short entry has no venue", () => {
+      const card = { ...short, location: "", address: "" };
+      expect(merge([card, long])).toHaveLength(2);
+    });
+
+    it("stay apart when two subtitles at two times extend an untimed title", () => {
+      const generic = { ...short, title: "Atelier créatif", time: "" };
+      const morning = { ...long, title: "Atelier créatif : Noël", time: "10:30" };
+      const afternoon = { ...long, title: "Atelier créatif : Noël en famille", time: "15:00", url: "https://oa.fr/pm" };
+      const events = merge([generic, morning, afternoon]);
+      expect(events).toHaveLength(3);
+    });
+
+    it("keep the subtitled title when a short card on a session day is kept for its text", () => {
+      const sessions = ["2026-12-12", "2026-12-19"].map((date) => ({ date, start: "10:30", end: "11:00" }));
+      const subtitled = { ...long, date_end: "2026-12-19", sessions, continuous: false };
+      const card = { ...short, source: "jds", description: "Une description JDS bien plus longue que les autres." };
+      const [event, ...rest] = merge([card, subtitled]);
+      expect(rest).toHaveLength(0);
+      expect(event.title).toBe(long.title);
+      expect(event.id).toBe(merge([subtitled])[0].id);
+    });
+
+    it("pick the same id whichever subtitled entry is kept for its text", () => {
+      const jds = { ...long, source: "jds", location: "Bibliothèque Aretha-Franklin Saint-Étienne-du-Rouvray", url: "https://jds.fr/long" };
+      const rich = (e: RawEvent) => ({ ...e, description: "Une description bien plus longue que toutes les autres." });
+      const ids = [merge([short, rich(long), jds]), merge([short, long, rich(jds)])].map((events) => {
+        expect(events).toHaveLength(1);
+        return events[0].id;
+      });
+      expect(ids[0]).toBe(ids[1]);
+    });
 
     it("merge at the same place, keeping the longer title", () => {
       const [event, ...rest] = merge([short, long]);

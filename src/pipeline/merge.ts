@@ -58,17 +58,20 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
   const withSessions = [kept, ...group].find((e) => e.sessions);
   // A card for one session day gives only its text: it must not change the id (ICS UID), place or time.
   const identity = withSessions && isSessionDayOf(kept, withSessions) ? withSessions : kept;
-  // A group can only hold longer titles through `titleKeys`: the subtitled entry then gives the title and the id,
-  // so the id is the one it has alone, whichever entry is kept for its text. An event with sessions keeps its id.
-  const titled = hasSessionDays(identity)
-    ? identity
-    : [identity, ...group].reduce((best, e) => (normalize(e.title).length > normalize(best.title).length ? e : best));
+  // Longer titles only come from `titleKeys`: the subtitled entry gives the title, and the id unless an event
+  // with sessions gives it. Smallest id among subtitled entries, so it does not depend on which one is kept.
+  const titleLength = (e: RawEvent) => normalize(e.title).length;
+  const longest = Math.max(...group.map(titleLength));
+  const subtitled = group.filter((e) => titleLength(e) === longest);
+  const title = titleLength(kept) === longest ? kept.title : subtitled[0].title;
+  const id =
+    hasSessionDays(identity) || subtitled.length === group.length ? eventId(identity) : subtitled.map(eventId).sort()[0];
   const dateStart = group.reduce((min, e) => (e.date_start < min ? e.date_start : min), kept.date_start);
   // The entry kept for its text may cover fewer days than another source (e.g. remaining sessions).
   const lastEnd = group.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(kept));
   return {
-    id: eventId(titled),
-    title: titled === identity ? kept.title : titled.title,
+    id,
+    title,
     description: kept.description,
     date_start: dateStart,
     date_end: lastEnd === dateStart ? kept.date_end : lastEnd,
@@ -193,48 +196,32 @@ const endOf = (e: Dated) => e.date_end ?? e.date_start;
 const isSingleDay = (e: Dated) => endOf(e) === e.date_start;
 
 /**
- * The normalized title each entry is grouped under: its own, unless another single-day entry of the same day,
- * place and time extends it with a subtitle ("Comptines signées" and "Comptines signées : comptines en langue
- * des signes française"), whose title it then takes. Two different subtitles of one title leave it alone.
+ * The normalized title each entry is grouped under: its own, unless exactly one other title extends it with a
+ * subtitle ("Comptines signées" and "Comptines signées : comptines en langue des signes française") on its day,
+ * at its place and time. Anything ambiguous stays apart: two subtitles, a short entry without a venue and an
+ * address (a city-only card would bridge two venues), or a card on a session day of its same-titled event.
  */
 function titleKeys(raw: RawEvent[]): Map<RawEvent, string> {
   const keys = new Map(raw.map((e) => [e, normalize(e.title)]));
-  const singles = raw.filter(isSingleDay);
-  for (const short of singles) {
-    const longer = unique(singles.filter((long) => extendsTitle(long, short)).map((long) => normalize(long.title)));
-    if (!longer.length) continue;
-    // A card on a session day belongs to its same-titled event with sessions.
+  for (const short of raw.filter((e) => isSingleDay(e) && e.address && venueWords(e).length)) {
+    const longer = unique(raw.filter((long) => extendsTitle(long, short)).map((long) => normalize(long.title)));
+    if (longer.length !== 1) continue;
     if (raw.some((o) => o !== short && isSessionDayOf(short, o) && normalize(o.title) === keys.get(short))) continue;
-    const longest = longer.reduce((max, t) => (t.length > max.length ? t : max), "");
-    // Chained subtitles ("A", "A : B", "A : B - C") are nested, so all take the longest.
-    if (longest && longer.every((t) => longest === t || longest.startsWith(`${t} `))) keys.set(short, longest);
-  }
-  // An entry moves only with every same-titled twin it would group with, else a city-only card leaves its twin
-  // for another venue's subtitled entry. Reverting one entry can strand another: repeat until stable.
-  let reverted = true;
-  while (reverted) {
-    reverted = false;
-    for (const e of singles) {
-      const own = normalize(e.title);
-      if (keys.get(e) === own) continue;
-      const twins = raw.filter((o) => o !== e && normalize(o.title) === own && sameEvent(e, o));
-      if (twins.some((o) => keys.get(o) !== keys.get(e))) {
-        keys.set(e, own);
-        reverted = true;
-      }
-    }
+    keys.set(short, longer[0]);
   }
   return keys;
 }
 
-const timesCompatible = (a: RawEvent, b: RawEvent) => !a.time || !b.time || a.time === b.time;
+/** The time of `e` on `day`: that day's session start when it has sessions. */
+const timeOn = (e: RawEvent, day: string) => e.sessions?.find((s) => s.date === day)?.start ?? e.time;
 
-// Cheapest checks first: this runs on every pair of single-day entries.
-const extendsTitle = (long: RawEvent, short: RawEvent) =>
-  long.date_start === short.date_start &&
-  timesCompatible(long, short) &&
-  isSubtitled(long.title, short.title) &&
-  samePlace(long, short);
+// Cheapest checks first: this runs on every pair of entries.
+function extendsTitle(long: RawEvent, short: RawEvent): boolean {
+  const day = short.date_start;
+  if (!(isSingleDay(long) ? long.date_start === day : isSessionDayOf(short, long))) return false;
+  const [a, b] = [timeOn(long, day), short.time];
+  return (!a || !b || a === b) && isSubtitled(long.title, short.title) && venueWords(long).length > 0 && samePlace(long, short);
+}
 
 // Dashes only with spaces around them: "Rouen–Paris" or "Aretha-Franklin" are one name.
 const SUBTITLE_SEPARATOR = /\s*(?:[:|(]|\s[-–—]\s)/g;
@@ -286,8 +273,9 @@ function locationsCompatible(a: RawEvent, b: RawEvent): boolean {
  * appear in the other's venue or address. A city-only card matches a venue in that city, while
  * "Bibliothèque Parment" and "Bibliothèque Aretha-Franklin" stay apart despite their shared words.
  */
+const venueWords = (e: RawEvent) => normalize(e.location).split(" ").filter((w) => w.length >= 4);
+
 function samePlace(a: RawEvent, b: RawEvent): boolean {
-  const venueWords = (e: RawEvent) => normalize(e.location).split(" ").filter((w) => w.length >= 4);
   const wordsA = venueWords(a);
   const wordsB = venueWords(b);
   if (wordsA.length === 0 || wordsB.length === 0) return true;
