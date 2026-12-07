@@ -9,6 +9,7 @@ next-env.d.ts
 
 # generated at build time by scripts/build-data.ts
 /data/
+/public/img/
 
 # env files
 .env*

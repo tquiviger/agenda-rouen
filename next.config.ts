@@ -1,15 +1,15 @@
 import type { NextConfig } from "next";
-import { OPTIMIZABLE_IMAGE_HOSTS } from "./src/lib/image-hosts";
 
 const nextConfig: NextConfig = {
-  images: {
-    // Only the hero image uses next/image (see EventImage).
-    remotePatterns: OPTIMIZABLE_IMAGE_HOSTS.map((hostname) => ({ protocol: "https" as const, hostname })),
-    formats: ["image/avif", "image/webp"],
-    minimumCacheTTL: 86_400,
-  },
+  // Event images are encoded at build (src/pipeline/images.ts): keep the optimizer and its quota out.
+  images: { unoptimized: true },
   async headers() {
     return [
+      // A copied image's name changes with its source URL, widths and formats.
+      {
+        source: "/img/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
       // Security headers on all routes
       {
         source: "/(.*)",

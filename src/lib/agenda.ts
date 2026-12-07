@@ -165,7 +165,7 @@ const UNAVAILABLE = /(^|[^\p{L}])(complet|annul[ée]e?|report[ée]e?)(?![\p{L}])
  * else available with an image. Otherwise the order is kept.
  */
 export function withHeroFirst(list: Event[]): Event[] {
-  const candidate = (e: Event) => e.image_url && !UNAVAILABLE.test(e.title);
+  const candidate = (e: Event) => e.image_id && !UNAVAILABLE.test(e.title);
   const strong = list.findIndex((e) => candidate(e) && !LOW_KEY_CATEGORIES.has(e.category));
   const pick = strong >= 0 ? strong : list.findIndex(candidate);
   if (pick <= 0) return list;

@@ -1,4 +1,4 @@
-import type { Session } from "../lib/types";
+import type { Event, Session } from "../lib/types";
 
 /** Event as scraped from a source, before classification. Dates are YYYY-MM-DD. */
 export interface RawEvent {
@@ -11,15 +11,17 @@ export interface RawEvent {
   location: string;
   address: string;
   url: string;
+  /** Largest image the source offers; the build makes its own smaller variants. */
   image_url: string;
-  /** Small variant (about 200px) for list thumbnails; same as image_url when the source has none. */
-  thumb_url: string;
   source: string;
   /** Category as labeled by the source site, "" when the source has none. */
   raw_category: string;
   sessions?: Session[];
   continuous?: boolean;
 }
+
+/** Event after merge, still pointing at the source's image. */
+export type MergedEvent = Omit<Event, "image_id"> & { image_url: string };
 
 export interface Source {
   name: string;

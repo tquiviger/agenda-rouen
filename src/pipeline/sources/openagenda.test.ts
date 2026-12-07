@@ -133,7 +133,6 @@ describe("parseOpenAgendaEvent on a real API page", () => {
       expect(e?.url).toMatch(/^https:\/\/openagenda\.com\/.+\/events\//);
       if (e?.image_url) {
         expect(e.image_url).toMatch(/\.base\.image\.jpg$/);
-        expect(e.thumb_url).toMatch(/\.thumb\.image\.jpg$/);
       }
     }
     expect(events[0]).toMatchObject({ date_start: "2026-12-05", time: "10:00", location: "Bibliothèque Parment" });
@@ -169,7 +168,6 @@ describe("parseOpenAgendaEvent edge cases", () => {
       address: "8 All. Eugène Delacroix, 76000, Rouen",
       url: "https://openagenda.com/rouen-bibliotheques/events/5730067_puzzle-participatif",
       image_url: "https://img.openagenda.com/main/dacc660e.base.image.jpg",
-      thumb_url: "https://img.openagenda.com/main/dacc660e.thumb.image.jpg",
       source: "openagenda_rouen",
       raw_category: "",
     });

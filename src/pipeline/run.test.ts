@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { ImageCopier } from "./images";
 import { MIN_EVENTS, PipelineError, runPipeline } from "./run";
 import { rawEvent } from "./test-helpers";
-import type { Source } from "./types";
+import type { RawEvent, Source } from "./types";
 
 const NOW = new Date("2026-12-07T23:30:00Z");
 
@@ -14,11 +15,28 @@ function source(name: string, count: number, enabled = true): Source {
   };
 }
 
+/** MIN_EVENTS events, the first ones with the given image URLs. */
+function sourceWithImages(imageUrls: string[]): Source {
+  const events: RawEvent[] = Array.from({ length: MIN_EVENTS }, (_, i) =>
+    rawEvent({ title: `Concert ${i}`, raw_category: "Concerts à Rouen", image_url: imageUrls[i] ?? "" }),
+  );
+  return { name: "jds", enabled: true, scrape: async () => events };
+}
+
+/** Copies every image to "local:<url>", except the failing ones. */
+function fakeCopier(failing: string[] = []): ImageCopier {
+  return async (urls) => ({
+    ids: new Map(urls.filter((u) => !failing.includes(u)).map((u) => [u, `local:${u}`])),
+    failures: failing.filter((u) => urls.includes(u)).map((u) => `${u}: HTTP 404`),
+  });
+}
+
 describe("runPipeline", () => {
   it("returns events, per-source counts and skipped sources", async () => {
     const { file, skipped } = await runPipeline(
       [source("a", MIN_EVENTS), source("b", 3), source("off", 0, false)],
       null,
+      fakeCopier(),
       NOW,
     );
     expect(file.events).toHaveLength(MIN_EVENTS + 3);
@@ -30,13 +48,13 @@ describe("runPipeline", () => {
   it("passes a Paris-time window to sources", async () => {
     let today = "";
     const spy: Source = { name: "spy", enabled: true, scrape: async (w) => ((today = w.today), []) };
-    await runPipeline([spy], null, NOW).catch(() => {});
+    await runPipeline([spy], null, fakeCopier(), NOW).catch(() => {});
     expect(today).toBe("2026-12-08");
   });
 
   it("fails when an enabled source throws or returns nothing, reporting every problem", async () => {
     const broken: Source = { name: "broken", enabled: true, scrape: async () => Promise.reject(new Error("HTTP 500")) };
-    const error = await runPipeline([source("a", MIN_EVENTS), source("empty", 0), broken], null, NOW).catch(
+    const error = await runPipeline([source("a", MIN_EVENTS), source("empty", 0), broken], null, fakeCopier(), NOW).catch(
       (e: unknown) => e,
     );
     expect(error).toBeInstanceOf(PipelineError);
@@ -47,6 +65,31 @@ describe("runPipeline", () => {
   });
 
   it("fails below the minimum event count", async () => {
-    await expect(runPipeline([source("a", MIN_EVENTS - 1)], null, NOW)).rejects.toThrow(/minimum/);
+    await expect(runPipeline([source("a", MIN_EVENTS - 1)], null, fakeCopier(), NOW)).rejects.toThrow(/minimum/);
+  });
+
+  it("publishes events with the local copy of their image", async () => {
+    const { file } = await runPipeline([sourceWithImages(["https://x/a.jpg"])], null, fakeCopier(), NOW);
+
+    const byTitle = new Map(file.events.map((e) => [e.title, e]));
+    expect(byTitle.get("Concert 0")?.image_id).toBe("local:https://x/a.jpg");
+    expect(byTitle.get("Concert 1")?.image_id).toBe("");
+    expect(file.events.some((e) => "image_url" in e)).toBe(false);
+  });
+
+  it("shows the placeholder for images that could not be copied", async () => {
+    const urls = ["https://x/a.jpg", "https://x/b.jpg", "https://x/c.jpg"];
+    const { file } = await runPipeline([sourceWithImages(urls)], null, fakeCopier(["https://x/b.jpg"]), NOW);
+
+    const byTitle = new Map(file.events.map((e) => [e.title, e]));
+    expect(byTitle.get("Concert 0")?.image_id).toBe("local:https://x/a.jpg");
+    expect(byTitle.get("Concert 1")?.image_id).toBe("");
+  });
+
+  it("fails when more than half of the images cannot be copied", async () => {
+    const urls = ["https://x/a.jpg", "https://x/b.jpg", "https://x/c.jpg"];
+    await expect(
+      runPipeline([sourceWithImages(urls)], null, fakeCopier(["https://x/a.jpg", "https://x/b.jpg"]), NOW),
+    ).rejects.toThrow(/2\/3 images/);
   });
 });
