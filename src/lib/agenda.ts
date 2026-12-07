@@ -64,6 +64,12 @@ type WithSessionDays = Event & { sessions: Session[] };
 /** An event with sessions: shown at the days of its sessions rather than over its whole date range. */
 const hasSessionDays = (e: Event): e is WithSessionDays => e.continuous === false && !!e.sessions?.length;
 
+const sessionsOn = (e: Event, day: string) => e.sessions?.filter((s) => s.date === day) ?? [];
+
+/** Flagged continuous by the build from its sessions, so it can be open or closed on a given day. */
+const hasTodayStatus = (e: Event, today: string): e is WithSessionDays =>
+  e.continuous === true && !!e.sessions?.length && isOngoing(e, today);
+
 /** Continuous and already started: what the "En cours" tab lists. */
 export const isOngoing = (e: Event, today: string) => isContinuous(e) && e.date_start <= today;
 
@@ -192,7 +198,7 @@ export function buildTab(events: Event[], tab: Tab, filters: Filters, today: str
   if (tab === "ongoing") {
     const list = withHeroFirst(
       visible.filter((e) => isOngoing(e, today)).sort(byEndDate),
-      (e) => !!e.sessions?.some((s) => s.date === today),
+      (e) => hasTodayStatus(e, today) && sessionsOn(e, today).length > 0,
     );
     return withOverflow(list, today, [], "Toutes les expositions et événements en cours");
   }
@@ -298,17 +304,17 @@ function formatHour(time: string): string {
  * "" for other events, which keep "Jusqu'au…" (see `formatUntil`).
  */
 export function formatTodayStatus(e: Event, today: string): string {
-  if (e.continuous !== true || !e.sessions?.length || !isOngoing(e, today)) return "";
-  const slots = e.sessions.filter((s) => s.date === today);
-  if (!slots.length) {
+  if (!hasTodayStatus(e, today)) return "";
+  const sessionsToday = sessionsOn(e, today);
+  if (!sessionsToday.length) {
     const next = e.sessions.find((s) => s.date > today);
     return next ? `Fermé aujourd'hui · prochaine ouverture ${formatNextOpening(next.date, today)}` : "Fermé aujourd'hui";
   }
-  if (slots.length === 1) {
-    const { start, end } = slots[0];
+  if (sessionsToday.length === 1) {
+    const { start, end } = sessionsToday[0];
     return end ? `Ouvert aujourd'hui de ${formatHour(start)} à ${formatHour(end)}` : `Ouvert aujourd'hui dès ${formatHour(start)}`;
   }
-  const ranges = slots.map((s) => (s.end ? `${formatHour(s.start)}–${formatHour(s.end)}` : formatHour(s.start)));
+  const ranges = sessionsToday.map((s) => (s.end ? `${formatHour(s.start)}–${formatHour(s.end)}` : formatHour(s.start)));
   return `Ouvert aujourd'hui · ${ranges.join(", ")}`;
 }
 
@@ -316,7 +322,8 @@ export function formatTodayStatus(e: Event, today: string): string {
 export const formatOngoing = (e: Event, today: string) => formatTodayStatus(e, today) || formatUntil(e, today);
 
 /**
- * Short label above titles: "Aujourd'hui · 18h00", "Sam 12 · 20h00", "Mer 16 déc.", "Jusqu'au 30 déc.".
+ * Short label above titles: "Aujourd'hui · 18h00", "Sam 12 · 20h00", "Mer 16 déc.", "Jusqu'au 30 déc.",
+ * "Ouvert aujourd'hui de 10h à 18h" (see `formatOngoing`).
  * `from` is the first day of the list the event is shown in (Saturday in the weekend tab).
  */
 export function formatKicker(e: Event, today: string, from: string = today): string {
