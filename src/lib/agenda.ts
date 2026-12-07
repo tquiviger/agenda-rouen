@@ -137,11 +137,21 @@ export function upcomingEvents(events: Event[], filters: Filters, today: string)
     .sort(byDate(from));
 }
 
-/** For the "following weeks" teaser: how many events "À venir" holds, and the day of the last one. */
+/** Days an event is listed on in "À venir": each of its session days from then on, else its effective day. */
+function upcomingDays(e: Event, from: string): string[] {
+  if (!hasSessionDays(e)) return [effectiveDay(e, from)];
+  return e.sessions.filter((s) => s.date >= from).map((s) => s.date);
+}
+
+/** Mondays of the "À venir" week sections an event is listed in. */
+const upcomingMondays = (e: Event, from: string) => new Set(upcomingDays(e, from).map(mondayOf));
+
+/** For the "following weeks" teaser: how many events "À venir" holds, and its last listed day. */
 export function upcomingSummary(events: Event[], filters: Filters, today: string): { count: number; lastDay: string | null } {
+  const from = upcomingFrom(today);
   const list = upcomingEvents(events, filters, today);
-  const last = list.at(-1);
-  return { count: list.length, lastDay: last ? effectiveDay(last, upcomingFrom(today)) : null };
+  const lastDay = list.flatMap((e) => upcomingDays(e, from)).sort().at(-1) ?? null;
+  return { count: list.length, lastDay };
 }
 
 /**
@@ -184,18 +194,23 @@ export function buildTab(events: Event[], tab: Tab, filters: Filters, today: str
   if (tab === "upcoming") {
     const from = upcomingFrom(today);
     const list = upcomingEvents(events, filters, today);
-    const [first, ...rest] = withHeroFirst(list);
+    const [first] = withHeroFirst(list);
+    const heroWeek = first && mondayOf(effectiveDay(first, from));
     const byWeek = new Map<string, Event[]>();
-    for (const e of rest) {
-      const monday = mondayOf(effectiveDay(e, from));
-      byWeek.set(monday, [...(byWeek.get(monday) ?? []), e]);
+    for (const e of list) {
+      for (const monday of upcomingMondays(e, from)) {
+        if (e.id === first?.id && monday === heroWeek) continue;
+        byWeek.set(monday, [...(byWeek.get(monday) ?? []), e]);
+      }
     }
-    const sections = [...byWeek.entries()].map(([monday, weekEvents]) => ({
-      id: `week-${monday}`,
-      title: `Semaine du ${formatShortDate(monday, today)}`,
-      events: weekEvents,
-      from,
-    }));
+    const sections = [...byWeek.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([monday, weekEvents]) => ({
+        id: `week-${monday}`,
+        title: `Semaine du ${formatShortDate(monday, today)}`,
+        events: [...weekEvents].sort(byDate(monday)),
+        from: monday,
+      }));
     return { featured: first ? [first] : [], featuredFrom: from, sections, total: list.length };
   }
 
