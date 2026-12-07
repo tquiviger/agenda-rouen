@@ -199,7 +199,7 @@ export function buildTab(events: Event[], tab: Tab, filters: Filters, today: str
     const byWeek = new Map<string, Event[]>();
     for (const e of list) {
       for (const monday of upcomingMondays(e, from)) {
-        if (e === first && monday === heroWeek) continue;
+        if (e.id === first?.id && monday === heroWeek) continue;
         byWeek.set(monday, [...(byWeek.get(monday) ?? []), e]);
       }
     }
