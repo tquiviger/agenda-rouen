@@ -99,10 +99,14 @@ function remaining(e: Event, today: string, time: string): Event | null {
   return isOverAt(slot, time) ? null : e;
 }
 
-/** The event `id` as it stands at `time` on `today` (for a detail left open), null when unknown or over. */
-export function eventAt(events: Event[], id: string, today: string, time: string): Event | null {
+/**
+ * The event `id` as it stands at `time` on `today` (for a detail left open), null when unknown or over. With `sector`,
+ * an event with sessions keeps those held there, as its row does; all of them when none is.
+ */
+export function eventAt(events: Event[], id: string, today: string, time: string, sector: Sector | null = null): Event | null {
   const e = events.find((x) => x.id === id);
-  return e ? remaining(e, today, time) : null;
+  const notOver = e && remaining(e, today, time);
+  return notOver ? (inSector(notOver, sector) ?? notOver) : null;
 }
 
 /**
@@ -111,10 +115,23 @@ export function eventAt(events: Event[], id: string, today: string, time: string
  */
 function inSector(e: Event, sector: Sector | null): Event | null {
   if (!sector) return e;
-  if (!hasSessionDays(e)) return e.sector === sector ? e : null;
+  if (!hasSessionDays(e)) return eventSectors(e, "", MAX_DAY).has(sector) ? e : null;
   const sessions = e.sessions.filter((s) => sessionPlace(e, s).sector === sector);
   if (sessions.length === e.sessions.length) return e;
   return sessions.length ? { ...e, sessions } : null;
+}
+
+const MAX_DAY = "9999-12-31";
+
+/**
+ * Sectors an event is listed under for days `from` to `to`: those of its sessions on these days for an event with
+ * sessions; else its own and those of its sessions held elsewhere, whatever their day.
+ */
+function eventSectors(e: Event, from: string, to: string): Set<Sector | undefined> {
+  if (hasSessionDays(e)) {
+    return new Set(e.sessions.filter((s) => s.date >= from && s.date <= to).map((s) => sessionPlace(e, s).sector));
+  }
+  return new Set([e.sector, ...(e.sessions ?? []).map((s) => sessionPlace(e, s).sector)]);
 }
 
 const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? "") ?? []).join(" ");
@@ -262,7 +279,7 @@ export function savedEvents(events: Event[], ids: ReadonlySet<string>, filters: 
   return visibleEvents(events.filter((e) => ids.has(e.id)), filters, today, time).sort(byDate(today));
 }
 
-/** Sectors the tab would list something in, the other filters applied: the sector chips offered. */
+/** Sectors the tab would list something in, the other filters applied (`filters.sector` is ignored): the sector chips offered. */
 export function tabSectors(
   events: Event[],
   tab: Tab,
@@ -271,7 +288,13 @@ export function tabSectors(
   time = "",
   savedIds: ReadonlySet<string> = new Set(),
 ): Sector[] {
-  return SECTORS.filter((sector) => buildTab(events, tab, { ...filters, sector }, today, time, savedIds).total > 0);
+  const content = buildTab(events, tab, { ...filters, sector: null }, today, time, savedIds);
+  // Days whose sessions list an event in the tab: Aujourd'hui and Week-end also list the rest of the week.
+  const [from, to] = tab === "upcoming" ? [upcomingFrom(today), MAX_DAY] : tab === "saved" ? ["", MAX_DAY] : [today, sundayOf(today)];
+  const found = new Set(
+    [...content.featured, ...content.sections.flatMap((s) => s.events)].flatMap((e) => [...eventSectors(e, from, to)]),
+  );
+  return SECTORS.filter((sector) => found.has(sector));
 }
 
 /** `time` is now in Paris ("HH:MM"): what is already over today is left out. `savedIds`: ids saved in "Mes sorties". */

@@ -38,11 +38,11 @@ const PERIOD_LABELS: Record<Tab, string> = {
   saved: "dans Mes sorties",
 };
 
-/** How the empty message names a sector: "Rien rive gauche ce week-end". */
+/** How the empty message names a sector: "Rien sur la rive gauche ce week-end". */
 const SECTOR_PHRASES: Record<Sector, string> = {
-  "rive-droite": "rive droite",
-  "rive-gauche": "rive gauche",
-  metropole: "dans la métropole",
+  "rive-droite": "sur la rive droite",
+  "rive-gauche": "sur la rive gauche",
+  metropole: "dans la métropole, hors Rouen,",
   "hors-metropole": "hors métropole",
 };
 
@@ -139,8 +139,8 @@ export default function Magazine({ events, buildDay }: Props) {
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
   }, [events, tab, filters, today, time, listedIds]);
   const presentSectors = useMemo(
-    () => new Set(tabSectors(events, tab, filters, today, time, listedIds)),
-    [events, tab, filters, today, time, listedIds],
+    () => new Set(tabSectors(events, tab, { category, query: deferredQuery, free, sector: null }, today, time, listedIds)),
+    [events, tab, category, deferredQuery, free, today, time, listedIds],
   );
 
   const filterKey = `${tab}|${JSON.stringify(filters)}|${today}`;
@@ -179,7 +179,7 @@ export default function Magazine({ events, buildDay }: Props) {
   ];
 
   // A detail left open follows the clock; once the event is over it keeps what it showed.
-  const shown = selected && (eventAt(events, selected.id, today, time) ?? selected);
+  const shown = selected && (eventAt(events, selected.id, today, time, sector) ?? selected);
 
   // A filter change also writes the pending search, so typing then clicking makes one history entry, not two.
   const changeTab = (next: Tab) => {
