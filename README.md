@@ -2,7 +2,7 @@
 
 Agrégateur d'événements culturels et sportifs à Rouen et ses environs. Les événements sont scrapés, classés par catégorie (règles statiques, puis Gemini en secours) et dédoublonnés, puis affichés dans une PWA Next.js.
 
-Le site, "Rouen/Sorties", a un design de magazine en mode sombre. Quatre onglets : Aujourd'hui, Week-end, À venir (les semaines suivantes, groupées par semaine) et En cours (expositions et événements de plus d'une semaine). Chaque onglet met un événement en avant, puis propose un carrousel et des listes. Les filtres par catégorie et la recherche (insensible aux accents) s'appliquent à tous les onglets. La fiche d'un événement permet l'ajout au calendrier (.ics), l'itinéraire et le partage.
+Le site, "Rouen/Sorties", a un design de magazine en mode sombre. Quatre onglets : Aujourd'hui, Week-end, À venir (les semaines suivantes, groupées par semaine) et En cours (expositions et événements de plus d'une semaine). Chaque onglet met un événement en avant, puis propose un carrousel et des listes. Les filtres par catégorie, par secteur (Rouen rive droite, Rouen rive gauche, Métropole, Hors métropole) et la recherche (insensible aux accents) s'appliquent à tous les onglets. La fiche d'un événement permet l'ajout au calendrier (.ics), l'itinéraire et le partage.
 
 ## Architecture
 
@@ -96,6 +96,7 @@ src/pipeline/
   classify.ts                 mapping statique + appel LLM
   gemini.ts                   client Gemini (retries, timeout)
   merge.ts                    dédoublonnage entre sources, fusion des URLs et sources
+  places.ts                   secteur d'un lieu (code commune INSEE, code postal)
   images.ts                   copie et encodage des images (sharp), cache entre builds
   run.ts                      orchestration et garde-fous
   baseline.ts                 compteurs par source de la production, pour le garde-fou de volume
