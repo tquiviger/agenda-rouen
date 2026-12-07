@@ -103,7 +103,6 @@ export function EventRow({ event, today, from, onOpen, saved, onToggleSave, orig
   const long = isOngoing(event, today);
   const when = long ? formatOngoing(event, today) : formatTimeAndMoreDates(event, today, day);
   const meta = [when, placeOn(event, day).location].filter(Boolean).join(" · ");
-  // First, so the one-line clamp never cuts it.
   const distance = distanceLabel(event, from, origin);
   return (
     <li className="cv-auto flex items-center gap-1 border-b border-line-soft">
@@ -124,6 +123,7 @@ export function EventRow({ event, today, from, onOpen, saved, onToggleSave, orig
           <span className="line-clamp-2 font-bold leading-snug">{event.title}</span>
           {(meta || distance) && (
             <span className="line-clamp-1 text-[13px] text-ink-3">
+              {/* First, so the one-line clamp never cuts it. */}
               {distance && <span className="font-bold text-ink-2">{distance}</span>}
               {distance && meta && " · "}
               {meta}

@@ -46,7 +46,7 @@ interface Props {
   points: MapPoint[];
   onOpen: (event: Event) => void;
   /** The visitor's position while "Près de moi" is on. */
-  userPosition?: Position;
+  origin?: Position;
 }
 
 let webGl: boolean | undefined;
@@ -164,7 +164,7 @@ function addUserLayer(map: MapLibreMap) {
 }
 
 /** The events of the tab on a map. Loaded on demand (next/dynamic): MapLibre stays out of the page's initial bundle. */
-export default function EventMap({ className, points, onOpen, userPosition }: Props) {
+export default function EventMap({ className, points, onOpen, origin }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -173,8 +173,8 @@ export default function EventMap({ className, points, onOpen, userPosition }: Pr
   // Points last framed: the map is reframed when the set of places or the visitor's position changes, not on each clock tick.
   const framedRef = useRef<string | null>(null);
   // Primitives: a new position object with the same coordinates must not reframe the map.
-  const userLat = userPosition?.lat;
-  const userLng = userPosition?.lng;
+  const userLat = origin?.lat;
+  const userLng = origin?.lng;
 
   const selected = points.find((p) => mapPointKey(p) === selectedKey) ?? null;
   const severalPlaces = !!selected && new Set(selected.events.map((e) => e.location)).size > 1;

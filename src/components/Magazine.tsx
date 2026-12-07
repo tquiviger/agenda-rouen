@@ -384,7 +384,7 @@ export default function Magazine({ events, buildDay }: Props) {
 
         {mapData && hasContent && (
           <>
-            <EventMap className={MAP_BOX} points={mapData.points} onOpen={openEvent} userPosition={origin} />
+            <EventMap className={MAP_BOX} points={mapData.points} onOpen={openEvent} origin={origin} />
             {mapData.unlocated > 0 && (
               <p className="mt-3 text-sm text-ink-3">
                 {mapData.unlocated === 1
