@@ -51,23 +51,29 @@ export default function Magazine({ events, buildDay }: Props) {
   const [paging, setPaging] = useState({ key: "", limit: PAGE_SIZE });
   const [selected, setSelected] = useState<Event | null>(null);
   const [open, setOpen] = useState(false);
+  // Ids listed when "Mes sorties" was opened: a row un-starred there stays (star unpressed) until the tab is left.
+  const [heldIds, setHeldIds] = useState<ReadonlySet<string>>(new Set());
 
   const saved = useSaved(events, today);
   const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
+  const listedIds = useMemo(
+    () => (tab === "saved" ? new Set([...heldIds, ...savedIds]) : savedIds),
+    [tab, heldIds, savedIds],
+  );
   // Every saved event still ahead, whatever the filters: the tab count and the export.
   const allSaved = useMemo(() => savedEvents(events, savedIds, NO_FILTERS, today, time), [events, savedIds, today, time]);
 
   const filters = useMemo(() => ({ category, query: deferredQuery, free }), [category, deferredQuery, free]);
   const content = useMemo(
-    () => buildTab(events, tab, filters, today, time, savedIds),
-    [events, tab, filters, today, time, savedIds],
+    () => buildTab(events, tab, filters, today, time, listedIds),
+    [events, tab, filters, today, time, listedIds],
   );
   const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
-    const all = buildTab(events, tab, { ...filters, category: null }, today, time, savedIds);
+    const all = buildTab(events, tab, { ...filters, category: null }, today, time, listedIds);
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
-  }, [events, tab, filters, today, time, savedIds]);
+  }, [events, tab, filters, today, time, listedIds]);
 
   const filterKey = `${tab}|${JSON.stringify(filters)}|${today}`;
   const limit = paging.key === filterKey ? paging.limit : PAGE_SIZE;
@@ -102,6 +108,11 @@ export default function Magazine({ events, buildDay }: Props) {
   // A detail left open follows the clock; once the event is over it keeps what it showed.
   const shown = selected && (eventAt(events, selected.id, today, time) ?? selected);
 
+  const changeTab = (next: Tab) => {
+    if (next === "saved") setHeldIds(savedIds);
+    setTab(next);
+  };
+
   const openEvent = (event: Event) => {
     setSelected(event);
     setOpen(true);
@@ -131,7 +142,7 @@ export default function Magazine({ events, buildDay }: Props) {
           label="Période"
           options={tabOptions}
           value={tab}
-          onChange={setTab}
+          onChange={changeTab}
           idPrefix="period-tab"
           panelId="period-panel"
         />
@@ -266,7 +277,7 @@ export default function Magazine({ events, buildDay }: Props) {
           <button
             type="button"
             onClick={() => {
-              setTab("upcoming");
+              changeTab("upcoming");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             className="mt-10 flex min-h-22 w-full items-center justify-between gap-4 rounded-3xl border border-line bg-surface px-5 py-4 text-left transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
