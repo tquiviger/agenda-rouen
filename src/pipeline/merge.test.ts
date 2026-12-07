@@ -537,6 +537,43 @@ describe("mergeEvents", () => {
       expect(merge([short, { ...long, date_start: "2026-12-13" }])).toHaveLength(2);
     });
 
+    it("leave a card on a session day with its same-titled event with sessions", () => {
+      const sessions = ["2026-12-09", "2026-12-12"].map((date) => ({ date, start: "10:30", end: "11:00" }));
+      const withSessions = { ...short, url: "https://oa.fr/s", date_start: "2026-12-09", date_end: "2026-12-12", sessions, continuous: false };
+      const card = { ...short, source: "jds", url: "https://jds.fr/card", date_start: "2026-12-12" };
+      const subtitled = { ...long, date_start: "2026-12-12" };
+      const alone = merge([withSessions])[0].id;
+      const anchored = merge([withSessions, card, subtitled]).find((e) => e.urls.includes("https://oa.fr/s"));
+      expect(anchored?.urls).toContain("https://jds.fr/card");
+      expect(anchored?.id).toBe(alone);
+    });
+
+    it("keep the id of an event with a single session when the subtitled card is kept for its text", () => {
+      const single = { ...short, description: "", sessions: [{ date: "2026-12-12", start: "10:30", end: "11:00" }], continuous: false };
+      const card = { ...long, source: "jds", description: "Une description bien plus longue." };
+      const [event, ...rest] = merge([single, card]);
+      expect(rest).toHaveLength(0);
+      expect(event.id).toBe(merge([single])[0].id);
+    });
+
+    it("leave a city-only card with its same-titled twin when only the card matches the subtitled entry", () => {
+      const parment = { ...short, url: "https://oa.fr/parment", location: "Bibliothèque Parment", address: "Rue Parment, 76000 Rouen" };
+      const card = { ...short, source: "jds", url: "https://jds.fr/card", location: "Rouen", address: "", description: "" };
+      const other = { ...long, location: "Bibliothèque Simone de Beauvoir", address: "Rue Saint-Julien, 76100 Rouen" };
+      const events = merge([parment, card, other]);
+      expect(events).toHaveLength(2);
+      expect(events.find((e) => e.urls.includes("https://oa.fr/parment"))?.urls).toContain("https://jds.fr/card");
+    });
+
+    it("move a title and all its same-titled twins to the subtitled entry", () => {
+      const twin = { ...short, source: "openagenda_rouen", url: "https://oa.fr/twin" };
+      expect(merge([short, twin, long])).toHaveLength(1);
+    });
+
+    it("stay apart when an en dash joins two words", () => {
+      expect(merge([short, { ...long, title: "Comptines signées–Rouen" }])).toHaveLength(2);
+    });
+
     it("stay apart when two different subtitles extend the title", () => {
       const songs = { ...long, title: "Comptines signées : chansons de Noël" };
       expect(merge([short, long, songs])).toHaveLength(3);

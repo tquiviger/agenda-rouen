@@ -58,9 +58,11 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
   const withSessions = [kept, ...group].find((e) => e.sessions);
   // A card for one session day gives only its text: it must not change the id (ICS UID), place or time.
   const identity = withSessions && isSessionDayOf(kept, withSessions) ? withSessions : kept;
-  // Several titles only with a subtitle (see `titleKeys`): the subtitled entry gives the title and the id, so
-  // the id is the one it has alone, whichever entry is kept for its text.
-  const titled = [identity, ...group].reduce((best, e) => (normalize(e.title).length > normalize(best.title).length ? e : best));
+  // A group can only hold longer titles through `titleKeys`: the subtitled entry then gives the title and the id,
+  // so the id is the one it has alone, whichever entry is kept for its text. An event with sessions keeps its id.
+  const titled = hasSessionDays(identity)
+    ? identity
+    : [identity, ...group].reduce((best, e) => (normalize(e.title).length > normalize(best.title).length ? e : best));
   const dateStart = group.reduce((min, e) => (e.date_start < min ? e.date_start : min), kept.date_start);
   // The entry kept for its text may cover fewer days than another source (e.g. remaining sessions).
   const lastEnd = group.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(kept));
@@ -200,9 +202,27 @@ function titleKeys(raw: RawEvent[]): Map<RawEvent, string> {
   const singles = raw.filter(isSingleDay);
   for (const short of singles) {
     const longer = unique(singles.filter((long) => extendsTitle(long, short)).map((long) => normalize(long.title)));
+    if (!longer.length) continue;
+    // A card on a session day belongs to its same-titled event with sessions.
+    if (raw.some((o) => o !== short && isSessionDayOf(short, o) && normalize(o.title) === keys.get(short))) continue;
     const longest = longer.reduce((max, t) => (t.length > max.length ? t : max), "");
     // Chained subtitles ("A", "A : B", "A : B - C") are nested, so all take the longest.
     if (longest && longer.every((t) => longest === t || longest.startsWith(`${t} `))) keys.set(short, longest);
+  }
+  // An entry moves only with every same-titled twin it would group with, else a city-only card leaves its twin
+  // for another venue's subtitled entry. Reverting one entry can strand another: repeat until stable.
+  let reverted = true;
+  while (reverted) {
+    reverted = false;
+    for (const e of singles) {
+      const own = normalize(e.title);
+      if (keys.get(e) === own) continue;
+      const twins = raw.filter((o) => o !== e && normalize(o.title) === own && sameEvent(e, o));
+      if (twins.some((o) => keys.get(o) !== keys.get(e))) {
+        keys.set(e, own);
+        reverted = true;
+      }
+    }
   }
   return keys;
 }
@@ -216,7 +236,8 @@ const extendsTitle = (long: RawEvent, short: RawEvent) =>
   isSubtitled(long.title, short.title) &&
   samePlace(long, short);
 
-const SUBTITLE_SEPARATOR = /\s*(?:[:|(–—]|\s-\s)/g;
+// Dashes only with spaces around them: "Rouen–Paris" or "Aretha-Franklin" are one name.
+const SUBTITLE_SEPARATOR = /\s*(?:[:|(]|\s[-–—]\s)/g;
 const MIN_TITLE_WORDS = 2;
 
 /**
