@@ -56,20 +56,37 @@ function timedSlot(day: string, startTime: string, endTime = "", endDate?: strin
   }
 }
 
-/** A timed session's slot, or the day of a session without time. */
-type NextSession = { slot: Slot; day?: undefined } | { slot?: undefined; day: string };
+interface Export {
+  uid: string;
+  dates: string[];
+}
+
+const timedDates = (slot: Slot) => [`DTSTART:${compactUtc(slot.start)}`, `DTEND:${compactUtc(slot.finish)}`];
+const allDayDates = (first: string, last: string) => [
+  `DTSTART;VALUE=DATE:${compactDate(first)}`,
+  `DTEND;VALUE=DATE:${compactDate(addDays(last, 1))}`,
+];
+
+/**
+ * One date: its slot, else the whole day. Calendars replace an entry with the same UID, so each date
+ * gets its own, the same whether it is a session or a single-day event (a series down to one date).
+ */
+const dateExport = (id: string, day: string, slot: Slot | null): Export =>
+  slot
+    ? { uid: `${id}-${compactUtc(slot.start)}`, dates: timedDates(slot) }
+    : { uid: `${id}-${compactDate(day)}`, dates: allDayDates(day, day) };
 
 /** The first session that has not ended at `now`; relies on sessions being sorted, as the pipeline writes them. */
-function nextSession(event: Event, now: Date): NextSession | null {
+function nextSessionExport(event: Event, now: Date): Export | null {
   if (!hasSessionDays(event)) return null;
   const today = parisToday(now);
   for (const s of event.sessions) {
     if (!s.start) {
-      if (s.date >= today) return { day: s.date };
+      if (s.date >= today) return dateExport(event.id, s.date, null);
       continue;
     }
     const slot = timedSlot(s.date, s.start, s.end, s.end_date);
-    if (slot && slot.finish > now) return { slot };
+    if (slot && slot.finish > now) return dateExport(event.id, s.date, slot);
   }
   return null;
 }
@@ -88,20 +105,11 @@ function rangeStart(event: Event, now: Date): string {
  */
 export function buildIcs(event: Event, now: Date = new Date()): string {
   const end = event.date_end ?? event.date_start;
-  const session = nextSession(event, now);
-  const slot = session ? session.slot : event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null;
-  // Calendars replace an entry with the same UID: each exported session needs its own.
-  const uid = session?.slot
-    ? `${event.id}-${compactUtc(session.slot.start)}`
-    : session?.day
-      ? `${event.id}-${compactDate(session.day)}`
-      : event.id;
-  const dates = slot
-    ? [`DTSTART:${compactUtc(slot.start)}`, `DTEND:${compactUtc(slot.finish)}`]
-    : [
-        `DTSTART;VALUE=DATE:${compactDate(session?.day ?? rangeStart(event, now))}`,
-        `DTEND;VALUE=DATE:${compactDate(addDays(session?.day ?? end, 1))}`,
-      ];
+  const { uid, dates } =
+    nextSessionExport(event, now) ??
+    (end === event.date_start
+      ? dateExport(event.id, event.date_start, event.time ? timedSlot(event.date_start, event.time) : null)
+      : { uid: event.id, dates: allDayDates(rangeStart(event, now), end) });
 
   const location = [event.location, event.address].filter(Boolean).join(", ");
   const lines = [

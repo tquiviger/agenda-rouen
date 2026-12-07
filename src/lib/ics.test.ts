@@ -26,7 +26,12 @@ describe("buildIcs", () => {
     expect(ics).toContain("DTEND:20261212T213000Z");
     expect(ics).not.toContain("TZID");
     expect(ics).toContain("DTSTAMP:20261209T100000Z");
-    expect(ics).toContain("UID:abc123@agenda-rouen");
+  });
+
+  it("gives a single date the UID it would have as a session, so a series losing its other dates updates it", () => {
+    expect(buildIcs(base, NOW)).toContain("UID:abc123-20261212T193000Z@agenda-rouen");
+    expect(buildIcs({ ...base, time: "" }, NOW)).toContain("UID:abc123-20261212@agenda-rouen");
+    expect(buildIcs({ ...base, date_end: "2026-12-14" }, NOW)).toContain("UID:abc123@agenda-rouen");
   });
 
   it("creates an all-day event with exclusive end for multi-day events", () => {
