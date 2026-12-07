@@ -62,7 +62,7 @@ export const isContinuous = (e: Event) => e.continuous ?? isLongRunning(e);
 type WithSessionDays = Event & { sessions: Session[] };
 
 /** An event with sessions: shown at the days of its sessions rather than over its whole date range. */
-const hasSessionDays = (e: Event): e is WithSessionDays => e.continuous === false && !!e.sessions?.length;
+export const hasSessionDays = (e: Event): e is WithSessionDays => e.continuous === false && !!e.sessions?.length;
 
 const sessionsOn = (e: Event, day: string) => e.sessions?.filter((s) => s.date === day) ?? [];
 
@@ -117,7 +117,7 @@ export function formatMoreDates(e: Event, today: string, day: string): string {
 /** "15h00 · +2 dates" for a card or row shown under `day`; "" when there is neither. */
 export function formatTimeAndMoreDates(e: Event, today: string, day: string): string {
   const time = timeOn(e, day);
-  return [time && time.replace(":", "h"), formatMoreDates(e, today, day)].filter(Boolean).join(" · ");
+  return [time && formatTime(time), formatMoreDates(e, today, day)].filter(Boolean).join(" · ");
 }
 
 function byDate(from: string) {
@@ -266,10 +266,12 @@ const dateFormat = (options: Intl.DateTimeFormatOptions) =>
 const SHORT_DATE = dateFormat({ day: "numeric", month: "short" });
 const SHORT_DATE_YEAR = dateFormat({ day: "numeric", month: "short", year: "numeric" });
 const LONG_DATE = dateFormat({ weekday: "long", day: "numeric", month: "long" });
-const NEXT_OPENING = dateFormat({ weekday: "short", day: "numeric", month: "short" });
-const NEXT_OPENING_YEAR = dateFormat({ weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const DAY_SHORT = dateFormat({ weekday: "short", day: "numeric", month: "short" });
+const DAY_SHORT_YEAR = dateFormat({ weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const DOW = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 
+/** "15h00": the card and detail time format (see `formatHour` for opening hours). */
+const formatTime = (time: string) => time.replace(":", "h");
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const sameYear = (a: string, b: string) => a.slice(0, 4) === b.slice(0, 4);
 
@@ -280,7 +282,7 @@ export function formatShortDate(day: string, today: string): string {
 
 /** "mer. 16 déc." or "sam. 2 janv. 2027". */
 const formatDayShort = (day: string, today: string) =>
-  (sameYear(day, today) ? NEXT_OPENING : NEXT_OPENING_YEAR).format(toDate(day));
+  (sameYear(day, today) ? DAY_SHORT : DAY_SHORT_YEAR).format(toDate(day));
 
 export const dayOfWeek = (day: string) => DOW[weekday(day)];
 export const dayOfMonth = (day: string) => String(toDate(day).getUTCDate());
@@ -358,7 +360,7 @@ export function formatNextDates(e: Event, today: string): { dates: string[]; mor
   }
   const days = [...startsByDay.keys()].sort();
   const dates = days.slice(0, NEXT_DATES_SHOWN).map((day) => {
-    const times = [...startsByDay.get(day)!].sort().map((t) => t.replace(":", "h"));
+    const times = [...startsByDay.get(day)!].sort().map(formatTime);
     return `${formatDayShort(day, today)} · ${times.join(", ")}`;
   });
   const others = days.length - dates.length;
@@ -391,7 +393,7 @@ export function formatWhen(e: Event, today: string): string {
   if (end === e.date_start) {
     const day = capitalize(LONG_DATE.format(toDate(e.date_start)));
     const withYear = sameYear(e.date_start, today) ? day : `${day} ${e.date_start.slice(0, 4)}`;
-    return e.time ? `${withYear} à ${e.time.replace(":", "h")}` : withYear;
+    return e.time ? `${withYear} à ${formatTime(e.time)}` : withYear;
   }
   if (e.date_start < today) return `Jusqu'au ${formatShortDate(end, today)}`;
   return `Du ${formatShortDate(e.date_start, today)} au ${formatShortDate(end, today)}`;

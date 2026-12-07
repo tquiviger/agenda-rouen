@@ -110,6 +110,17 @@ describe("buildIcs", () => {
       expect(ics).toContain("DTEND;VALUE=DATE:20261220");
     });
 
+    it("keeps the 2-hour slot from the event time for a single-timing event (no continuity flag)", () => {
+      const single: Event = {
+        ...base,
+        sessions: [{ date: "2026-12-12", start: "20:30", end: "23:30" }],
+        sessions_until: "2027-01-07",
+      };
+      const ics = buildIcs(single, NOW);
+      expect(ics).toContain("DTSTART:20261212T193000Z");
+      expect(ics).toContain("DTEND:20261212T213000Z");
+    });
+
     it("keeps the date range for continuous events", () => {
       const expo = { ...withSessions([{ date: "2026-12-12", start: "10:00", end: "18:00" }]), continuous: true };
       const ics = buildIcs(expo, NOW);

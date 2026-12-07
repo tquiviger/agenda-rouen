@@ -1,4 +1,5 @@
 import { addDays, parisOffset } from "./dates";
+import { hasSessionDays } from "./agenda";
 import type { Event } from "./types";
 
 const DEFAULT_DURATION_HOURS = 2;
@@ -40,24 +41,24 @@ interface Slot {
  * A timed slot in Paris time, or null if it can't be resolved (bad format, old browser).
  * An end earlier than the start falls on the next day; no usable end means the default duration.
  */
-function timedSlot(day: string, start: string, end = ""): Slot | null {
-  if (!TIME.test(start)) return null;
+function timedSlot(day: string, startTime: string, endTime = ""): Slot | null {
+  if (!TIME.test(startTime)) return null;
   try {
-    const from = new Date(`${day}T${start}:00${parisOffset(day, start)}`);
-    if (!TIME.test(end) || end === start) {
-      return { start: from, finish: new Date(from.getTime() + DEFAULT_DURATION_HOURS * 3_600_000) };
+    const start = new Date(`${day}T${startTime}:00${parisOffset(day, startTime)}`);
+    if (!TIME.test(endTime) || endTime === startTime) {
+      return { start, finish: new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000) };
     }
-    const endDay = end < start ? addDays(day, 1) : day;
-    return { start: from, finish: new Date(`${endDay}T${end}:00${parisOffset(endDay, end)}`) };
+    const endDay = endTime < startTime ? addDays(day, 1) : day;
+    return { start, finish: new Date(`${endDay}T${endTime}:00${parisOffset(endDay, endTime)}`) };
   } catch {
     // Intl "longOffset" throws a RangeError on Safari < 15.4.
     return null;
   }
 }
 
-/** Events with sessions (not continuous): the first session that has not ended at `now`. */
+/** The first session that has not ended at `now`; relies on sessions being sorted, as the pipeline writes them. */
 function nextSessionSlot(event: Event, now: Date): Slot | null {
-  if (event.continuous !== false || !event.sessions) return null;
+  if (!hasSessionDays(event)) return null;
   for (const s of event.sessions) {
     const slot = timedSlot(s.date, s.start, s.end);
     if (slot && slot.finish > now) return slot;
