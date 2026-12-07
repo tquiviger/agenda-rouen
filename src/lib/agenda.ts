@@ -91,9 +91,15 @@ function remaining(e: Event, today: string, time: string): Event | null {
     return sessions.length ? { ...e, sessions } : null;
   }
   if (e.date_start !== today || endOf(e) !== today) return e;
-  // An event with a single session (no continuity flag) keeps it, and it gives the end.
-  const slot = e.sessions?.find((s) => s.date === today && s.start === e.time) ?? { start: e.time, end: "" };
+  // An event with a single session (no continuity flag) keeps it; merged with another source, its time may differ.
+  const slot = e.sessions?.find((s) => s.date === today) ?? { start: e.time, end: "" };
   return isOverAt(slot, time) ? null : e;
+}
+
+/** The event `id` as it stands at `time` on `today` (for a detail left open), null when unknown or over. */
+export function eventAt(events: Event[], id: string, today: string, time: string): Event | null {
+  const e = events.find((x) => x.id === id);
+  return e ? remaining(e, today, time) : null;
 }
 
 const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? "") ?? []).join(" ");
@@ -187,9 +193,14 @@ function upcomingDays(e: Event, from: string): string[] {
 const upcomingMondays = (e: Event, from: string) => new Set(upcomingDays(e, from).map(mondayOf));
 
 /** For the "following weeks" teaser: how many events "À venir" holds, and its last listed day. */
-export function upcomingSummary(events: Event[], filters: Filters, today: string): { count: number; lastDay: string | null } {
+export function upcomingSummary(
+  events: Event[],
+  filters: Filters,
+  today: string,
+  time = "",
+): { count: number; lastDay: string | null } {
   const from = upcomingFrom(today);
-  const list = upcomingEvents(events, filters, today);
+  const list = upcomingEvents(events, filters, today, time);
   const lastDay = list.flatMap((e) => upcomingDays(e, from)).sort().at(-1) ?? null;
   return { count: list.length, lastDay };
 }

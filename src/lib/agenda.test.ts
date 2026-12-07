@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildTab,
   effectiveDay,
+  eventAt,
   FEATURED_COUNT,
   formatKicker,
   formatNextDates,
@@ -405,6 +406,31 @@ describe("what is already over in Aujourd'hui", () => {
     const film = event({ title: "Avant-première", time: "20:15", sessions: [{ date: TODAY, start: "20:15", end: "23:15" }] });
     expect(featuredAt([film], "23:00")).toEqual(["Avant-première"]);
     expect(featuredAt([film], "23:15")).toEqual([]);
+  });
+
+  it("takes the end of its single session today whatever its start (merged sources)", () => {
+    const merged = event({ title: "Concert", time: "20:00", sessions: [{ date: TODAY, start: "20:30", end: "23:30" }] });
+    expect(featuredAt([merged], "22:00")).toEqual(["Concert"]);
+    expect(featuredAt([merged], "23:30")).toEqual([]);
+    const noTime = event({ title: "Concert", sessions: [{ date: TODAY, start: "20:30", end: "23:30" }] });
+    expect(featuredAt([noTime], "23:30")).toEqual([]);
+  });
+
+  it("gives the detail the event as it stands now", () => {
+    const e = event({
+      title: "Les Nuits Polaires",
+      date_start: "2026-12-01",
+      date_end: "2026-12-19",
+      continuous: false,
+      sessions: [
+        { date: TODAY, start: "15:00", end: "16:00" },
+        { date: TODAY, start: "19:00", end: "20:00" },
+      ],
+    });
+    expect(eventAt([e], e.id, TODAY, "14:00")?.sessions).toHaveLength(2);
+    expect(eventAt([e], e.id, TODAY, "17:00")?.sessions).toEqual([{ date: TODAY, start: "19:00", end: "20:00" }]);
+    expect(eventAt([e], e.id, TODAY, "21:00")).toBeNull();
+    expect(eventAt([e], "unknown", TODAY, "14:00")).toBeNull();
   });
 
   it("hides nothing without a time (the prerendered page)", () => {
