@@ -114,8 +114,8 @@ describe("buildIcs", () => {
         { date: "2026-12-12", start: "15:00", end: "16:00" },
       ]);
       expect(buildIcs(e, NOW)).toContain("DTSTART:20261212T140000Z");
-      const recent = withSessions([{ date: "2026-12-09", start: "10:00", end: "" }]);
-      expect(buildIcs(recent, NOW)).toContain("DTSTART:20261209T090000Z");
+      const anHourAgo = withSessions([{ date: "2026-12-09", start: "10:00", end: "" }]);
+      expect(buildIcs(anHourAgo, new Date("2026-12-09T10:00:59Z"))).toContain("DTSTART:20261209T090000Z");
     });
 
     it("ends a session that runs past midnight on the next day", () => {

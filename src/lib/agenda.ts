@@ -1,5 +1,6 @@
 import { isSpreadOut } from "./continuity";
 import { addDays, daysBetween } from "./dates";
+import { isOverAt } from "./over";
 import type { Category, Event, Place, Session } from "./types";
 
 /** Hero + carousel; the rest of a tab goes to a list section. */
@@ -81,24 +82,7 @@ export function normalizeText(text: string): string {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }
 
-/** Minutes after its start that a session or event of unknown end counts as over. */
-export const OVER_AFTER_MINUTES = 60;
-
-const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-
-/** Over at `time` (Paris) on the day it starts. Untimed never is; one ending after midnight not before that day ends. */
-export function isOverAt(slot: { start: string; end: string; end_date?: string }, time: string): boolean {
-  if (!slot.start) return false;
-  const { start, end } = slot;
-  if (slot.end_date || (end && end < start)) return false;
-  if (end && end > start) return time >= end;
-  return minutesOf(time) > minutesOf(start) + OVER_AFTER_MINUTES;
-}
-
-/**
- * What is left of an event at `time` on `today`: null once over, an event with sessions without today's
- * finished sessions, else unchanged. Without `time` (the prerendered page), nothing is over.
- */
+/** What is left of an event at `time` on `today`, null once over. Without `time` (the prerendered page), nothing is over. */
 function remaining(e: Event, today: string, time: string): Event | null {
   if (!time) return e;
   if (hasSessionDays(e)) {
@@ -107,7 +91,7 @@ function remaining(e: Event, today: string, time: string): Event | null {
     return sessions.length ? { ...e, sessions } : null;
   }
   if (e.date_start !== today || endOf(e) !== today) return e;
-  // A single-timing event keeps its one session, which gives the end.
+  // An event with a single session (no continuity flag) keeps it, and it gives the end.
   const slot = e.sessions?.find((s) => s.date === today && s.start === e.time) ?? { start: e.time, end: "" };
   return isOverAt(slot, time) ? null : e;
 }

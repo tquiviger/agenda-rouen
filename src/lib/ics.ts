@@ -1,5 +1,6 @@
 import { addDays, parisOffset, parisToday } from "./dates";
-import { hasSessionDays, OVER_AFTER_MINUTES, sessionPlace } from "./agenda";
+import { hasSessionDays, sessionPlace } from "./agenda";
+import { OVER_AFTER_MINUTES } from "./over";
 import type { Event, Place, Session } from "./types";
 
 const DEFAULT_DURATION_HOURS = 2;
@@ -35,7 +36,7 @@ const TIME = /^\d{2}:\d{2}$/;
 interface Slot {
   start: Date;
   finish: Date;
-  /** When the slot counts as over: its end, or `OVER_AFTER_MINUTES` after its start when the end is unknown. */
+  /** First instant the slot counts as over; keep in step with `isOverAt`, which the page applies to the minute. */
   over: Date;
 }
 
@@ -49,7 +50,7 @@ function timedSlot(day: string, startTime: string, endTime = "", endDate?: strin
     const start = new Date(`${day}T${startTime}:00${parisOffset(day, startTime)}`);
     if (!TIME.test(endTime) || (!endDate && endTime === startTime)) {
       const finish = new Date(start.getTime() + DEFAULT_DURATION_HOURS * 3_600_000);
-      return { start, finish, over: new Date(start.getTime() + OVER_AFTER_MINUTES * 60_000) };
+      return { start, finish, over: new Date(start.getTime() + (OVER_AFTER_MINUTES + 1) * 60_000) };
     }
     const endDay = endDate ?? (endTime < startTime ? addDays(day, 1) : day);
     const finish = new Date(`${endDay}T${endTime}:00${parisOffset(endDay, endTime)}`);
@@ -92,7 +93,7 @@ function nextSessionExport(event: Event, now: Date): Export | null {
       continue;
     }
     const slot = timedSlot(s.date, s.start, s.end, s.end_date);
-    if (slot && slot.over >= now && slot.finish > now) return sessionExport(event, s, slot);
+    if (slot && now < slot.over) return sessionExport(event, s, slot);
   }
   return null;
 }
