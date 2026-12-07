@@ -1,9 +1,9 @@
-import type { Event, EventsFile } from "../lib/types";
+import type { Event, EventsFile, SourceCounts } from "../lib/types";
 import { categorize, type Classifier } from "./classify";
 import { parisToday } from "../lib/dates";
 import type { ImageCopier } from "./images";
 import { mergeEvents } from "./merge";
-import type { MergedEvent, RawEvent, Source } from "./types";
+import type { BaselineFetcher, MergedEvent, RawEvent, Source } from "./types";
 
 const WINDOW_DAYS = 30;
 
@@ -24,9 +24,6 @@ export class PipelineError extends Error {
     super(`Pipeline failed:\n- ${problems.join("\n- ")}`);
   }
 }
-
-/** Raw event count per source of the deployment in production, or null when unknown. */
-export type BaselineFetcher = () => Promise<Record<string, number> | null>;
 
 export interface PipelineOptions {
   baseline?: BaselineFetcher;
@@ -55,7 +52,7 @@ export async function runPipeline(
   const skipped = sources.filter((s) => !s.enabled).map((s) => s.name);
 
   const problems: string[] = [];
-  const counts: Record<string, number> = {};
+  const counts: SourceCounts = {};
   const raw: RawEvent[] = [];
 
   const [results, previous] = await Promise.all([
@@ -95,11 +92,12 @@ export async function runPipeline(
 }
 
 /** A source missing from the baseline (newly enabled) has nothing to compare with. */
-function sourceDrops(previous: Record<string, number>, counts: Record<string, number>): string[] {
+function sourceDrops(previous: SourceCounts, counts: SourceCounts): string[] {
   return Object.entries(counts).flatMap(([name, count]) => {
     const before = previous[name];
     if (before === undefined || count >= before * (1 - MAX_SOURCE_DROP)) return [];
-    const drop = Math.round((1 - count / before) * 100);
+    // Rounded up so a failing drop never reads as "50%". Integer maths: 1 - 0.4 is not 0.6 in floats.
+    const drop = Math.ceil(((before - count) * 100) / before);
     return [
       `${name}: ${count} events, down ${drop}% from ${before} in production (limit ${MAX_SOURCE_DROP * 100}%). ` +
         "Set ALLOW_SOURCE_DROP=1 to publish anyway.",

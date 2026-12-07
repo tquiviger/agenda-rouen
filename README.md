@@ -77,6 +77,7 @@ Sans `GEMINI_API_KEY` en local, les événements sans catégorie connue sont cla
 | `GEMINI_MODEL` | optionnel | Modèle Gemini (défaut `gemini-3.5-flash-lite`) |
 | `CRON_SECRET` | Vercel | Secret envoyé par Vercel Cron, vérifié par `/api/cron/refresh` |
 | `DEPLOY_HOOK_URL` | Vercel | Deploy Hook de la branche de production |
+| `VERCEL_PROJECT_PRODUCTION_URL` | Vercel (fournie) | Domaine de production, d'où le build lit les compteurs de la veille (défaut `agenda-rouen.vercel.app`) |
 | `ALLOW_SOURCE_DROP` | optionnel | `1` publie malgré une baisse de plus de 50 % d'une source, à retirer ensuite |
 
 ## Mise en place sur Vercel

@@ -106,6 +106,13 @@ describe("runPipeline", () => {
       ]);
     });
 
+    it("rounds the reported drop up, so it never reads as within the limit", async () => {
+      const error = await runPipeline([source("a", 101)], null, fakeCopier(), NOW, {
+        baseline: baseline({ a: 203 }),
+      }).catch((e: unknown) => e);
+      expect((error as PipelineError).problems[0]).toMatch(/^a: 101 events, down 51% from 203 /);
+    });
+
     it("accepts a drop of exactly half, and a source production has no count for", async () => {
       const { file } = await runPipeline([source("a", MIN_EVENTS), source("new", 3)], null, fakeCopier(), NOW, {
         baseline: baseline({ a: MIN_EVENTS * 2, gone: 10 }),

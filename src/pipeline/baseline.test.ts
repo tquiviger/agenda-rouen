@@ -31,12 +31,12 @@ describe("productionBaseline", () => {
 
 describe("productionEventsUrl", () => {
   it("uses the production domain Vercel provides at build", () => {
-    expect(productionEventsUrl({ VERCEL_PROJECT_PRODUCTION_URL: "agenda-rouen.vercel.app" })).toBe(
+    expect(productionEventsUrl("agenda-rouen.vercel.app")).toBe(
       "https://agenda-rouen.vercel.app/events.json",
     );
   });
 
   it("falls back to the known production URL outside Vercel", () => {
-    expect(productionEventsUrl({})).toBe("https://agenda-rouen.vercel.app/events.json");
+    expect(productionEventsUrl(undefined)).toBe("https://agenda-rouen.vercel.app/events.json");
   });
 });

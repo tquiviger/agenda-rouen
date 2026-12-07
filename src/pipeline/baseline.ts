@@ -1,13 +1,13 @@
 import { USER_AGENT } from "./http";
-import type { BaselineFetcher } from "./run";
+import type { SourceCounts } from "../lib/types";
+import type { BaselineFetcher } from "./types";
 
 const FALLBACK_PRODUCTION_URL = "https://agenda-rouen.vercel.app/events.json";
 /** Short and without retries: an unreachable production only skips the guard, it must not slow the build. */
 const TIMEOUT_MS = 5_000;
 
-/** Vercel sets VERCEL_PROJECT_PRODUCTION_URL (a domain, no scheme) on every build, previews included. */
-export function productionEventsUrl(env: Record<string, string | undefined> = process.env): string {
-  const domain = env.VERCEL_PROJECT_PRODUCTION_URL;
+/** `domain` is VERCEL_PROJECT_PRODUCTION_URL (no scheme), set by Vercel on every build, previews included. */
+export function productionEventsUrl(domain: string | undefined): string {
   return domain ? `https://${domain}/events.json` : FALLBACK_PRODUCTION_URL;
 }
 
@@ -33,7 +33,7 @@ export function productionBaseline(url: string, fetchImpl: typeof fetch = fetch)
   };
 }
 
-function isCounts(value: unknown): value is Record<string, number> {
+function isCounts(value: unknown): value is SourceCounts {
   return (
     typeof value === "object" &&
     value !== null &&

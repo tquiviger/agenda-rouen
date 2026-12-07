@@ -37,7 +37,7 @@ async function main(): Promise<void> {
 
   const started = Date.now();
   const { file, skipped } = await runPipeline(sources, classifier, copyImages, new Date(), {
-    baseline: productionBaseline(productionEventsUrl()),
+    baseline: productionBaseline(productionEventsUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL)),
     allowSourceDrop: process.env.ALLOW_SOURCE_DROP === "1",
   });
 
