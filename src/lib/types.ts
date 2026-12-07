@@ -10,8 +10,28 @@ export type Category =
   | "vie-nocturne"
   | "autre";
 
+/** Part of the territory a place is in (see GLOSSARY.md); the same values are used in the URL. */
+export type Sector = "rive-droite" | "rive-gauche" | "metropole" | "hors-metropole";
+
+export const SECTORS: Sector[] = ["rive-droite", "rive-gauche", "metropole", "hors-metropole"];
+
+export const SECTOR_LABELS: Record<Sector, string> = {
+  "rive-droite": "Rouen rive droite",
+  "rive-gauche": "Rouen rive gauche",
+  metropole: "Métropole",
+  "hors-metropole": "Hors métropole",
+};
+
+/** Where a place is, computed at build. Each field is absent when unknown. */
+export interface Located {
+  /** WGS 84, rounded to 5 decimals (about 1 m). */
+  lat?: number;
+  lng?: number;
+  sector?: Sector;
+}
+
 /** A dated slot of an event, in Paris time. `end` earlier than `start` means it ends after midnight. */
-export interface Session {
+export interface Session extends Located {
   date: string;
   start: string;
   end: string;
@@ -19,17 +39,18 @@ export interface Session {
   end_date?: string;
   /** Place of a series session held elsewhere than the event's `location`, kept off the others to spare page weight. */
   location?: string;
-  /** Address of that place, "" when the source gives none; set only with `location`. */
+  /** Address of that place, "" when the source gives none; set only with `location`, like the `Located` fields. */
   address?: string;
 }
 
 /** Where an event or one of its sessions takes place. */
-export interface Place {
+export interface Place extends Located {
   location: string;
   address: string;
 }
 
-export interface Event {
+/** `Located` fields: those of its main place. */
+export interface Event extends Located {
   id: string;
   title: string;
   description: string;

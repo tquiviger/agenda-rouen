@@ -353,6 +353,21 @@ describe("mergeEvents", () => {
         ]);
       });
 
+      it("gives a session held elsewhere its place's position and sector, and the event those of its own place", () => {
+        const located = [
+          { ...aretha, lat: 49.43142, lng: 1.08127, sector: "rive-gauche" as const },
+          { ...parment, lat: 49.44296, lng: 1.09311, sector: "rive-droite" as const },
+          { ...parmentAgain, lat: 49.44296, lng: 1.09311, sector: "rive-droite" as const },
+        ];
+        const [event] = mergeEvents(located, categorized(located));
+        expect(event).toMatchObject({ lat: 49.44296, lng: 1.09311, sector: "rive-droite" });
+        expect(event.sessions).toEqual([
+          { date: "2026-12-08", start: "14:00", end: "14:45" },
+          { date: "2026-12-10", start: "14:00", end: "14:45", location: "Bibliothèque Aretha-Franklin", address: "65 Avenue de Bretagne, 76100 Rouen", lat: 49.43142, lng: 1.08127, sector: "rive-gauche" },
+          { date: "2026-12-22", start: "14:00", end: "14:45" },
+        ]);
+      });
+
       it("keeps its id while the window moves, whichever place's event with sessions comes first", () => {
         const conversation = (location: string, dates: string[]) =>
           rawEvent({ title: "Ateliers de conversation en français", source: "openagenda_bibliotheques", description: "Vous apprenez le français ? Ce rendez-vous est pour vous.", location, date_start: dates[0], date_end: dates.at(-1)!, sessions: dates.map((date) => ({ date, start: "14:00", end: "16:00" })), continuous: false });
@@ -450,6 +465,26 @@ describe("mergeEvents", () => {
       const continuous = rawEvent({ title: "Expo photo", location: "Le Hangar 107", date_start: "2026-12-14", date_end: "2026-12-14", sessions: [{ date: "2026-12-14", start: "10:00", end: "18:00" }], continuous: true });
       expect(mergeEvents([single, range], categorized([single, range]))).toHaveLength(2);
       expect(mergeEvents([single, continuous], categorized([single, continuous]))).toHaveLength(2);
+    });
+  });
+
+  describe("position and sector", () => {
+    it("keeps those of OpenAgenda when JDS gives the same event and is kept for its text", () => {
+      const jds = rawEvent({ title: "Soirée jazz", source: "jds", location: "Le 106", description: "une description bien plus longue" });
+      const oa = rawEvent({ title: "Soirée jazz", source: "openagenda_metropole", location: "Le 106", lat: 49.43338, lng: 1.07869, sector: "rive-gauche" });
+      const [event] = mergeEvents([jds, oa], categorized([jds, oa]));
+      expect(event).toMatchObject({ description: "une description bien plus longue", lat: 49.43338, lng: 1.07869, sector: "rive-gauche" });
+    });
+
+    it("adds no field when no entry knows them", () => {
+      const [event] = mergeEvents([rawEvent()], categorized([rawEvent()]));
+      for (const field of ["lat", "lng", "sector"]) expect(event).not.toHaveProperty(field);
+    });
+
+    it("do not change the id", () => {
+      const plain = rawEvent({ title: "Soirée jazz", location: "Le 106" });
+      const located = { ...plain, lat: 49.43338, lng: 1.07869, sector: "rive-gauche" as const };
+      expect(mergeEvents([located], categorized([located]))[0].id).toBe(mergeEvents([plain], categorized([plain]))[0].id);
     });
   });
 

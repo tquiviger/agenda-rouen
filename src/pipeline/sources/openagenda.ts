@@ -1,8 +1,9 @@
 import { isContinuousBySessions } from "../../lib/continuity";
 import { addDays, isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
-import type { Session } from "../../lib/types";
+import type { Located, Session } from "../../lib/types";
 import { detectFree } from "../free";
 import { fetchJson } from "../http";
+import { locatedFields, roundCoordinate, sectorOf } from "../places";
 import type { DateWindow, RawEvent, Source } from "../types";
 
 const PAGE_SIZE = 100;
@@ -24,7 +25,16 @@ export interface OaEvent {
   firstTiming?: { begin?: string; end?: string } | null;
   lastTiming?: { begin?: string; end?: string } | null;
   timings?: { begin?: string; end?: string }[];
-  location?: { name?: string; address?: string; postalCode?: string; city?: string } | null;
+  location?: {
+    name?: string;
+    address?: string;
+    postalCode?: string;
+    city?: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    /** INSEE commune code. */
+    insee?: string | null;
+  } | null;
   image?: { base?: string; filename?: string } | null;
   registration?: { type?: string; value?: string }[];
   links?: { link?: string }[];
@@ -101,8 +111,18 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
     source,
     raw_category: "",
     ...(free === null ? {} : { free }),
+    ...placeLocation(loc),
     ...sessionFields(raw.timings ?? [], { start: dateStart, end: dateEnd ?? dateStart }, window),
   };
+}
+
+/** Position as entered by the organizer, sector from the commune and postal code: no extra request. */
+function placeLocation(loc: NonNullable<OaEvent["location"]>): Located {
+  const { latitude: lat, longitude: lng } = loc;
+  return locatedFields({
+    ...(typeof lat === "number" && typeof lng === "number" ? { lat: roundCoordinate(lat), lng: roundCoordinate(lng) } : {}),
+    sector: sectorOf(loc.insee ?? undefined, loc.postalCode),
+  });
 }
 
 type Timing = NonNullable<OaEvent["timings"]>[number];

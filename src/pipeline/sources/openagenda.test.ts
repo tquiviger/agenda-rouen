@@ -144,6 +144,15 @@ describe("parseOpenAgendaEvent on a real API page", () => {
     }
     expect(events[0]).toMatchObject({ date_start: "2026-12-05", time: "10:00", location: "Bibliothèque Parment" });
   });
+
+  it("keeps the place's position, to 5 decimals, and gives it its sector", () => {
+    expect(events.map((e) => [e?.location, e?.lat, e?.lng, e?.sector])).toEqual([
+      ["Bibliothèque Parment", 49.44296, 1.09311, "rive-droite"],
+      ["Maison de l'Université", 49.45823, 1.0685, "metropole"],
+      ["Aître Saint-Maclou", 49.43986, 1.09944, "rive-droite"],
+      ["Porte 10 Espace d'exposition au CHU", 49.44057, 1.107, "rive-droite"],
+    ]);
+  });
 });
 
 const base = {

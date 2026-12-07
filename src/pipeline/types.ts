@@ -1,7 +1,7 @@
-import type { Event, Session, SourceCounts } from "../lib/types";
+import type { Event, Located, Session, SourceCounts } from "../lib/types";
 
-/** Event as scraped from a source, before classification. Dates are YYYY-MM-DD. */
-export interface RawEvent {
+/** Event as scraped from a source, before classification. Dates are YYYY-MM-DD. `Located` fields: its place's. */
+export interface RawEvent extends Located {
   title: string;
   description: string;
   date_start: string;
