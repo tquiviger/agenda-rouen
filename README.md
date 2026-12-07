@@ -16,7 +16,7 @@ Vercel Cron (04:00 UTC)
                                          2. next build     page statique avec les données intégrées
 ```
 
-Tout est sur Vercel. Pas de base de données, pas de stockage, pas d'API.
+Tout est sur Vercel. Pas de base de données, pas de stockage, pas d'API dynamique : les données sont publiées en fichier statique.
 
 ## Données ouvertes
 

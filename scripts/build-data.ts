@@ -44,7 +44,7 @@ async function main(): Promise<void> {
   // next.config Cache-Control on static files, not on prerendered routes.
   await writeFile(PUBLIC_DATA_FILE, json);
 
-  console.log(`Wrote ${file.events.length} events to ${DATA_FILE} in ${Date.now() - started} ms`);
+  console.log(`Wrote ${file.events.length} events to ${DATA_FILE} and ${PUBLIC_DATA_FILE} in ${Date.now() - started} ms`);
   console.log("Raw events per source:", file.sources);
   if (skipped.length) console.warn("Skipped (not configured):", skipped.join(", "));
 }
