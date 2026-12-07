@@ -1,212 +1,197 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useTheme } from "@/components/ThemeProvider";
-import { formatDateRange, getTimeBadge } from "@/lib/filters";
-import { CATEGORY_CONFIG, type Event } from "@/lib/types";
+import { CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import CategoryBadge from "@/components/CategoryBadge";
+import EventImage from "@/components/EventImage";
+import { formatWhen } from "@/lib/agenda";
+import { buildIcs } from "@/lib/ics";
+import type { Event } from "@/lib/types";
 
 interface Props {
   event: Event | null;
+  open: boolean;
+  today: string;
   onClose: () => void;
 }
 
-export default function EventModal({ event, onClose }: Props) {
-  const { dark } = useTheme();
-  const [imgError, setImgError] = useState(false);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+const hostname = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
+
+function slugify(text: string): string {
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
+}
+
+function downloadIcs(event: Event) {
+  const blob = new Blob([buildIcs(event)], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: `${slugify(event.title)}.ics` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Native <dialog>: focus trap, Escape and inert background come from the browser.
+ * `event` stays set while closing so the exit transition still has content.
+ */
+export default function EventModal({ event, open, today, onClose }: Props) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    setImgError(false);
-  }, [event]);
-
-  // Save and restore focus
-  useEffect(() => {
-    if (event) {
-      previousFocusRef.current = document.activeElement as HTMLElement;
-      // Move focus into the modal after render
-      requestAnimationFrame(() => dialogRef.current?.focus());
-    } else if (previousFocusRef.current) {
-      previousFocusRef.current.focus();
-      previousFocusRef.current = null;
-    }
-  }, [event]);
-
-  // Focus trap: Tab/Shift+Tab cycles within modal, Escape closes
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-        return;
-      }
-      if (e.key !== "Tab" || !dialogRef.current) return;
-
-      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      if (focusable.length === 0) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    },
-    [onClose]
-  );
-
-  useEffect(() => {
-    if (event) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => { document.body.style.overflow = ""; };
-  }, [event]);
-
-  if (!event) return null;
-
-  const cat = CATEGORY_CONFIG[event.category];
-  const isValidUrl = event.image_url && !event.image_url.endsWith("/main/");
-  const hasImage = isValidUrl && !imgError;
-  const timeBadge = getTimeBadge(event.date_start);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={event.title}
-      onKeyDown={handleKeyDown}
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      aria-labelledby="event-dialog-title"
+      className="event-dialog overflow-y-auto overscroll-contain bg-surface p-0 text-ink shadow-2xl backdrop:bg-transparent"
     >
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 backdrop-blur-sm animate-backdrop"
-        style={{ background: "rgba(0,0,0,0.5)" }}
-        onClick={onClose}
-      />
+      {event && <EventDetails key={event.id} event={event} today={today} onClose={onClose} />}
+    </dialog>
+  );
+}
 
-      {/* Modal panel */}
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="relative z-10 w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl shadow-2xl animate-slide-up outline-none"
-        style={{ background: "var(--surface)" }}
-      >
-        {/* Image header */}
-        {hasImage ? (
-          <div className="relative h-48 sm:h-64 overflow-hidden rounded-t-2xl">
-            <img
-              src={event.image_url}
-              alt=""
-              onError={() => setImgError(true)}
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
-            <h2 className="absolute bottom-4 left-5 right-12 font-display text-2xl sm:text-3xl text-white leading-tight drop-shadow-lg">
-              {event.title}
-            </h2>
-          </div>
-        ) : (
-          <div className={`relative h-36 sm:h-44 bg-gradient-to-br ${cat.gradient} rounded-t-2xl flex items-center justify-center`}>
-            <span className="text-6xl sm:text-8xl opacity-20">{cat.emoji}</span>
-            <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-            <h2 className="absolute bottom-4 left-5 right-12 font-display text-2xl sm:text-3xl text-white leading-tight drop-shadow-lg">
-              {event.title}
-            </h2>
-          </div>
-        )}
+function EventDetails({ event, today, onClose }: { event: Event; today: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const mainUrl = event.urls[0];
+  const place = [event.location, event.address].filter(Boolean).join(", ");
+  const mapsUrl = place
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.includes("Rouen") ? place : `${place}, Rouen`)}`
+    : null;
 
-        {/* Drag handle (mobile only) */}
-        <div className="flex justify-center pt-2 sm:hidden">
-          <div className="h-1 w-10 rounded-full" style={{ background: "var(--border)" }} />
+  const share = async () => {
+    if (!mainUrl) return;
+    if (navigator.share) {
+      await navigator.share({ title: event.title, url: mainUrl }).catch(() => {});
+      return;
+    }
+    await navigator.clipboard.writeText(mainUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <article>
+      <div className="relative">
+        <EventImage event={event} showLabel className="aspect-[16/9] w-full" />
+        <div className="absolute inset-x-0 top-2 flex justify-center sm:hidden" aria-hidden>
+          <span className="h-1 w-10 rounded-full bg-white/70" />
         </div>
-
-        {/* Close button */}
         <button
+          type="button"
           onClick={onClose}
           aria-label="Fermer"
-          className="absolute top-3 right-3 rounded-full p-2 shadow-md transition-colors backdrop-blur-md"
-          style={{ background: "rgba(255,255,255,0.9)" }}
+          className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-black/50 text-white backdrop-blur-md transition hover:bg-black/70 focus-visible:outline-2 focus-visible:outline-white"
         >
-          <svg className="h-5 w-5 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+          <X className="size-5" aria-hidden />
         </button>
+      </div>
 
-        {/* Content */}
-        <div className="p-5 sm:p-6 space-y-3">
-          {/* Badges row */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs sm:text-sm font-semibold"
-              style={{ backgroundColor: dark ? cat.darkBg : cat.bg, color: dark ? cat.darkColor : cat.color }}
+      <div className="space-y-5 p-5 sm:p-7">
+        <div className="space-y-3">
+          <CategoryBadge category={event.category} />
+          <h2 id="event-dialog-title" className="font-display text-3xl leading-tight sm:text-4xl">
+            {event.title}
+          </h2>
+        </div>
+
+        <dl className="space-y-3 text-sm">
+          <DetailRow icon={<Clock className="size-[1.125rem]" aria-hidden />} label="Date">
+            <span className="font-medium text-ink">{formatWhen(event, today)}</span>
+          </DetailRow>
+          {event.location && (
+            <DetailRow icon={<MapPin className="size-[1.125rem]" aria-hidden />} label="Lieu">
+              <span className="font-medium text-ink">{event.location}</span>
+              {event.address && event.address !== event.location && (
+                <span className="block text-ink-3">{event.address}</span>
+              )}
+            </DetailRow>
+          )}
+        </dl>
+
+        {event.description && <p className="leading-relaxed text-ink-2">{event.description}</p>}
+
+        <div className="space-y-3 border-t border-line pt-5">
+          {mainUrl && (
+            <a
+              href={mainUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent font-semibold text-accent-ink transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              {cat.emoji} {cat.label}
-            </span>
-            {timeBadge && (
-              <span className="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold text-amber-600 dark:text-amber-400" style={{ background: "var(--accent-soft)" }}>
-                {timeBadge}
-              </span>
+              Voir sur {hostname(mainUrl)}
+              <ExternalLink className="size-4" aria-hidden />
+            </a>
+          )}
+          <div className="flex gap-2 *:flex-1">
+            <ActionButton onClick={() => downloadIcs(event)} icon={<CalendarPlus className="size-5" aria-hidden />}>
+              Agenda
+            </ActionButton>
+            {mapsUrl ? (
+              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className={ACTION_CLASS}>
+                <Navigation className="size-5" aria-hidden />
+                Itinéraire
+              </a>
+            ) : null}
+            {mainUrl && (
+              <ActionButton
+                onClick={share}
+                icon={copied ? <Check className="size-5" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
+              >
+                {copied ? "Lien copié" : "Partager"}
+              </ActionButton>
             )}
           </div>
-
-          {/* Date & time */}
-          <div className="flex items-center gap-3 text-sm" style={{ color: "var(--muted-strong)" }}>
-            <svg className="h-5 w-5 shrink-0" style={{ color: "var(--accent)" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-            <div>
-              <div className="font-medium" style={{ color: "var(--foreground)" }}>{formatDateRange(event.date_start, event.date_end)}</div>
-              {event.time && <div className="text-xs" style={{ color: "var(--muted)" }}>{event.time}</div>}
-            </div>
-          </div>
-
-          {/* Location */}
-          {event.location && (
-            <div className="flex items-start gap-3 text-sm" style={{ color: "var(--muted-strong)" }}>
-              <svg className="h-5 w-5 mt-0.5 shrink-0 text-cyan-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              <div>
-                <div className="font-medium" style={{ color: "var(--foreground)" }}>{event.location}</div>
-                {event.address && event.address !== event.location && (
-                  <div className="text-xs" style={{ color: "var(--muted)" }}>{event.address}</div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Description */}
-          {event.description && (
-            <p className="text-sm leading-relaxed" style={{ color: "var(--muted-strong)" }}>{event.description}</p>
-          )}
-
-          {/* Source link */}
-          {event.urls.length > 0 && (
-            <div className="pt-3" style={{ borderTop: "1px solid var(--border)" }}>
-              <a
-                href={event.urls[0]}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white hover:opacity-90 active:opacity-80 transition-opacity w-full justify-center"
-                style={{ background: "var(--accent)" }}
-              >
-                Voir sur le site source
-                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                </svg>
-              </a>
-            </div>
+          {event.urls.length > 1 && (
+            <p className="text-center text-xs text-ink-3">
+              Aussi sur{" "}
+              {event.urls.slice(1).map((url, i) => (
+                <span key={url}>
+                  {i > 0 && ", "}
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">
+                    {hostname(url)}
+                  </a>
+                </span>
+              ))}
+            </p>
           )}
         </div>
       </div>
+    </article>
+  );
+}
+
+const ACTION_CLASS =
+  "flex flex-col items-center justify-center gap-1 rounded-2xl bg-surface-2 py-3 text-xs font-medium text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+
+function ActionButton({ onClick, icon, children }: { onClick: () => void; icon: ReactNode; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className={ACTION_CLASS}>
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function DetailRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <dt className="mt-0.5 text-accent">
+        {icon}
+        <span className="sr-only">{label}</span>
+      </dt>
+      <dd>{children}</dd>
     </div>
   );
 }

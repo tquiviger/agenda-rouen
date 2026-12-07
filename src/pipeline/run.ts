@@ -1,6 +1,6 @@
 import type { EventsFile } from "../lib/types";
 import { categorize, type Classifier } from "./classify";
-import { parisToday } from "./dates";
+import { parisToday } from "../lib/dates";
 import { mergeEvents } from "./merge";
 import type { RawEvent, Source } from "./types";
 

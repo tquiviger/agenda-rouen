@@ -6,10 +6,10 @@
  *  - Navigation requests                         → network-first, fallback to cache
  */
 
-const CACHE = "agenda-rouen-v2";
+const CACHE = "agenda-rouen-v3";
 
 // Shell resources to precache on install
-const PRECACHE = ["/", "/manifest.json"];
+const PRECACHE = ["/", "/manifest.json", "/icon", "/apple-icon"];
 
 // ── Install ──────────────────────────────────────────────────────────────────
 

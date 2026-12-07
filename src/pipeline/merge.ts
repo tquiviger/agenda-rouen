@@ -43,6 +43,7 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
       category: category ?? "autre",
       urls: e.url ? [e.url] : [],
       image_url: e.image_url,
+      thumb_url: e.thumb_url,
       sources: [e.source],
     });
   }

@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { addDays, parseFrDate } from "../dates";
+import { addDays, parseFrDate } from "../../lib/dates";
 import { fetchWithRetry } from "../http";
 import type { DateWindow, RawEvent, Source } from "../types";
 
@@ -66,6 +66,9 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
     const dates = parseDateText(dateText, pageDay);
     if (!dates) return;
 
+    // JDS list images are already 260x260.
+    const imageUrl = card.find(".pave-image img").first().attr("src") ?? "";
+
     events.push({
       title,
       description: card.find(".description").first().text().trim(),
@@ -75,7 +78,8 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
       location: card.find(".lieu").first().text().trim(),
       address: "",
       url,
-      image_url: card.find(".pave-image img").first().attr("src") ?? "",
+      image_url: imageUrl,
+      thumb_url: imageUrl,
       source: "jds",
       raw_category: card.find(".rubriques a").first().text().trim(),
     });

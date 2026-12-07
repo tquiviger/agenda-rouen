@@ -1,4 +1,4 @@
-import { addDays, isoDatePart } from "../dates";
+import { addDays, isoDatePart } from "../../lib/dates";
 import { fetchJson } from "../http";
 import type { DateWindow, RawEvent, Source } from "../types";
 
@@ -19,7 +19,7 @@ interface OaEvent {
   firstTiming?: { begin?: string; end?: string } | null;
   lastTiming?: { begin?: string; end?: string } | null;
   location?: { name?: string; address?: string; postalCode?: string; city?: string } | null;
-  image?: { base?: string; filename?: string } | null;
+  image?: { base?: string; filename?: string; variants?: { type?: string; filename?: string }[] } | null;
   registration?: { type?: string; value?: string }[];
   links?: { link?: string }[];
   canonicalUrl?: string;
@@ -77,6 +77,8 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string): RawEvent | n
   // `base` alone is a directory prefix ("https://img.openagenda.com/main/"), not an image.
   const image = raw.image;
   const imageUrl = image?.base && image.filename ? image.base + image.filename : "";
+  const thumb = image?.variants?.find((v) => v.type === "thumbnail")?.filename;
+  const thumbUrl = imageUrl && thumb ? image!.base + thumb : imageUrl;
 
   return {
     title,
@@ -88,6 +90,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string): RawEvent | n
     address,
     url: eventUrl(raw),
     image_url: imageUrl,
+    thumb_url: thumbUrl,
     source,
     raw_category: "",
   };

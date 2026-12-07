@@ -1,6 +1,8 @@
 # Agenda Rouen
 
-Agrégateur d'événements culturels et sportifs à Rouen et ses environs. Les événements sont scrapés, classés par catégorie (règles statiques, puis Gemini en secours) et dédoublonnés, puis affichés dans une PWA Next.js filtrable par date et catégorie.
+Agrégateur d'événements culturels et sportifs à Rouen et ses environs. Les événements sont scrapés, classés par catégorie (règles statiques, puis Gemini en secours) et dédoublonnés, puis affichés dans une PWA Next.js.
+
+Le site présente un agenda jour par jour, une section "En ce moment" pour les expositions et événements de plus d'une semaine, une recherche insensible aux accents, des filtres par période et catégorie, et une fiche détaillée avec ajout au calendrier (.ics), itinéraire et partage.
 
 ## Architecture
 
@@ -77,5 +79,7 @@ src/pipeline/
   run.ts                      orchestration et garde-fous
 src/app/page.tsx              page statique, lit data/events.json au build
 src/app/api/cron/refresh/     route appelée par Vercel Cron
-src/components/, src/lib/     UI et filtres côté client
+src/lib/agenda.ts             filtres, regroupement par jour, formats de date (testé)
+src/lib/ics.ts                export calendrier (testé)
+src/components/               UI (Tailwind 4, thème clair/sombre)
 ```

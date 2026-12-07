@@ -11,7 +11,7 @@ npm run dev         # dev server, requires data/events.json
 npm run build       # data + next build (what Vercel runs)
 npm test            # Vitest
 npm run typecheck
-npm run lint        # 2 pre-existing react-hooks errors in ThemeProvider/EventModal
+npm run lint
 ```
 
 ## Architecture
@@ -29,7 +29,16 @@ Failing the build is the error-handling strategy: `runPipeline` throws `Pipeline
 - `gemini.ts`: `@google/genai`, JSON output, retries on 429/5xx/network, 60 s timeout. Default model `gemini-3.5-flash-lite` (newer flash models were overloaded); `GEMINI_MODEL` overrides it.
 - `merge.ts`: dedup by normalized title + start date, merges urls/sources, deterministic 16-hex id.
 
-Shared types (`Event`, `EventsFile`, `Category`, `CATEGORIES`) live in `src/lib/types.ts`.
+Shared types (`Event`, `EventsFile`, `Category`, `CATEGORIES`) live in `src/lib/types.ts`. Date helpers shared by pipeline and UI live in `src/lib/dates.ts`; all dates are `YYYY-MM-DD` strings, never `Date` objects in local time.
+
+## Frontend
+
+- `src/lib/agenda.ts`: pure filtering/grouping/formatting logic, unit-tested. Events longer than `LONG_RUNNING_DAYS` go to the "En ce moment" row; others are grouped by effective start day.
+- `useToday(buildDay)`: the page is prerendered at build, so "today" is the build day during hydration and the real Paris day afterwards. Never compute today during render without it (hydration mismatch).
+- Styling: Tailwind 4 with OKLCH tokens in `globals.css` (`bg-bg`, `text-ink`, `text-ink-2/3`, `border-line`, `bg-accent`, `text-accent-ink`). Category colors come from `.cat`, `.cat-dot`, `.cat-placeholder` driven by `--h`/`--c` set with `categoryStyle()`.
+- Dark mode: `.dark` class on `<html>`, set before paint by `ThemeScript`.
+- Event detail is a native `<dialog>` (`EventModal`).
+- Remote images use plain `<img>` (not next/image, to avoid optimizer quota on daily-changing images); mobile rows use `thumb_url`.
 
 ## Conventions
 

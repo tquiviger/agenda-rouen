@@ -8,13 +8,8 @@
 
 ## Frontend
 
-- [ ] Corriger les 2 erreurs ESLint `react-hooks/set-state-in-effect` (ThemeProvider, EventModal)
-- [ ] Ajouter `loading.tsx` (skeleton) et `error.tsx` (error boundary Next.js)
-- [ ] Contraste dark mode : remonter `--muted` à `#8a8580` en dark pour respecter WCAG AA (4.5:1)
-- [ ] Filtre catégorie : navigation clavier (flèches) + `role="radiogroup"`
-- [ ] `aria-label` manquants sur EventCard (bouton), EventModal (fermer), SearchBar (effacer)
-- [ ] Utiliser `next/image` pour optimisation auto (WebP, srcset, lazy load)
-- [ ] Précacher `/icon` et `/apple-icon` dans le service worker
+- [ ] Filtres dans l'URL (`?cat=musique&date=weekend`) pour partager une recherche
+- [ ] Image Open Graph pour le partage du site
 
 ## Infra
 

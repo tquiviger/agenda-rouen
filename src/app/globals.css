@@ -1,108 +1,160 @@
 @import "tailwindcss";
 
-@theme {
-  --font-display: "DM Serif Display", Georgia, serif;
-  --font-body: "Inter", system-ui, sans-serif;
-}
+@custom-variant dark (&:where(.dark, .dark *));
 
-/* ─── Light mode ─────────────────────────────────────────── */
 :root {
-  --background: #faf9f7;
-  --foreground: #1a1815;
-  --surface: #ffffff;
-  --surface-hover: #f5f4f2;
-  --surface-glass: rgba(250, 249, 247, 0.82);
-  --border: #e8e5e0;
-  --border-subtle: #f0ede8;
-  --muted: #9c9588;
-  --muted-strong: #6b665e;
-  --accent: #d35322;
-  --accent-soft: #f8ece6;
+  --bg: oklch(0.985 0.005 75);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.96 0.007 75);
+  --ink: oklch(0.21 0.012 60);
+  --ink-2: oklch(0.42 0.012 60);
+  --ink-3: oklch(0.52 0.01 60);
+  --line: oklch(0.91 0.007 75);
+  --accent: oklch(0.55 0.17 38);
+  --accent-ink: oklch(1 0 0);
+  --accent-soft: oklch(0.95 0.03 45);
+  color-scheme: light;
 }
 
-/* ─── Dark mode ──────────────────────────────────────────── */
 .dark {
-  --background: #0f0f10;
-  --foreground: #e8e5e0;
-  --surface: #1a1a1c;
-  --surface-hover: #222225;
-  --surface-glass: rgba(15, 15, 16, 0.82);
-  --border: #2a2a2d;
-  --border-subtle: #1f1f22;
-  --muted: #6b6660;
-  --muted-strong: #9c9790;
-  --accent: #e8713a;
-  --accent-soft: #2a1c14;
+  --bg: oklch(0.165 0.006 60);
+  --surface: oklch(0.21 0.007 60);
+  --surface-2: oklch(0.25 0.008 60);
+  --ink: oklch(0.95 0.006 75);
+  --ink-2: oklch(0.8 0.01 75);
+  --ink-3: oklch(0.7 0.01 75);
+  --line: oklch(0.3 0.008 60);
+  --accent: oklch(0.72 0.15 48);
+  --accent-ink: oklch(0.18 0.02 45);
+  --accent-soft: oklch(0.28 0.05 45);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument), ui-serif, Georgia, serif;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--ink);
 }
 
-/* ─── Background atmosphere ──────────────────────────────── */
-.bg-atmosphere {
-  position: relative;
+/* Prevents background scroll while the event dialog is open. */
+html:has(dialog[open]) {
+  overflow: hidden;
 }
-.bg-atmosphere::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
+
+/* Category colors, driven by --h (OKLCH hue) and --c (chroma scale), set inline per category. */
+.cat {
+  --c: 1;
+  background: oklch(0.94 calc(0.045 * var(--c)) var(--h));
+  color: oklch(0.42 calc(0.13 * var(--c)) var(--h));
+}
+.dark .cat {
+  background: oklch(0.3 calc(0.06 * var(--c)) var(--h));
+  color: oklch(0.88 calc(0.08 * var(--c)) var(--h));
+}
+.cat-dot {
+  background: oklch(0.62 calc(0.17 * var(--c)) var(--h));
+}
+.cat-placeholder {
   background:
-    radial-gradient(ellipse 80% 60% at 20% 0%, var(--accent-soft) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 50% at 80% 10%, rgba(99, 102, 241, 0.06) 0%, transparent 50%),
-    var(--background);
-}
-.dark .bg-atmosphere::before {
-  background:
-    radial-gradient(ellipse 80% 60% at 20% 0%, rgba(232, 113, 58, 0.08) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 50% at 80% 10%, rgba(99, 102, 241, 0.05) 0%, transparent 50%),
-    var(--background);
+    radial-gradient(circle at 20% 15%, oklch(0.8 calc(0.12 * var(--c)) var(--h) / 0.9), transparent 55%),
+    linear-gradient(135deg, oklch(0.62 calc(0.15 * var(--c)) var(--h)), oklch(0.45 calc(0.13 * var(--c)) calc(var(--h) + 30)));
 }
 
-/* ─── Animations ─────────────────────────────────────────── */
-@keyframes slide-up {
-  from { transform: translateY(100%); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-.animate-slide-up { animation: slide-up 0.3s ease-out; }
-
-@keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.animate-card {
-  opacity: 0;
-  animation: fade-in-up 0.5s ease-out forwards;
+/* Skips layout and paint of offscreen cards. */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
 }
 
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-.animate-shimmer {
-  background: linear-gradient(90deg, var(--border-subtle) 25%, var(--surface-hover) 50%, var(--border-subtle) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
-}
-
-@keyframes backdrop-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.animate-backdrop { animation: backdrop-in 0.2s ease-out; }
-
-/* ─── Utilities ──────────────────────────────────────────── */
-.scrollbar-hide {
-  -ms-overflow-style: none;
+.scrollbar-none {
   scrollbar-width: none;
 }
-.scrollbar-hide::-webkit-scrollbar {
+.scrollbar-none::-webkit-scrollbar {
   display: none;
 }
 
-.font-display {
-  font-family: var(--font-display);
+/* ─── Event dialog ─────────────────────────────────────────── */
+dialog.event-dialog {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  border-radius: 1.5rem 1.5rem 0 0;
+  transition:
+    translate 0.3s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.2s,
+    display 0.3s allow-discrete,
+    overlay 0.3s allow-discrete;
+  translate: 0 100%;
+  opacity: 0;
+}
+dialog.event-dialog[open] {
+  translate: 0 0;
+  opacity: 1;
+}
+@starting-style {
+  dialog.event-dialog[open] {
+    translate: 0 100%;
+    opacity: 0;
+  }
+}
+@media (min-width: 640px) {
+  dialog.event-dialog {
+    margin: auto;
+    max-width: 36rem;
+    max-height: 88dvh;
+    border-radius: 1.5rem;
+    translate: 0 1.5rem;
+  }
+  @starting-style {
+    dialog.event-dialog[open] {
+      translate: 0 1.5rem;
+    }
+  }
+}
+dialog.event-dialog::backdrop {
+  background: oklch(0.15 0.01 60 / 0.55);
+  backdrop-filter: blur(4px);
+  transition:
+    opacity 0.3s,
+    display 0.3s allow-discrete,
+    overlay 0.3s allow-discrete;
+  opacity: 0;
+}
+dialog.event-dialog[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  dialog.event-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog.event-dialog,
+  dialog.event-dialog::backdrop {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

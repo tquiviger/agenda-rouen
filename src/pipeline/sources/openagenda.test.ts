@@ -7,7 +7,14 @@ const base = {
   firstTiming: { begin: "2026-12-05T10:00:00.000+01:00", end: "2026-12-05T23:59:59.000+01:00" },
   lastTiming: { begin: "2027-02-06T00:00:00.000+01:00", end: "2027-02-06T18:00:00.000+01:00" },
   location: { name: "Bibliothèque Parment", address: "8 All. Eugène Delacroix", postalCode: "76000", city: "Rouen" },
-  image: { base: "https://img.openagenda.com/main/", filename: "dacc660e.base.image.jpg" },
+  image: {
+    base: "https://img.openagenda.com/main/",
+    filename: "dacc660e.base.image.jpg",
+    variants: [
+      { filename: "dacc660e.full.image.jpg", type: "full" },
+      { filename: "dacc660e.thumb.image.jpg", type: "thumbnail" },
+    ],
+  },
   canonicalUrl: "https://openagenda.com/rouen-bibliotheques/events/5730067_puzzle-participatif",
 };
 
@@ -23,6 +30,7 @@ describe("parseOpenAgendaEvent", () => {
       address: "8 All. Eugène Delacroix, 76000, Rouen",
       url: "https://openagenda.com/rouen-bibliotheques/events/5730067_puzzle-participatif",
       image_url: "https://img.openagenda.com/main/dacc660e.base.image.jpg",
+      thumb_url: "https://img.openagenda.com/main/dacc660e.thumb.image.jpg",
       source: "openagenda_rouen",
       raw_category: "",
     });

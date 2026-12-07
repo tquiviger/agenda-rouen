@@ -10,6 +10,8 @@ export interface RawEvent {
   address: string;
   url: string;
   image_url: string;
+  /** Small variant (about 200px) for list thumbnails; same as image_url when the source has none. */
+  thumb_url: string;
   source: string;
   /** Category as labeled by the source site, "" when the source has none. */
   raw_category: string;

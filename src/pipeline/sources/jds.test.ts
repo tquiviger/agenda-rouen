@@ -66,6 +66,7 @@ describe("parseDayPage", () => {
     });
     expect(events[2].url).toMatch(/^https:\/\/www\.jds\.fr\/.+_A$/);
     expect(events[2].image_url).toMatch(/^https:\/\/www\.jds\.fr\/medias\//);
+    expect(events[2].thumb_url).toBe(events[2].image_url);
     expect(events[0].description).not.toBe("");
   });
 

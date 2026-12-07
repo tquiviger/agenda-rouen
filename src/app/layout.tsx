@@ -1,44 +1,51 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, DM_Serif_Display } from "next/font/google";
+import { Inter, Instrument_Serif } from "next/font/google";
 import "./globals.css";
-import { ThemeScript } from "@/components/ThemeProvider";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
+import { ThemeScript } from "@/components/theme";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-});
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
-const dmSerif = DM_Serif_Display({
+const instrument = Instrument_Serif({
   weight: "400",
+  style: ["normal", "italic"],
   subsets: ["latin"],
-  variable: "--font-dm-serif",
+  variable: "--font-instrument",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Agenda Rouen — Événements à Rouen et environs",
-  description: "Découvrez tous les événements culturels, sportifs et festifs à Rouen et dans la métropole.",
+  title: "Agenda Rouen · Que faire à Rouen ?",
+  description:
+    "Concerts, spectacles, expositions, sport et sorties à Rouen et dans la métropole, mis à jour chaque jour.",
   manifest: "/manifest.json",
+  applicationName: "Agenda Rouen",
+  appleWebApp: { capable: true, title: "Agenda Rouen", statusBarStyle: "default" },
+  openGraph: {
+    title: "Agenda Rouen",
+    description: "Que faire à Rouen ? Tous les événements de la métropole, mis à jour chaque jour.",
+    locale: "fr_FR",
+    type: "website",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  themeColor: "#d35322",
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fbf9f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#171513" },
+  ],
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr" suppressHydrationWarning>
+    <html lang="fr" suppressHydrationWarning className={`${inter.variable} ${instrument.variable}`}>
       <head>
         <ThemeScript />
       </head>
-      <body className={`${inter.variable} ${dmSerif.variable} font-sans antialiased`}>
+      <body className="font-sans antialiased">
         <ServiceWorkerRegistration />
         {children}
       </body>
