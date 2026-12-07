@@ -366,6 +366,44 @@ function withOverflow(list: Event[], from: string, sections: Section[], overflow
   };
 }
 
+export interface MapPoint {
+  lat: number;
+  lng: number;
+  /** Place name of the first event there. */
+  location: string;
+  /** In list order; `when` is the kicker of the event's row. */
+  events: { event: Event; when: string }[];
+}
+
+/**
+ * What the map of a tab shows: one point per distinct position, each event at the place of its row (the session it
+ * shows, else its own place), and how many events have no position. An event listed several times counts once, at
+ * its first row.
+ */
+export function mapPoints(content: TabContent, today: string): { points: MapPoint[]; unlocated: number } {
+  const rows = [
+    ...content.featured.map((event) => ({ event, from: content.featuredFrom })),
+    ...content.sections.flatMap((section) => section.events.map((event) => ({ event, from: section.from }))),
+  ];
+  const seen = new Set<string>();
+  const points = new Map<string, MapPoint>();
+  let unlocated = 0;
+  for (const { event, from } of rows) {
+    if (seen.has(event.id)) continue;
+    seen.add(event.id);
+    const { lat, lng, location } = placeOn(event, effectiveDay(event, from));
+    if (lat === undefined || lng === undefined) {
+      unlocated++;
+      continue;
+    }
+    const key = `${lat},${lng}`;
+    const point = points.get(key) ?? { lat, lng, location, events: [] };
+    point.events.push({ event, when: formatKicker(event, today, from) });
+    points.set(key, point);
+  }
+  return { points: [...points.values()], unlocated };
+}
+
 /** Keeps whole sections until `limit` events are reached, cutting the last one if needed. */
 export function limitSections(sections: Section[], limit: number): { sections: Section[]; hidden: number } {
   const result: Section[] = [];
