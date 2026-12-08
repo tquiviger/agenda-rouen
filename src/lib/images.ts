@@ -28,8 +28,22 @@ export function imageSrcSet(id: string, format: ImageFormat): string {
 const WHOLE_UNDER_RATIO = 1.3;
 
 /**
- * Shown whole on a blurred copy of itself in the hero and the fiche, rather than cropped. Carousel and list thumbnails
- * always crop. An unknown ratio (production data from before ratios, a failed read) crops.
+ * Not a landscape image: the hero prefers landscape ones. Also how the hero and the fiche show an image before their
+ * frame is measured (`shouldShowWhole` after), so the server render matches the first client render. An unknown ratio
+ * (production data from before ratios, a failed read) counts as landscape and crops.
  */
 export const showsWhole = ({ image_ratio }: { image_ratio?: number }): boolean =>
   image_ratio !== undefined && image_ratio < WHOLE_UNDER_RATIO;
+
+/** Cropping more than this share of an image's width or height can cut the text of a poster or banner. */
+const MAX_CROP = 0.08;
+
+/**
+ * The hero and fiche rule once their frame is measured; `showsWhole` stands for it before (server render, first paint).
+ * An unknown ratio crops.
+ */
+export function shouldShowWhole(imageRatio: number | undefined, frameRatio: number): boolean {
+  if (imageRatio === undefined) return false;
+  const kept = Math.min(imageRatio, frameRatio) / Math.max(imageRatio, frameRatio);
+  return 1 - kept > MAX_CROP;
+}

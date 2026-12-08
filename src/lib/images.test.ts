@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { imagePath, imageSrcSet, showsWhole } from "./images";
+import { imagePath, imageSrcSet, shouldShowWhole, showsWhole } from "./images";
 
 describe("image paths", () => {
   it("serves each width and format of a copied image from /img", () => {
@@ -21,5 +21,24 @@ describe("showsWhole", () => {
 
   it("crops an image of unknown ratio, as before ratios existed", () => {
     expect(showsWhole({})).toBe(false);
+  });
+});
+
+describe("shouldShowWhole", () => {
+  it.each([
+    // 1.9 in 1.5 loses 21% of its width; 1.9 in 1.78 loses 6%.
+    [1.9, 1.5, true],
+    [1.9, 1.78, false],
+    [1.9, 2.9, true],
+    [1.5, 1.6, false],
+    [1.5, 1.4, false],
+    [0.71, 1.6, true],
+    [1.6, 1.6, false],
+  ])("an image of ratio %s in a frame of ratio %s shows whole: %s", (image, frame, whole) => {
+    expect(shouldShowWhole(image, frame)).toBe(whole);
+  });
+
+  it("crops an image of unknown ratio, as before ratios existed", () => {
+    expect(shouldShowWhole(undefined, 1.5)).toBe(false);
   });
 });

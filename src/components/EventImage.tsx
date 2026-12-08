@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
-import { IMAGE_WIDTHS, imagePath, imageSrcSet, showsWhole } from "@/lib/images";
+import { IMAGE_WIDTHS, imagePath, imageSrcSet, shouldShowWhole, showsWhole } from "@/lib/images";
 import { placeholderArt } from "@/lib/placeholder";
 import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
@@ -17,7 +17,7 @@ interface Props {
   showLabel?: boolean;
   /** Shows the event's image credit under the image (the fiche only); never under the placeholder. */
   showCredit?: boolean;
-  /** Shows a square or portrait image whole on a blurred copy of itself (hero and fiche); otherwise it is cropped. */
+  /** Shows the image whole on a blurred copy of itself when cropping it would cut too much (hero and fiche). */
   allowWhole?: boolean;
 }
 
@@ -40,6 +40,20 @@ export default function EventImage({
     if (img?.currentSrc && img.complete && img.naturalWidth === 0) setFailed(true);
   }, []);
   const id = event.image_id;
+
+  const frameRef = useRef<HTMLDivElement>(null);
+  // Null until measured: the server cannot know the frame, and the first client render must match it.
+  const [frameRatio, setFrameRatio] = useState<number | null>(null);
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width && height) setFrameRatio(width / height);
+    });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [allowWhole, id, failed]);
 
   if (!id || failed) {
     const { Icon, tint, ink, angle } = placeholderArt(event);
@@ -96,13 +110,14 @@ export default function EventImage({
     </picture>
   );
 
+  const whole = frameRatio === null ? showsWhole(event) : shouldShowWhole(event.image_ratio, frameRatio);
   return (
     <>
-      {allowWhole && showsWhole(event) ? (
-        // Same srcset and sizes as the image, so the blurred copy reuses its download.
-        <div className={`relative overflow-hidden bg-surface-2 ${className}`}>
-          {picture("absolute inset-0 size-full scale-110 object-cover blur-2xl", false)}
-          {picture("relative size-full object-contain", true)}
+      {allowWhole ? (
+        <div ref={frameRef} className={`relative overflow-hidden bg-surface-2 ${className}`}>
+          {/* Same srcset and sizes as the image, so the blurred copy reuses its download. */}
+          {whole && picture("absolute inset-0 size-full scale-110 object-cover blur-2xl", false)}
+          {picture(`relative size-full ${whole ? "object-contain" : "object-cover"}`, true)}
         </div>
       ) : (
         picture(`bg-surface-2 object-cover ${className}`, true)
