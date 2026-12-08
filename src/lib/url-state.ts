@@ -1,4 +1,4 @@
-import { TABS, type Filters, type Tab } from "./agenda";
+import { inStrip, TABS, type Filters, type StripBounds, type Tab } from "./agenda";
 import { isValidIsoDate } from "./dates";
 import { CATEGORIES, SECTORS, type Category, type Sector } from "./types";
 
@@ -26,12 +26,6 @@ export const DEFAULT_URL_STATE: UrlState = {
   view: "list",
 };
 
-/** The days a `jour` link can open: those of the "À venir" strip, after `today` and up to `windowEnd`. */
-export interface DayBounds {
-  today: string;
-  windowEnd: string;
-}
-
 const TAB_VALUES: readonly string[] = [...TABS.map((t) => t.value), "saved" satisfies Tab];
 const CATEGORY_VALUES: readonly string[] = CATEGORIES;
 const SECTOR_VALUES: readonly string[] = SECTORS;
@@ -40,21 +34,20 @@ const isCategory = (value: string): value is Category => CATEGORY_VALUES.include
 const isSector = (value: string): value is Sector => SECTOR_VALUES.includes(value);
 
 /** The tab and day a `jour` link opens: a day out of the strip (an old link) opens the weeks, today its own tab. */
-function dayLink(jour: string, days?: DayBounds): { tab: Tab; day: string | null } {
-  if (days && jour === days.today) return { tab: "today", day: null };
-  const inStrip = days && jour > days.today && jour <= days.windowEnd;
-  return { tab: "upcoming", day: inStrip ? jour : null };
+function dayLink(jour: string, bounds?: StripBounds): { tab: Tab; day: string | null } {
+  if (jour === bounds?.today) return { tab: "today", day: null };
+  return { tab: "upcoming", day: bounds && inStrip(jour, bounds) ? jour : null };
 }
 
-/** Unknown or invalid params fall back to the default. Without `days`, no day can be opened. */
-export function parseUrlState(search: string, days?: DayBounds): UrlState {
+/** Unknown or invalid params fall back to the default. Without `bounds`, no day can be opened. */
+export function parseUrlState(search: string, bounds?: StripBounds): UrlState {
   const params = new URLSearchParams(search);
   const tab = params.get("tab") ?? "";
   const jour = params.get("jour") ?? "";
   const category = params.get("cat") ?? "";
   const sector = params.get("sector") ?? "";
   return {
-    ...(isValidIsoDate(jour) ? dayLink(jour, days) : { tab: isTab(tab) ? tab : DEFAULT_URL_STATE.tab, day: null }),
+    ...(isValidIsoDate(jour) ? dayLink(jour, bounds) : { tab: isTab(tab) ? tab : DEFAULT_URL_STATE.tab, day: null }),
     category: isCategory(category) ? category : null,
     free: params.get("free") === "1",
     sector: isSector(sector) ? sector : null,
@@ -83,22 +76,17 @@ export interface HistoryUpdate {
   search: string;
 }
 
+/** The URL of `state` with any search text replaced by one placeholder: what a new history entry depends on. */
+const entryKey = (state: UrlState) => urlSearch({ ...state, query: state.query.trim() ? "q" : "" });
+
 /**
  * How to bring the URL (`current` search) to `next`: a new entry when the tab, the day, a filter or the view changes, or a
  * search starts or is cleared, so Back returns to the previous filter; the same entry while the search text changes.
- * `days` are those `next` was read with, so a day out of them is cleaned from the URL without a new entry.
+ * `bounds` are those `next` was read with, so a day out of them is cleaned from the URL without a new entry.
  */
-export function historyUpdate(current: string, next: UrlState, days?: DayBounds): HistoryUpdate | null {
+export function historyUpdate(current: string, next: UrlState, bounds?: StripBounds): HistoryUpdate | null {
   const search = urlSearch(next);
   if (search === current) return null;
-  const inUrl = parseUrlState(current, days);
-  const sameFilters =
-    inUrl.tab === next.tab &&
-    inUrl.day === next.day &&
-    inUrl.category === next.category &&
-    inUrl.free === next.free &&
-    inUrl.sector === next.sector &&
-    inUrl.view === next.view &&
-    (inUrl.query === "") === (next.query.trim() === "");
-  return { mode: sameFilters ? "replace" : "push", search };
+  const sameEntry = entryKey(parseUrlState(current, bounds)) === entryKey(next);
+  return { mode: sameEntry ? "replace" : "push", search };
 }

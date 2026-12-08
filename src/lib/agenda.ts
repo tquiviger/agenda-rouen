@@ -443,7 +443,15 @@ export interface StripDay {
   count: number;
 }
 
-/** The days "À venir" lets the visitor pick: tomorrow (today has its tab) to `windowEnd`, the window's last day. */
+/** The days "À venir" lets the visitor pick: after `today` (it has its tab) and up to `windowEnd`, the window's last day. */
+export interface StripBounds {
+  today: string;
+  windowEnd: string;
+}
+
+export const inStrip = (day: string, { today, windowEnd }: StripBounds) => day > today && day <= windowEnd;
+
+/** The days of the strip (see `StripBounds`), with what each lists. */
 export function dayStrip(events: Event[], filters: Filters, today: string, time: string, windowEnd: string): StripDay[] {
   const visible = visibleEvents(events, filters, today, time);
   const days: StripDay[] = [];
@@ -547,6 +555,7 @@ const dateFormat = (options: Intl.DateTimeFormatOptions) =>
 const SHORT_DATE = dateFormat({ day: "numeric", month: "short" });
 const SHORT_DATE_YEAR = dateFormat({ day: "numeric", month: "short", year: "numeric" });
 const LONG_DATE = dateFormat({ weekday: "long", day: "numeric", month: "long" });
+const LONG_DATE_YEAR = dateFormat({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const DAY_SHORT = dateFormat({ weekday: "short", day: "numeric", month: "short" });
 const DAY_SHORT_YEAR = dateFormat({ weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const DOW = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
@@ -563,8 +572,7 @@ export function formatShortDate(day: string, today: string): string {
 
 /** "dimanche 20 décembre" or "samedi 2 janvier 2027". */
 export function formatDayLong(day: string, today: string): string {
-  const label = LONG_DATE.format(toDate(day));
-  return sameYear(day, today) ? label : `${label} ${day.slice(0, 4)}`;
+  return (sameYear(day, today) ? LONG_DATE : LONG_DATE_YEAR).format(toDate(day));
 }
 
 /** "mer. 16 déc." or "sam. 2 janv. 2027". */
@@ -700,9 +708,8 @@ export function formatKicker(e: Event, today: string, from: string = today): str
 export function formatWhen(e: Event, today: string): string {
   const end = endOf(e);
   if (end === e.date_start) {
-    const day = capitalize(LONG_DATE.format(toDate(e.date_start)));
-    const withYear = sameYear(e.date_start, today) ? day : `${day} ${e.date_start.slice(0, 4)}`;
-    return e.time ? `${withYear} à ${formatTime(e.time)}` : withYear;
+    const day = capitalize(formatDayLong(e.date_start, today));
+    return e.time ? `${day} à ${formatTime(e.time)}` : day;
   }
   if (e.date_start < today) return `Jusqu'au ${formatShortDate(end, today)}`;
   return `Du ${formatShortDate(e.date_start, today)} au ${formatShortDate(end, today)}`;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { dayOfMonth, dayOfWeek, formatDayLong, type StripDay } from "@/lib/agenda";
 
 interface Props {
@@ -20,7 +20,11 @@ const countLabel = (count: number) => (count === 0 ? "aucune sortie" : count ===
 export default function DayStrip({ days, value, onChange, today }: Props) {
   const strip = useRef<HTMLDivElement>(null);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const pickedIndex = days.findIndex((d) => d.day === value);
+  const indexOf = (day: string | null) => days.findIndex((d) => d.day === day);
+  const pickedIndex = indexOf(value);
+  const [focused, setFocused] = useState<string | null>(null);
+  // The tab stop: the day last focused (toolbar pattern), else the picked day, else the first.
+  const stopIndex = [indexOf(focused), pickedIndex].find((i) => i >= 0) ?? 0;
 
   // A day opened by a link or a nearest-day button may be out of view: scroll the strip to it, never the page.
   useEffect(() => {
@@ -50,7 +54,7 @@ export default function DayStrip({ days, value, onChange, today }: Props) {
       role="toolbar"
       aria-label="Choisir un jour"
       onKeyDown={onKeyDown}
-      className="scrollbar-none relative -mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 sm:-mx-8 sm:px-8 lg:mx-0 lg:gap-1 lg:overflow-visible lg:px-0"
+      className="scrollbar-none relative -mx-4 flex gap-1.5 overflow-x-auto px-4 py-0.5 sm:-mx-8 sm:px-8 lg:mx-0 lg:gap-0.5 lg:overflow-visible lg:px-0"
     >
       {days.map(({ day, count }, i) => {
         const picked = day === value;
@@ -62,9 +66,10 @@ export default function DayStrip({ days, value, onChange, today }: Props) {
             }}
             type="button"
             aria-pressed={picked}
-            tabIndex={i === Math.max(0, pickedIndex) ? 0 : -1}
+            tabIndex={i === stopIndex ? 0 : -1}
+            onFocus={() => setFocused(day)}
             onClick={() => onChange(picked ? null : day)}
-            className={`flex h-14 w-12 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:w-auto lg:min-w-0 lg:flex-1 ${
+            className={`flex h-14 w-12 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:w-auto lg:min-w-0 lg:flex-1 lg:rounded-xl ${
               picked
                 ? "border-accent bg-accent text-accent-ink"
                 : count === 0
@@ -72,7 +77,7 @@ export default function DayStrip({ days, value, onChange, today }: Props) {
                   : "border-line text-ink hover:border-ink-3"
             }`}
           >
-            <span aria-hidden className="label-caps text-[11px] leading-none">
+            <span aria-hidden className="label-caps text-[11px] leading-none lg:text-[10px] lg:tracking-normal">
               {dayOfWeek(day)}
             </span>
             <span aria-hidden className="text-lg font-extrabold leading-none tabular-nums">
