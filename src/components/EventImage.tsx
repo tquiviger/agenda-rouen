@@ -15,10 +15,19 @@ interface Props {
   priority?: boolean;
   /** Show the category name on the placeholder (large images only). */
   showLabel?: boolean;
+  /** Shows the event's image credit under the image (the fiche only); never under the placeholder. */
+  showCredit?: boolean;
 }
 
 /** Images were copied and encoded at build (src/pipeline/images.ts), so there is no optimizer in front of them. */
-export default function EventImage({ event, sizes, className = "", priority = false, showLabel = false }: Props) {
+export default function EventImage({
+  event,
+  sizes,
+  className = "",
+  priority = false,
+  showLabel = false,
+  showCredit = false,
+}: Props) {
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
   // An image that failed before hydration fired its error event before React listened.
@@ -66,20 +75,25 @@ export default function EventImage({ event, sizes, className = "", priority = fa
   }
 
   return (
-    <picture className="contents">
-      <source type="image/avif" srcSet={avifSrcSet} sizes={sizes} />
-      <img
-        src={imagePath(id, IMAGE_WIDTHS[0], "webp")}
-        srcSet={imageSrcSet(id, "webp")}
-        sizes={sizes}
-        alt=""
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "auto"}
-        decoding="async"
-        onError={() => setFailed(true)}
-        ref={imgRef}
-        className={`bg-surface-2 object-cover ${className}`}
-      />
-    </picture>
+    <>
+      <picture className="contents">
+        <source type="image/avif" srcSet={avifSrcSet} sizes={sizes} />
+        <img
+          src={imagePath(id, IMAGE_WIDTHS[0], "webp")}
+          srcSet={imageSrcSet(id, "webp")}
+          sizes={sizes}
+          alt=""
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          decoding="async"
+          onError={() => setFailed(true)}
+          ref={imgRef}
+          className={`bg-surface-2 object-cover ${className}`}
+        />
+      </picture>
+      {showCredit && event.image_credit && (
+        <p className="px-5 pt-2 text-right text-xs text-ink-3 sm:px-7">{`© ${event.image_credit}`}</p>
+      )}
+    </>
   );
 }

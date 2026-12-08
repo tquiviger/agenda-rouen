@@ -81,6 +81,7 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
         <EventImage
           event={event}
           showLabel
+          showCredit
           priority={priority}
           sizes="(min-width: 640px) 34rem, 100vw"
           className="aspect-[16/10] w-full"
