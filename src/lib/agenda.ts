@@ -319,17 +319,21 @@ const LIVELY_CATEGORIES = new Set<Category>(["musique", "spectacles", "festival"
 /** JDS descriptions stop at 200 characters; OpenAgenda's long ones go past this. */
 const LONG_DESCRIPTION_CHARS = 300;
 
+/** Each criterion of `interestScore` outweighs having something to read, which only breaks near-ties. */
+const STRONG = 2;
+const WEAK = 1;
+
 /**
  * How much an event is worth featuring, shown under `day`; only comparisons between scores mean something. The number
  * of sources is left out: it mostly flags library agendas.
  */
 export function interestScore(e: Event, day: string): number {
   let score = 0;
-  if (startOn(e, day) >= EVENING_START) score += 2;
-  if (LIVELY_CATEGORIES.has(e.category)) score += 2;
-  if (LOW_KEY_CATEGORIES.has(e.category)) score -= 2;
-  if (e.image_id) score += 2;
-  if (e.hook || e.description.length >= LONG_DESCRIPTION_CHARS) score += 1;
+  if (startOn(e, day) >= EVENING_START) score += STRONG;
+  if (LIVELY_CATEGORIES.has(e.category)) score += STRONG;
+  if (LOW_KEY_CATEGORIES.has(e.category)) score -= STRONG;
+  if (e.image_id) score += STRONG;
+  if (e.hook || e.description.length >= LONG_DESCRIPTION_CHARS) score += WEAK;
   return score;
 }
 
@@ -360,10 +364,9 @@ interface Featuring {
 }
 
 /**
- * Splits `list`, in display order from `from`, into its featured events and the rest. The hero is the best scored
- * featurable cover, the earliest of equal scores; with `preferred`, a cover passing it, not in a low-key category,
- * comes before any other. The
- * carousel takes the next best scored featurable events. Without any cover, the best scored ones keep list order.
+ * Splits `list`, in display order from `from`, into its featured events and the rest. Equal scores go to the first in
+ * list order (in En cours, the one ending first). The carousel and the rest keep list order. Without any cover, the
+ * best scored events are featured in list order.
  */
 function featuring(
   list: Event[],
@@ -374,7 +377,8 @@ function featuring(
     .map((e, index) => ({ e, index, score: interestScore(e, effectiveDay(e, from)) }))
     .filter(({ e }) => isFeaturable(e))
     .sort((a, b) => b.score - a.score || a.index - b.index);
-  // Tried in turn, the first one some event passes picks the hero.
+  // Tried in turn, the first one some event passes picks the hero. A low-key event open today stays behind a
+  // headline exhibition closed today: its score alone could not, as `preferred` wins over any score.
   const heroTiers = preferred
     ? [(e: Event) => preferred(e) && isCover(e) && !LOW_KEY_CATEGORIES.has(e.category), isCover]
     : [isCover];

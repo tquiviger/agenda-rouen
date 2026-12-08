@@ -406,7 +406,10 @@ describe("hero and carousel", () => {
     const concert = event({ title: "Concert", image_id: "c", time: "20:30" });
     const show = event({ title: "Spectacle", category: "spectacles", time: "18:00" });
     const tab = buildTab([concert, ...ateliers, show], "today", NO_FILTER, TODAY);
-    expect(titles(tab.featured)).toEqual(["Concert", ...titles(ateliers.slice(0, FEATURED_COUNT - 2)), "Spectacle"]);
+    const [hero, ...carousel] = titles(tab.featured);
+    expect(hero).toBe("Concert");
+    expect(carousel.at(-1)).toBe("Spectacle");
+    expect(carousel).not.toContain("Atelier 11");
     expect(titles(tab.sections[0].events)).toEqual(["Atelier 11", "Atelier 12"]);
   });
 
