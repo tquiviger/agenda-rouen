@@ -111,6 +111,8 @@ describe("parseDetailPage", () => {
       image_url:
         "https://www.jds.fr/medias/image/d88acb5db3fc9718bcf7698d9f19083c2a1459026665dc83-1165866-1200-630.webp",
       free: false,
+      price:
+        "Gratuit pour les adhérents de la Maison Pour Tous (avec un.e invité.e par adhérent.es et par séance), 2€ pour les non adhérents",
     });
   });
 
@@ -189,6 +191,34 @@ describe("parseDetailPage", () => {
     expect(parseDetailPage(twoParagraphs)?.free).toBe(true);
     const listed = freeDetail.replace('<div class="tarifs"><p>Gratuit</p>', '<div class="tarifs"><ul><li>Entrée libre</li><li>Enfants : atelier sur inscription</li></ul>');
     expect(parseDetailPage(listed)?.free).toBe(true);
+  });
+
+  it("keeps the Tarifs text as the price, on one line, and no price for NC", () => {
+    expect(parseDetailPage(freeDetail)?.price).toBe("Gratuit");
+    expect(parseDetailPage(pricedDetail)?.price).toBe("De 7€ à 38€");
+    expect(parseDetailPage(cineclubDetail)?.price).toBe(
+      "Gratuit pour les adhérents de la Maison Pour Tous (avec un.e invité.e par adhérent.es et par séance), 2€ pour les non adhérents",
+    );
+    expect(parseDetailPage(expoDetail)).not.toHaveProperty("price");
+  });
+
+  it("reads the Billetterie link as the booking, and ignores the Contacts block", () => {
+    expect(parseDetailPage(pricedDetail)?.booking).toEqual({ url: "http://www.operaorchestrenormandierouen.fr/" });
+    expect(parseDetailPage(freeDetail)?.booking).toEqual({
+      url: "https://www.afnormandie.org/culture/saison-culturelle-grand-public/event-453-exposition-le-silence-du-trait.html",
+    });
+    // Contacts with a phone, an e-mail and a website, but no booking block.
+    expect(parseDetailPage(cineclubDetail)).not.toHaveProperty("booking");
+    expect(parseDetailPage(expoDetail)).not.toHaveProperty("booking");
+  });
+
+  it("keeps only an http(s) booking link", () => {
+    const notWeb = pricedDetail.replace(
+      'href="http://www.operaorchestrenormandierouen.fr" target="_blank" rel="nofollow">Billetterie',
+      'href="mailto:billetterie@oonr.fr" target="_blank" rel="nofollow">Billetterie',
+    );
+    expect(notWeb).not.toBe(pricedDetail);
+    expect(parseDetailPage(notWeb)).not.toHaveProperty("booking");
   });
 
   it("reads the credit under the detail image, without its leading ©", () => {

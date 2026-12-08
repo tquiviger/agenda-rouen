@@ -47,6 +47,14 @@ export interface Session extends Located {
   address?: string;
 }
 
+/** How to book or register, as the source gives it; each field absent when unknown or invalid. */
+export interface Booking {
+  /** An http(s) link, the fiche's main button. */
+  url?: string;
+  phone?: string;
+  email?: string;
+}
+
 /** Where an event or one of its sessions takes place. */
 export interface Place extends Located {
   location: string;
@@ -83,6 +91,10 @@ export interface Event extends Located {
   continuous?: boolean;
   /** True free for everyone, false priced; absent when unknown or when the sources disagree. */
   free?: boolean;
+  /** The source's price text, cleaned by `priceText`; absent when it gives none. */
+  price?: string;
+  /** Comes whole from one source entry: see `priceAndBooking` in src/pipeline/merge.ts. */
+  booking?: Booking;
   /** Editorial line written at build for events that may be featured (src/pipeline/hooks.ts); absent otherwise. */
   hook?: string;
   /** Short hash of the description the hook was written from: the next build reuses the hook while it matches. */

@@ -1,5 +1,5 @@
 import type { SourceName } from "../lib/sources";
-import type { Event, Located, Session, SourceCounts } from "../lib/types";
+import type { Booking, Event, Located, Session, SourceCounts } from "../lib/types";
 import type { PublishedHooks } from "./hooks";
 
 /** Event as scraped from a source, before classification. Dates are YYYY-MM-DD. `Located` fields: its place's. */
@@ -30,6 +30,10 @@ export interface RawEvent extends Located {
   continuous?: boolean;
   /** Absent when the source does not say (see `detectFree`). */
   free?: boolean;
+  /** Cleaned by `priceText`; absent when the source gives none. */
+  price?: string;
+  /** Cleaned by `booking`; absent when the source gives nothing to link to. */
+  booking?: Booking;
   /**
    * Place and last day the id is built from, when not `location` and the end: JDS keeps those of its
    * day list, so a detail page answering or failing does not change the id (ICS UID).
