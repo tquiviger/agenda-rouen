@@ -76,10 +76,11 @@ export interface Export {
 
 /**
  * A session: its slot, else its whole day. Calendars replace an entry with the same UID, so each
- * session day gets its own, built without the time so a changed time updates the entry.
+ * session day gets its own, built without the time so a changed time updates the entry. The n-th session of a day
+ * (n > 1, counted over all the event's sessions so it does not shift as earlier ones end) adds `-n`.
  */
-const sessionExport = (event: Event, session: Session, slot: Slot | null): Export => ({
-  uid: `${event.id}-${compactDate(session.date)}`,
+const sessionExport = (event: Event, session: Session, rank: number, slot: Slot | null): Export => ({
+  uid: `${event.id}-${compactDate(session.date)}${rank > 1 ? `-${rank}` : ""}`,
   dates: slot ? { slot } : { first: session.date, last: session.date },
   place: sessionPlace(event, session),
 });
@@ -88,10 +89,13 @@ const sessionExport = (event: Event, session: Session, slot: Slot | null): Expor
 function remainingSessionExports(event: Event, now: Date): Export[] {
   if (!hasSessionDays(event)) return [];
   const today = parisToday(now);
+  const perDay = new Map<string, number>();
   return event.sessions.flatMap((s) => {
-    if (!s.start) return s.date >= today ? [sessionExport(event, s, null)] : [];
+    const rank = (perDay.get(s.date) ?? 0) + 1;
+    perDay.set(s.date, rank);
+    if (!s.start) return s.date >= today ? [sessionExport(event, s, rank, null)] : [];
     const slot = timedSlot(s.date, s.start, s.end, s.end_date);
-    return slot && now < slot.over ? [sessionExport(event, s, slot)] : [];
+    return slot && now < slot.over ? [sessionExport(event, s, rank, slot)] : [];
   });
 }
 

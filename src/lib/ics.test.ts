@@ -233,6 +233,24 @@ describe("buildCalendar", () => {
     expect(ics).toContain(entry(buildIcs(atelier, new Date("2026-12-11T10:00:00Z"))));
   });
 
+  it("gives each session of a day its own UID, the first keeping the day's", () => {
+    const sameDay = {
+      ...atelier,
+      sessions: [
+        { date: "2026-12-12", start: "09:30", end: "10:00" },
+        { date: "2026-12-12", start: "10:30", end: "11:00" },
+        { date: "2026-12-12", start: "10:30", end: "11:00", location: "Bibliothèque Parment", address: "" },
+      ],
+    };
+    const uids = buildCalendar([sameDay], NOW).match(/^UID:.*$/gm);
+    expect(uids).toEqual([
+      "UID:ses1-20261212@agenda-rouen",
+      "UID:ses1-20261212-2@agenda-rouen",
+      "UID:ses1-20261212-3@agenda-rouen",
+    ]);
+    expect(buildIcs(sameDay, new Date("2026-12-12T09:05:00Z"))).toContain("UID:ses1-20261212-2@agenda-rouen");
+  });
+
   it("keeps an event with sessions all over as the single export does", () => {
     const over = { ...atelier, sessions: [{ date: "2026-12-05", start: "15:00", end: "16:00" }] };
     expect(buildCalendar([over], NOW)).toBe(buildIcs(over, NOW));
