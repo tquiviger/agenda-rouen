@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
+import PageViews from "@/components/PageViews";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
 import { RSS_PATH, RSS_TITLE } from "@/lib/rss";
 import { productionOrigin } from "@/lib/site-url";
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="font-sans antialiased">
         <ServiceWorkerRegistration />
         {children}
+        <PageViews />
       </body>
     </html>
   );
