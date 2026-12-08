@@ -1,3 +1,4 @@
+import type { SourceName } from "../lib/sources";
 import type { Event, Located, Session, SourceCounts } from "../lib/types";
 import type { PublishedHooks } from "./hooks";
 
@@ -48,6 +49,9 @@ export interface Source {
   enabled: boolean;
   scrape(window: DateWindow): Promise<RawEvent[]>;
 }
+
+/** A source the build runs: its name has a public label, shown in the footer (`SOURCE_LABELS`). */
+export type LabeledSource = Source & { name: SourceName };
 
 export interface DateWindow {
   /** First day of the window, in Europe/Paris. */

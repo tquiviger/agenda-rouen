@@ -31,10 +31,10 @@ export async function generateStaticParams(): Promise<{ slug: string }[]> {
 
 async function pageEvent(params: Props["params"]) {
   const { slug } = await params;
-  const { events, generated_at } = await loadEvents();
+  const { events, generated_at, sources } = await loadEvents();
   const event = findEventBySlug(events, slug);
   if (!event) notFound();
-  return { event, generatedAt: generated_at, buildDay: parisToday(new Date(generated_at)) };
+  return { event, generatedAt: generated_at, sources, buildDay: parisToday(new Date(generated_at)) };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -84,7 +84,7 @@ async function previewImage(event: Event): Promise<OgImage> {
 }
 
 export default async function EventRoute({ params }: Props) {
-  const { event, generatedAt, buildDay } = await pageEvent(params);
+  const { event, generatedAt, sources, buildDay } = await pageEvent(params);
   const structuredData = eventStructuredData(
     event,
     buildDay,
@@ -107,7 +107,7 @@ export default async function EventRoute({ params }: Props) {
           Tout l&apos;agenda
         </Link>
       </main>
-      <SiteFooter generatedAt={generatedAt} />
+      <SiteFooter generatedAt={generatedAt} sources={sources} />
     </div>
   );
 }
