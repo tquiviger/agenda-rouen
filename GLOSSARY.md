@@ -29,8 +29,12 @@ Des annonces distinctes qu'une source publie, une par date, pour un même évén
 _Avoid_ : doublon, récurrence
 
 **Fiche** :
-Le détail d'un événement tel que le site l'affiche quand on ouvre sa carte.
+Le détail d'un événement tel que le site l'affiche, dans une fenêtre ouverte depuis sa carte ou sur sa page événement.
 _Avoid_ : modale, popup, page détail (pour le site)
+
+**Page événement** :
+La page du site consacrée à un seul événement, à une adresse propre, qui présente sa fiche. C'est elle que le visiteur partage et que les moteurs de recherche indexent.
+_Avoid_ : page détail (réservé aux sources), permalien, fiche (pour la page)
 
 **Page détail** :
 La page qu'une source consacre à un seul événement, distincte de ses listes par jour.
