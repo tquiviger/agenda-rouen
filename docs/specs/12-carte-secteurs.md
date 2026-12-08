@@ -209,6 +209,6 @@ Décisions prises seul, sans réponse de l'auteur, chacune avec sa raison.
 
 ## Notes
 
-- Question restante : la part d'adresses JDS sans rue, donc sans position, n'est pas mesurée (le quota Gemini empêchait une exécution complète du build). Recommandation : la mesurer dans le ticket du géocodage ; si elle dépasse 20 %, ouvrir un ticket pour le géocodage par nom de lieu.
+- Question résolue : la part d'adresses JDS sans rue était de 57 % (41 sur 72, 7 décembre 2026). Le ticket #64 géocode ces lieux par leur nom. Le 8 décembre 2026, les événements JDS positionnés passent de 47 à 108 sur 197. Les autres lieux manquent à l'index de l'IGN.
 - Question restante : OpenFreeMap n'offre aucune garantie de service. Recommandation : garder ce choix, la liste restant utilisable sans carte ; changer de fournisseur seulement après une panne constatée.
 - Question restante : les libellés "Rouen rive droite" et "Rouen rive gauche" allongent la ligne de puces sur mobile. Recommandation : garder les libellés complets, la ligne défilant déjà horizontalement.

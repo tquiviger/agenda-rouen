@@ -1,6 +1,6 @@
 import type { Located, Sector } from "../lib/types";
 
-const ROUEN = "76540";
+export const ROUEN = "76540";
 /** In Rouen, the postal codes follow the Seine. */
 const ROUEN_BANKS = new Map<string, Sector>([["76000", "rive-droite"], ["76100", "rive-gauche"]]);
 
