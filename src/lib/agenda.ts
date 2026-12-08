@@ -341,25 +341,39 @@ export function tabSectors(
   filters: Filters,
   today: string,
   time = "",
-  savedIds: ReadonlySet<string> = new Set(),
+  options: TabOptions = {},
 ): Sector[] {
-  const content = buildTab(events, tab, { ...filters, sector: null }, today, time, savedIds);
+  const content = buildTab(events, tab, { ...filters, sector: null }, today, time, options);
   // Days whose sessions list an event in the tab: Aujourd'hui and Week-end also list the rest of the week.
-  const [from, to] = tab === "upcoming" ? [upcomingFrom(today), MAX_DAY] : tab === "saved" ? ["", MAX_DAY] : [today, sundayOf(today)];
+  const day = tab === "upcoming" && options.day;
+  const [from, to] = day
+    ? [day, day]
+    : tab === "upcoming"
+      ? [upcomingFrom(today), MAX_DAY]
+      : tab === "saved"
+        ? ["", MAX_DAY]
+        : [today, sundayOf(today)];
   const found = new Set(
     [...content.featured, ...content.sections.flatMap((s) => s.events)].flatMap((e) => [...eventSectors(e, from, to)]),
   );
   return SECTORS.filter((sector) => found.has(sector));
 }
 
-/** `time` is now in Paris ("HH:MM"): what is already over today is left out. `savedIds`: ids saved in "Mes sorties". */
+export interface TabOptions {
+  /** Ids saved in "Mes sorties". */
+  savedIds?: ReadonlySet<string>;
+  /** "À venir" only: the day picked in its strip (see `dayStrip`), shown instead of the weeks. */
+  day?: string | null;
+}
+
+/** `time` is now in Paris ("HH:MM"): what is already over today is left out. */
 export function buildTab(
   events: Event[],
   tab: Tab,
   filters: Filters,
   today: string,
   time = "",
-  savedIds: ReadonlySet<string> = new Set(),
+  { savedIds = new Set(), day = null }: TabOptions = {},
 ): TabContent {
   if (tab === "saved") {
     const list = savedEvents(events, savedIds, filters, today, time);
@@ -376,6 +390,12 @@ export function buildTab(
       (e) => hasTodayStatus(e, today) && sessionsOn(e, today).length > 0,
     );
     return withOverflow(list, today, [], "Toutes les expositions et événements en cours");
+  }
+
+  if (tab === "upcoming" && day) {
+    // Aujourd'hui's rules for that day; what is over is still judged at `today` and `time`.
+    const list = withHeroFirst(listedOn(visible, day).sort(byDate(day)));
+    return withOverflow(list, day, [], "Aussi ce jour-là");
   }
 
   if (tab === "upcoming") {
@@ -413,6 +433,31 @@ export function buildTab(
 
 /** Section of Aujourd'hui and Week-end listing the other days of the week. */
 const REST_OF_WEEK = "week";
+
+/** What the day view of `day` lists among `visible` events: the rules of Aujourd'hui. */
+const listedOn = (visible: Event[], day: string) => visible.filter((e) => listedIn(e, day, day));
+
+export interface StripDay {
+  day: string;
+  /** Events its day view lists with the filters: 0 dims the day. */
+  count: number;
+}
+
+/** The days "À venir" lets the visitor pick: tomorrow (today has its tab) to `windowEnd`, the window's last day. */
+export function dayStrip(events: Event[], filters: Filters, today: string, time: string, windowEnd: string): StripDay[] {
+  const visible = visibleEvents(events, filters, today, time);
+  const days: StripDay[] = [];
+  for (let day = addDays(today, 1); day <= windowEnd; day = addDays(day, 1)) {
+    days.push({ day, count: listedOn(visible, day).length });
+  }
+  return days;
+}
+
+/** Where to go from an empty `day`: the nearest strip days before and after it that list something. */
+export function nearestDays(strip: StripDay[], day: string): { before: StripDay | null; after: StripDay | null } {
+  const listing = strip.filter((d) => d.count > 0);
+  return { before: listing.findLast((d) => d.day < day) ?? null, after: listing.find((d) => d.day > day) ?? null };
+}
 
 function withOverflow(list: Event[], from: string, sections: Section[], overflowTitle: string): TabContent {
   const overflow = list.slice(FEATURED_COUNT);
@@ -514,6 +559,12 @@ const sameYear = (a: string, b: string) => a.slice(0, 4) === b.slice(0, 4);
 /** "12 déc." or "12 déc. 2027". */
 export function formatShortDate(day: string, today: string): string {
   return (sameYear(day, today) ? SHORT_DATE : SHORT_DATE_YEAR).format(toDate(day));
+}
+
+/** "dimanche 20 décembre" or "samedi 2 janvier 2027". */
+export function formatDayLong(day: string, today: string): string {
+  const label = LONG_DATE.format(toDate(day));
+  return sameYear(day, today) ? label : `${label} ${day.slice(0, 4)}`;
 }
 
 /** "mer. 16 déc." or "sam. 2 janv. 2027". */

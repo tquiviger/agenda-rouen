@@ -145,7 +145,7 @@ export default function Magazine({ events, buildDay }: Props) {
   const { nearMe, toggle: toggleNearMe } = useNearMe();
   const origin = nearMe.status === "on" ? nearMe.origin : undefined;
   const content = useMemo(() => {
-    const built = buildTab(events, tab, filters, today, time, listedIds);
+    const built = buildTab(events, tab, filters, today, time, { savedIds: listedIds });
     return origin ? sortByDistance(built, tab, origin) : built;
   }, [events, tab, filters, today, time, listedIds, origin]);
   const showMap = view === "map";
@@ -153,11 +153,11 @@ export default function Magazine({ events, buildDay }: Props) {
   const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
-    const all = buildTab(events, tab, { ...filters, category: null }, today, time, listedIds);
+    const all = buildTab(events, tab, { ...filters, category: null }, today, time, { savedIds: listedIds });
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
   }, [events, tab, filters, today, time, listedIds]);
   const presentSectors = useMemo(
-    () => new Set(tabSectors(events, tab, { category, query: deferredQuery, free, sector: null }, today, time, listedIds)),
+    () => new Set(tabSectors(events, tab, { category, query: deferredQuery, free, sector: null }, today, time, { savedIds: listedIds })),
     [events, tab, category, deferredQuery, free, today, time, listedIds],
   );
 
