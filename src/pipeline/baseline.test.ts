@@ -28,6 +28,15 @@ describe("productionBaseline", () => {
     expect(baseline?.hooks).toEqual(new Map([["a", { hook: "Du jazz manouche au Hangar.", key: "1234abcd" }]]));
   });
 
+  it("keeps the hooks when the counts are unusable, skipping only the guard", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const events = [{ id: "a", hook: "Du jazz manouche au Hangar.", hook_key: "1234abcd" }];
+    const baseline = await productionBaseline(EVENTS_URL, fakeFetch(json({ sources: {}, events })))();
+    expect(baseline).toEqual({ sources: null, hooks: new Map([["a", { hook: "Du jazz manouche au Hangar.", key: "1234abcd" }]]) });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("source volume guard skipped"));
+    warn.mockRestore();
+  });
+
   it("returns no hooks when the production file has no events array", async () => {
     const fetchImpl = fakeFetch(json({ sources: { jds: 216 } }));
     expect((await productionBaseline(EVENTS_URL, fetchImpl)())?.hooks).toEqual(new Map());
@@ -37,12 +46,20 @@ describe("productionBaseline", () => {
     ["an HTTP error", fakeFetch(json({}, 404))],
     ["a network error", fakeFetch(async () => Promise.reject(new TypeError("fetch failed")))],
     ["a body that is not JSON", fakeFetch(async () => new Response("<html>"))],
-    ["a file without sources", fakeFetch(json({ events: [] }))],
-    ["a non-numeric count", fakeFetch(json({ sources: { jds: "216" } }))],
-    ["an empty sources object", fakeFetch(json({ sources: {} }))],
   ])("returns null and warns on %s", async (_, fetchImpl) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(await productionBaseline(EVENTS_URL, fetchImpl)()).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("source volume guard skipped"));
+    warn.mockRestore();
+  });
+
+  it.each([
+    ["a file without sources", fakeFetch(json({ events: [] }))],
+    ["a non-numeric count", fakeFetch(json({ sources: { jds: "216" } }))],
+    ["an empty sources object", fakeFetch(json({ sources: {} }))],
+  ])("returns no counts and warns on %s", async (_, fetchImpl) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect((await productionBaseline(EVENTS_URL, fetchImpl)())?.sources).toBeNull();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("source volume guard skipped"));
     warn.mockRestore();
   });

@@ -3,7 +3,7 @@ import { categorize, type Classifier } from "./classify";
 import { parisToday } from "../lib/dates";
 import { addressesToGeocode, MAX_FAILED_GEOCODING_PERCENT, withGeocodedPlaces, type Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
-import { withHooks } from "./hooks";
+import { withHooks, type HookWriter } from "./hooks";
 import { mergeEvents } from "./merge";
 import type { BaselineFetcher, MergedEvent, RawEvent, Source } from "./types";
 
@@ -36,7 +36,7 @@ export interface PipelineOptions {
   /** Gives places without position (JDS) one from their address; by default none is geocoded. */
   geocode?: Geocoder;
   /** Writes the hooks of featured events (see withHooks); without it, only production's are reused. */
-  hookWriter?: Classifier | null;
+  hookWriter?: HookWriter | null;
 }
 
 export interface PipelineResult {
@@ -45,7 +45,7 @@ export interface PipelineResult {
 }
 
 /**
- * Scrape, classify, merge, geocode and copy images. Throws PipelineError if any enabled source fails or yields
+ * Scrape, classify, merge, geocode, copy images and write hooks. Throws PipelineError if any enabled source fails or yields
  * nothing, drops by more than MAX_SOURCE_DROP_PERCENT since production, if most images cannot be copied, or if
  * the geocoding service fails on more than MAX_FAILED_GEOCODING_PERCENT of the addresses. Hooks never fail it.
  */
@@ -85,7 +85,7 @@ export async function runPipeline(
       raw.push(...result.value);
     }
   });
-  const drops = previous ? sourceDrops(previous.sources, counts) : [];
+  const drops = previous?.sources ? sourceDrops(previous.sources, counts) : [];
   if (allowSourceDrop) {
     if (drops.length) console.warn("ALLOW_SOURCE_DROP set, publishing despite:", drops);
   } else {

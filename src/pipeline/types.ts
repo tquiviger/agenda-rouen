@@ -34,7 +34,8 @@ export type MergedEvent = Omit<Event, "image_id"> & { image_url: string };
 
 /** What the build reuses or checks against from the deployment in production. */
 export interface Baseline {
-  sources: SourceCounts;
+  /** Null when production's counts are unusable: the volume guard is skipped. */
+  sources: SourceCounts | null;
   hooks: PublishedHooks;
 }
 

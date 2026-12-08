@@ -1,11 +1,11 @@
 import type { Event } from "./types";
 
-/** Limit of the editorial hook on featured cards (issue #13), for the model and for the fallback. */
+/** Shared by the prompt, the validation of its answers and the fallback. */
 export const HOOK_MAX_WORDS = 15;
 
-const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+export const squash = (text: string): string => text.replace(/\s+/g, " ").trim();
 /** Case, accents and punctuation ignored. */
-export const comparable = (text: string) =>
+export const comparable = (text: string): string =>
   squash(text.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ")).toLowerCase();
 
 /**

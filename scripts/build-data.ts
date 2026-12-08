@@ -27,7 +27,7 @@ async function main(): Promise<void> {
     throw new Error("GEMINI_API_KEY is required on Vercel");
   }
   if (!geminiKey) {
-    console.warn("GEMINI_API_KEY not set: events without a known category are classified as 'autre'");
+    console.warn("GEMINI_API_KEY not set: events without a known category are classified as 'autre', only published hooks are kept");
   }
 
   const sources = [...openAgendaSources(), jdsSource];

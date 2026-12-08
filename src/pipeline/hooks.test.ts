@@ -75,6 +75,19 @@ describe("withHooks", () => {
     expect(hookOf(result, sport.id)).toBeTruthy();
   });
 
+  it("covers events that move into the carousel once earlier ones are over, and under the free filter", async () => {
+    const early = Array.from({ length: FEATURED_COUNT }, () => event({ time: "10:00" }));
+    const evening = event({ time: "20:30", title: "Zz soirée" });
+    const priced = Array.from({ length: FEATURED_COUNT }, () => event({ date_start: "2026-12-10", free: false }));
+    const free = event({ date_start: "2026-12-10", free: true, title: "Zz gratuit" });
+    const { write } = fakeWriter();
+
+    const result = await withHooks([...early, evening, ...priced, free], write, new Map(), TODAY);
+
+    expect(hookOf(result, evening.id)).toBeTruthy();
+    expect(hookOf(result, free.id)).toBeTruthy();
+  });
+
   it("reuses a published hook when the description is unchanged, without calling the model", async () => {
     const e = event();
     const published: PublishedHooks = new Map([[e.id, { hook: "Jazz manouche au Hangar 23.", key: descriptionKey(DESCRIPTION) }]]);
@@ -175,6 +188,8 @@ describe("validHook", () => {
     ["an emoji", "Du jazz manouche au Hangar 🎷"],
     ["a copy of the title", "Paul Martin trio."],
     ["multiline", "Du jazz.\nAu Hangar."],
+    ["two sentences", "Du jazz manouche. Au Hangar 23."],
+    ["an em dash", "Du jazz manouche — au Hangar 23."],
   ])("rejects %s", (_, text) => {
     expect(validHook(text, title)).toBeNull();
   });

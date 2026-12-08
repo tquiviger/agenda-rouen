@@ -33,7 +33,8 @@ const MAX_PARSE_RETRIES = 1;
 
 /**
  * Items are sent as {"0": item, ...} and answers read back by index, so rewritten keys cannot cause misses.
- * `retry: false` makes a single request: for optional work, which must not spend the daily quota on retries.
+ * `retry: false` makes a single request, retrying neither errors nor unparsable output: for optional work,
+ * which must not spend the daily quota on retries.
  */
 export function geminiClassifier(
   apiKey: string,
