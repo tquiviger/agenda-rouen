@@ -164,6 +164,16 @@ describe("parseOpenAgendaEvent on a real API page", () => {
     ]);
   });
 
+  it("keeps the agenda's category label as a hint for classification, never as raw category", () => {
+    expect(events.map((e) => [e?.category_hint, e?.raw_category])).toEqual([
+      ["Stage - Atelier - Jeu", ""],
+      ["Exposition", ""],
+      ["Exposition", ""],
+      ["Exposition", ""],
+      ["Spectacle", ""],
+    ]);
+  });
+
   it("cuts a long description of more than 500 characters at a line or sentence end past 400, else at a word", () => {
     const sorcellerie = events.find((e) => e?.title === "Sorcellerie")!;
     expect(sorcellerie.description).toBe(
@@ -208,6 +218,10 @@ describe("parseOpenAgendaEvent edge cases", () => {
       raw_category: "",
       sector: "rive-droite",
     });
+  });
+
+  it("gives no category hint when the agenda has no category field", () => {
+    expect(parseOpenAgendaEvent(base, "x", WINDOW)).not.toHaveProperty("category_hint");
   });
 
   it("does not repeat the postal code and city already in the address", () => {

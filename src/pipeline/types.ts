@@ -23,6 +23,11 @@ export interface RawEvent extends Located {
   source: string;
   /** Category as labeled by the source site, "" when the source has none. */
   raw_category: string;
+  /**
+   * The source's own category label for this event, too often wrong to classify by alone. The LLM gets it as a clue
+   * with the event. Never a `raw_category`: those are classified once for all their events.
+   */
+  category_hint?: string;
   sessions?: Session[];
   sessions_until?: string;
   continuous?: boolean;

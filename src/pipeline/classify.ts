@@ -66,7 +66,8 @@ Réponds en JSON strict : un objet avec les mêmes numéros comme clés et une c
 
 const EVENT_PROMPT = `Tu classes des événements culturels et sportifs à Rouen et ses environs.
 Catégories disponibles : ${CATEGORY_LIST}.
-Tu reçois un objet JSON dont les clés sont des numéros et les valeurs des événements : le titre, puis le lieu et le début de la description quand ils sont connus. Assigne à chacun la catégorie la plus pertinente.
+Tu reçois un objet JSON dont les clés sont des numéros et les valeurs des événements : le titre, puis le lieu, la catégorie de la source et le début de la description quand ils sont connus. Assigne à chacun la catégorie la plus pertinente.
+La catégorie de la source est un indice, parfois faux : des concerts y sont rangés en Spectacle.
 ${CATEGORY_HINTS}
 Réponds en JSON strict : un objet avec les mêmes numéros comme clés et une catégorie de la liste comme valeur.`;
 
@@ -129,7 +130,12 @@ function eventItem(e: RawEvent): string {
   const location = (e.id_basis?.location ?? e.location).trim();
   let description = [...squash(e.description)].slice(0, DESCRIPTION_CHARS).join("").trim();
   if (description.toLowerCase() === squash(e.title).toLowerCase()) description = "";
-  return [e.title, location && `lieu : ${location}`, description && `description : ${description}`]
+  return [
+    e.title,
+    location && `lieu : ${location}`,
+    e.category_hint && `catégorie de la source : ${e.category_hint}`,
+    description && `description : ${description}`,
+  ]
     .filter(Boolean)
     .join(" | ");
 }

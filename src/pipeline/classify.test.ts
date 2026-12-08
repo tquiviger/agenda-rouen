@@ -54,6 +54,17 @@ describe("categorize", () => {
     expect(item.length).toBe(prefix.length + 200);
   });
 
+  it("sends the source's category label as a hint, between the place and the description", async () => {
+    const classifier = vi.fn<Classifier>(async (_system, items) => items.map(() => "spectacles"));
+    const e = rawEvent({ title: "Sorcellerie", location: "Place Saint-Sever", description: "Un spectacle", category_hint: "Spectacle" });
+    const result = await categorize([e], classifier);
+    expect(classifier.mock.calls[0][1]).toEqual([
+      "Sorcellerie | lieu : Place Saint-Sever | catégorie de la source : Spectacle | description : Un spectacle",
+    ]);
+    expect(classifier.mock.calls[0][0]).toContain("catégorie de la source");
+    expect(result.get(e)).toBe("spectacles");
+  });
+
   it("sends the title alone when the description is empty or repeats it", async () => {
     const classifier = vi.fn<Classifier>(async (_system, items) => items.map(() => "musique"));
     const a = rawEvent({ title: "Soirée Jazz", description: " " });

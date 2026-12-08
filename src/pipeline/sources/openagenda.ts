@@ -27,6 +27,8 @@ export interface OaEvent {
   description?: Multilingual;
   /** Markdown, sent with `detailed=1`. */
   longDescription?: Multilingual;
+  /** The Métropole agenda's own field; its label comes with `includeLabels=1`. */
+  "categorie-devenement"?: { label?: Multilingual } | null;
   /** Free text on price and registration ("Gratuit, sur inscription"). */
   conditions?: Multilingual;
   firstTiming?: { begin?: string; end?: string } | null;
@@ -72,6 +74,7 @@ async function scrapeAgenda(name: string, uid: number, window: DateWindow): Prom
     url.searchParams.set("detailed", "1");
     url.searchParams.set("limit", String(PAGE_SIZE));
     url.searchParams.set("monolingual", "fr");
+    url.searchParams.set("includeLabels", "1");
     url.searchParams.set("timings[gte]", `${window.today}T00:00:00${parisOffset(window.today, "00:00")}`);
     url.searchParams.set("timings[lte]", `${lastDay}T23:59:59${parisOffset(lastDay, "23:59")}`);
     for (const value of after ?? []) url.searchParams.append("after[]", String(value));
@@ -106,6 +109,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
   const free = detectFree(fr(raw.conditions));
   const summary = fr(raw.description).trim();
   const description = descriptionFrom(summary, fr(raw.longDescription));
+  const categoryHint = fr(raw["categorie-devenement"]?.label).trim();
 
   return {
     title,
@@ -120,6 +124,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
     image_url: imageUrl,
     source,
     raw_category: "",
+    ...(categoryHint ? { category_hint: categoryHint } : {}),
     ...(free === null ? {} : { free }),
     ...positionAndSector(loc),
     ...sessionFields(raw.timings ?? [], { start: dateStart, end: dateEnd ?? dateStart }, window),
