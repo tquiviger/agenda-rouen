@@ -1,5 +1,6 @@
 import { isSpreadOut } from "./continuity";
 import { addDays, daysBetween } from "./dates";
+import { comparable, sentences, squash } from "./hook";
 import { isOverAt } from "./over";
 import { searchText } from "./text";
 import { SECTORS, type Category, type Event, type Place, type Sector, type Session } from "./types";
@@ -313,22 +314,78 @@ function listedIn(e: Event, from: string, to: string): boolean {
 
 /** Categories that make a weak cover (recurring classes, misc). */
 const LOW_KEY_CATEGORIES = new Set<Category>(["ateliers", "autre"]);
+/** Categories of a night out. */
+const LIVELY_CATEGORIES = new Set<Category>(["musique", "spectacles", "festival", "vie-nocturne"]);
+/** JDS descriptions stop at 200 characters; OpenAgenda's long ones go past this. */
+const LONG_DESCRIPTION_CHARS = 300;
+
+/**
+ * How much an event is worth featuring, shown under `day`; only comparisons between scores mean something. The number
+ * of sources is left out: it mostly flags library agendas.
+ */
+export function interestScore(e: Event, day: string): number {
+  let score = 0;
+  if (startOn(e, day) >= EVENING_START) score += 2;
+  if (LIVELY_CATEGORIES.has(e.category)) score += 2;
+  if (LOW_KEY_CATEGORIES.has(e.category)) score -= 2;
+  if (e.image_id) score += 2;
+  if (e.hook || e.description.length >= LONG_DESCRIPTION_CHARS) score += 1;
+  return score;
+}
 
 /** Sources flag these in the title ("COMPLET | Atelier…", "ANNULÉ - Concert…", "Reporté"), as whole words. */
 const UNAVAILABLE = /(^|[^\p{L}])(complet|annul[ée]e?|report[ée]e?)(?![\p{L}])/iu;
 
 /**
- * Moves the best cover candidate first: available, with an image and a headline category;
- * else available with an image. Otherwise the order is kept.
- * With `preferred`, a strong candidate passing it comes before any other.
+ * Individual help and drop-in services, on `comparable` text. Not "accompagnement" alone: guided visits and concerts
+ * use it.
  */
-export function withHeroFirst(list: Event[], preferred?: (e: Event) => boolean): Event[] {
-  const candidate = (e: Event) => !!e.image_id && !UNAVAILABLE.test(e.title);
-  const strong = (e: Event) => candidate(e) && !LOW_KEY_CATEGORIES.has(e.category);
-  const tiers = preferred ? [(e: Event) => preferred(e) && strong(e), strong, candidate] : [strong, candidate];
-  const pick = tiers.map((tier) => list.findIndex(tier)).find((i) => i >= 0) ?? -1;
-  if (pick <= 0) return list;
-  return [list[pick], ...list.slice(0, pick), ...list.slice(pick + 1)];
+const NOT_FEATURED = /\b(individuel(le)?s?|permanences?|rendez vous numeriques?|aux (devoirs|revisions)|ecrivains? publics?)\b/;
+
+/**
+ * Can be the hero or in the carousel; otherwise it is only listed. The title and the description's first sentence are
+ * read: further on, long descriptions mention a "permanence billetterie" or "places individuelles".
+ */
+export const isFeaturable = (e: Event): boolean =>
+  !NOT_FEATURED.test(comparable(`${e.title} ${sentences(squash(e.description))[0] ?? ""}`));
+
+/** What the hero can show: its own image (the category placeholder never counts), and available. */
+const isCover = (e: Event) => !!e.image_id && !UNAVAILABLE.test(e.title);
+
+interface Featuring {
+  /** The hero, then the carousel in list order. */
+  featured: Event[];
+  /** The others, in list order. */
+  rest: Event[];
+}
+
+/**
+ * Splits `list`, in display order from `from`, into its featured events and the rest. The hero is the best scored
+ * featurable cover, the earliest of equal scores; with `preferred`, a cover passing it, not in a low-key category,
+ * comes before any other. The
+ * carousel takes the next best scored featurable events. Without any cover, the best scored ones keep list order.
+ */
+function featuring(
+  list: Event[],
+  from: string,
+  { count = FEATURED_COUNT, preferred }: { count?: number; preferred?: (e: Event) => boolean } = {},
+): Featuring {
+  const ranked = list
+    .map((e, index) => ({ e, index, score: interestScore(e, effectiveDay(e, from)) }))
+    .filter(({ e }) => isFeaturable(e))
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+  // Tried in turn, the first one some event passes picks the hero.
+  const heroTiers = preferred
+    ? [(e: Event) => preferred(e) && isCover(e) && !LOW_KEY_CATEGORIES.has(e.category), isCover]
+    : [isCover];
+  const hero = heroTiers.map((tier) => ranked.find(({ e }) => tier(e))).find(Boolean);
+  const carousel = ranked
+    .filter((r) => r !== hero)
+    .slice(0, hero ? count - 1 : count)
+    .sort((a, b) => a.index - b.index);
+  const featured = [...(hero ? [hero] : []), ...carousel].map(({ e }) => e);
+  const picked = new Set(featured);
+  return { featured, rest: list.filter((e) => !picked.has(e)) };
 }
 
 /** Saved events ("Mes sorties") not over yet, by date. Ids missing from `events` are ignored. */
@@ -389,23 +446,21 @@ export function buildTab(
   const sunday = sundayOf(today);
 
   if (tab === "ongoing") {
-    const list = withHeroFirst(
-      visible.filter((e) => isOngoing(e, today)).sort(byEndDate),
-      (e) => hasTodayStatus(e, today) && sessionsOn(e, today).length > 0,
-    );
-    return withOverflow(list, today, [], "Toutes les expositions et événements en cours");
+    const list = visible.filter((e) => isOngoing(e, today)).sort(byEndDate);
+    return withOverflow(list, today, [], "Toutes les expositions et événements en cours", {
+      preferred: (e) => hasTodayStatus(e, today) && sessionsOn(e, today).length > 0,
+    });
   }
 
   if (tab === "upcoming" && day) {
     // Aujourd'hui's rules for that day; what is over is still judged at `today` and `time`.
-    const list = withHeroFirst(listedOn(visible, day).sort(byDate(day)));
-    return withOverflow(list, day, [], "Aussi ce jour-là");
+    return withOverflow(listedOn(visible, day).sort(byDate(day)), day, [], "Aussi ce jour-là");
   }
 
   if (tab === "upcoming") {
     const from = upcomingFrom(today);
     const list = upcomingEvents(events, filters, today, time);
-    const [first] = withHeroFirst(list);
+    const [first] = featuring(list, from, { count: 1 }).featured;
     const heroWeek = first && mondayOf(effectiveDay(first, from));
     const byWeek = new Map<string, Event[]>();
     for (const e of list) {
@@ -427,12 +482,11 @@ export function buildTab(
   }
 
   if (tab === "today" && evening) {
-    const list = withHeroFirst(eveningEvents(visible, today).sort(byDate(today)));
-    return withOverflow(list, today, [], "Aussi ce soir");
+    return withOverflow(eveningEvents(visible, today).sort(byDate(today)), today, [], "Aussi ce soir");
   }
 
   const { from, to } = tab === "today" ? { from: today, to: today } : weekendRange(today);
-  const list = withHeroFirst(visible.filter((e) => listedIn(e, from, to)).sort(byDate(from)));
+  const list = visible.filter((e) => listedIn(e, from, to)).sort(byDate(from));
   const inTab = new Set(list);
   const restOfWeek = visible.filter((e) => !inTab.has(e) && listedIn(e, today, sunday)).sort(byDate(today));
   const later = restOfWeek.length
@@ -450,6 +504,12 @@ export function buildTab(
   return withOverflow(list, from, later, tab === "today" ? "Aussi aujourd'hui" : "Aussi ce week-end", { byDay: from !== to });
 }
 
+/** "HH:MM" of an event's first session on `day`, else its time when single-day; "" when unknown. */
+function startOn(e: Event, day: string): string {
+  // As in `remaining`: a merged event's own time may differ from its session's.
+  return e.sessions?.find((s) => s.date === day)?.start ?? timeOn(e, day);
+}
+
 /** "HH:MM" from which a session counts as "Ce soir". */
 const EVENING_START = "18:00";
 
@@ -460,11 +520,7 @@ const EVENING_START = "18:00";
 function eveningEvents(visible: Event[], today: string): Event[] {
   return visible.flatMap((e) => {
     if (isContinuous(e) || !listedIn(e, today, today)) return [];
-    if (!hasSessionDays(e)) {
-      // As in `remaining`: a merged event's own time may differ from its session's.
-      const start = e.sessions?.find((s) => s.date === today)?.start ?? timeOn(e, today);
-      return start >= EVENING_START ? [e] : [];
-    }
+    if (!hasSessionDays(e)) return startOn(e, today) >= EVENING_START ? [e] : [];
     const sessions = e.sessions.filter((s) => s.date !== today || s.start >= EVENING_START);
     if (!sessions.some((s) => s.date === today)) return [];
     return [sessions.length === e.sessions.length ? e : { ...e, sessions }];
@@ -507,18 +563,19 @@ export function nearestDays(strip: StripDay[], day: string): { before: StripDay 
   return { before: listing.findLast((d) => d.day < day) ?? null, after: listing.find((d) => d.day > day) ?? null };
 }
 
+/** `list` in display order from `from`: its featured events (see `featuring`), the others in a section before `sections`. */
 function withOverflow(
   list: Event[],
   from: string,
   sections: Section[],
   overflowTitle: string,
-  { byDay = false }: { byDay?: boolean } = {},
+  { byDay = false, preferred }: { byDay?: boolean; preferred?: (e: Event) => boolean } = {},
 ): TabContent {
-  const overflow = list.slice(FEATURED_COUNT);
+  const { featured, rest } = featuring(list, from, { preferred });
   return {
-    featured: list.slice(0, FEATURED_COUNT),
+    featured,
     featuredFrom: from,
-    sections: overflow.length ? [{ id: "more", title: overflowTitle, events: overflow, from, byDay }, ...sections] : sections,
+    sections: rest.length ? [{ id: "more", title: overflowTitle, events: rest, from, byDay }, ...sections] : sections,
     total: list.length,
   };
 }
