@@ -71,11 +71,14 @@ interface OgImage {
 async function previewImage(event: Event): Promise<OgImage> {
   if (!event.image_id) return { url: "/opengraph-image", alt: siteImageAlt, ...siteImageSize, type: siteImageType };
   const url = imagePath(event.image_id, 1200, "webp");
+  // Next.js builds and serves from the project root, as og-art.tsx reads its fonts.
+  const file = path.join(process.cwd(), "public", url);
   try {
-    const { width, height } = await sharp(path.join("public", url)).metadata();
+    const { width, height } = await sharp(file).metadata();
     return { url, alt: event.title, width, height, type: "image/webp" };
-  } catch {
-    // Missing locally without public/img: the tags still name the file, without its size.
+  } catch (err) {
+    // The tags still name the file, without its size.
+    console.warn(`og:image size unknown for ${event.id}: cannot read ${file}`, err);
     return { url, alt: event.title, type: "image/webp" };
   }
 }

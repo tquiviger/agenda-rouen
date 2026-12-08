@@ -86,6 +86,30 @@ describe("eventStructuredData", () => {
     expect(first(e)).not.toHaveProperty("endDate");
   });
 
+  it("gives the day alone for a time out of range, rather than failing the build", () => {
+    expect(first(event({ time: "25:00" })).startDate).toBe("2026-12-12");
+    const e = event({ sessions: [{ date: "2026-12-12", start: "20:00", end: "12:60" }] });
+    expect(first(e)).toMatchObject({ startDate: "2026-12-12T20:00:00+01:00" });
+    expect(first(e)).not.toHaveProperty("endDate");
+  });
+
+  it("keeps a session that started the day before the build and ends on it", () => {
+    const e = event({
+      continuous: false,
+      sessions: [
+        { date: "2026-12-06", start: "22:00", end: "02:00" },
+        { date: "2026-12-07", start: "23:00", end: "04:00" },
+        { date: "2026-12-07", start: "20:00", end: "23:00", end_date: "2026-12-08" },
+        { date: "2026-12-12", start: "20:00", end: "" },
+      ],
+    });
+    expect(eventStructuredData(e, BUILD_DAY, ORIGIN).map((d) => d.startDate)).toEqual([
+      "2026-12-07T23:00:00+01:00",
+      "2026-12-07T20:00:00+01:00",
+      "2026-12-12T20:00:00+01:00",
+    ]);
+  });
+
   it("gives a one-day event without time its day", () => {
     expect(first(event({ time: "" }))).toMatchObject({ startDate: "2026-12-12", endDate: "2026-12-12" });
   });
@@ -197,6 +221,29 @@ describe("eventStructuredData", () => {
       postalCode: "76800",
     });
     expect(address("76037 Rouen Cedex 1")).toMatchObject({ postalCode: "76037", addressLocality: "Rouen" });
+  });
+
+  it("does not take a BP, CS or Cedex number after the commune for the postal code", () => {
+    const address = (text: string) => first(event({ address: text })).location.address;
+    expect(address("12 rue X, 76000 Rouen, BP 40123")).toEqual({
+      "@type": "PostalAddress",
+      streetAddress: "12 rue X",
+      postalCode: "76000",
+      addressLocality: "Rouen",
+      addressCountry: "FR",
+    });
+    expect(address("12 rue X, 76000 Rouen, CS 70012")).toMatchObject({ postalCode: "76000", streetAddress: "12 rue X" });
+    expect(address("12 rue X, 76037 Rouen Cedex 40123")).toMatchObject({ postalCode: "76037", addressLocality: "Rouen" });
+  });
+
+  it("reads the street after the commune when the address starts with the postal code", () => {
+    expect(first(event({ address: "76000 Rouen, 12 rue Jeanne d'Arc" })).location.address).toEqual({
+      "@type": "PostalAddress",
+      streetAddress: "12 rue Jeanne d'Arc",
+      postalCode: "76000",
+      addressLocality: "Rouen",
+      addressCountry: "FR",
+    });
   });
 
   it("keeps the street alone when organizers write the commune or another postal code in it", () => {
