@@ -42,8 +42,7 @@ export interface PlaceholderArt extends CategoryArt {
 
 /**
  * What an event without image shows instead: its category's pictogram and tint, with a gradient
- * direction drawn from its id so that two neighbours of one category differ. Pure, so server and
- * client render the same. It is not an image: cover choice keeps requiring `image_id`.
+ * direction drawn from its id so that two neighbours of one category differ.
  */
 export function placeholderArt(event: Pick<Event, "id" | "category">): PlaceholderArt {
   return { ...CATEGORY_ART[event.category], angle: hashAngle(event.id) };
