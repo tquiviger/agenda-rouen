@@ -12,6 +12,7 @@ import EventModal from "@/components/EventModal";
 import SearchBar from "@/components/SearchBar";
 import {
   buildTab,
+  dayGroups,
   dayOfWeek,
   dayStrip,
   eventAt,
@@ -172,7 +173,7 @@ export default function Magazine({ events, buildDay }: Props) {
   const contentOptions = useMemo(() => ({ savedIds: listedIds, day, evening }), [listedIds, day, evening]);
   const content = useMemo(() => {
     const built = buildTab(events, tab, filters, today, time, contentOptions);
-    return origin ? sortByDistance(built, tab, origin) : built;
+    return origin ? sortByDistance(built, origin) : built;
   }, [events, tab, filters, today, time, contentOptions, origin]);
   const showMap = view === "map";
   const mapData = useMemo(() => (showMap ? mapPoints(content, tab, today) : null), [showMap, content, tab, today]);
@@ -548,11 +549,18 @@ export default function Magazine({ events, buildDay }: Props) {
                 <h2 id={`section-${section.id}`} className="headline text-lg tracking-wider sm:text-xl">
                   {section.title}
                 </h2>
-                <ul className="grid lg:grid-cols-2 lg:gap-x-10">
-                  {section.events.map((event) => (
-                    <EventRow key={event.id} event={event} today={today} from={section.from} {...cardProps(event)} />
-                  ))}
-                </ul>
+                {dayGroups(section, today).map((group) => (
+                  <Fragment key={group.day ?? ""}>
+                    {group.day && (
+                      <h3 className="mt-5 border-b border-line pb-1.5 text-sm font-bold text-ink-2">{group.title}</h3>
+                    )}
+                    <ul className="grid lg:grid-cols-2 lg:gap-x-10">
+                      {group.events.map((event) => (
+                        <EventRow key={event.id} event={event} today={today} from={section.from} {...cardProps(event)} />
+                      ))}
+                    </ul>
+                  </Fragment>
+                ))}
               </section>
             ))}
 

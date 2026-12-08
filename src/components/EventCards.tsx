@@ -1,18 +1,6 @@
 import EventImage from "@/components/EventImage";
 import SaveButton from "@/components/SaveButton";
-import {
-  dayOfMonth,
-  dayOfWeek,
-  effectiveDay,
-  formatDistance,
-  formatKicker,
-  formatOngoing,
-  formatTimeAndMoreDates,
-  isOngoing,
-  placeOn,
-  rowDistance,
-  type Position,
-} from "@/lib/agenda";
+import { effectiveDay, formatDistance, formatKicker, placeOn, rowDistance, rowWhen, type Position } from "@/lib/agenda";
 import { cardHook } from "@/lib/hook";
 import type { Event } from "@/lib/types";
 
@@ -102,12 +90,11 @@ export function CarouselCard({ event, today, from, onOpen, saved, onToggleSave, 
   );
 }
 
-/** Compact row: date block, title and place, thumbnail. */
+/** Compact row: time (or end date) column, title and place, thumbnail. The day is in the section or its day heading. */
 export function EventRow({ event, today, from, onOpen, saved, onToggleSave, origin }: Props) {
   const day = effectiveDay(event, from);
-  const long = isOngoing(event, today);
-  const when = long ? formatOngoing(event, today) : formatTimeAndMoreDates(event, today, day);
-  const meta = [when, placeOn(event, day).location].filter(Boolean).join(" · ");
+  const { lead, main, status } = rowWhen(event, today, day);
+  const meta = [status, placeOn(event, day).location].filter(Boolean).join(" · ");
   const distance = distanceLabel(event, from, origin);
   return (
     <li className="cv-auto flex items-center gap-1 border-b border-line-soft">
@@ -116,13 +103,12 @@ export function EventRow({ event, today, from, onOpen, saved, onToggleSave, orig
         onClick={() => onOpen(event)}
         className="flex min-h-[4.5rem] min-w-0 flex-1 items-center gap-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-accent"
       >
-        <span className="flex w-12 shrink-0 flex-col items-center" aria-hidden={long}>
-          {!long && (
-            <>
-              <span className="headline text-[1.625rem] leading-none text-accent">{dayOfMonth(day)}</span>
-              <span className="text-[11px] font-bold uppercase text-ink-3">{dayOfWeek(day)}</span>
-            </>
-          )}
+        <span className="flex w-14 shrink-0 flex-col items-center text-center leading-tight">
+          {lead && <span className="text-[11px] text-ink-3">{lead}</span>}
+          {/* An end date with its year ("4 déc. 2027") wraps; "30 janv." still fits on one line. */}
+          <span className={`font-bold tabular-nums ${lead ? "text-[13px] text-ink-2" : "whitespace-nowrap text-accent"}`}>
+            {main}
+          </span>
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="line-clamp-2 font-bold leading-snug">{event.title}</span>
