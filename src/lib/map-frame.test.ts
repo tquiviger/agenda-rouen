@@ -74,9 +74,16 @@ describe("framedPositions", () => {
   });
 
   describe("près de moi", () => {
+    const TOULOUSE = { lat: 43.6, lng: 1.44 };
+
+    it("keeps the points in Hors métropole, the nearest to a visitor outside the Métropole", () => {
+      const points = [point(KALIF, "rive-droite"), point(YVETOT, "hors-metropole"), point(TOULOUSE, "metropole")];
+      expect(framedPositions(points, YVETOT)).toEqual([KALIF, YVETOT]);
+    });
+
     it("adds the visitor's position near Rouen, alone when there is no point", () => {
       const BIHOREL = { lat: 49.455, lng: 1.116 };
-      expect(framedPositions([point(KALIF, "rive-droite"), point(YVETOT, "hors-metropole")], BIHOREL)).toEqual([KALIF, BIHOREL]);
+      expect(framedPositions([point(KALIF, "rive-droite"), point(YVETOT, "hors-metropole")], BIHOREL)).toEqual([KALIF, YVETOT, BIHOREL]);
       expect(framedPositions([], BIHOREL)).toEqual([BIHOREL]);
     });
 

@@ -17,10 +17,14 @@ const placesAt = (e: Event, { lat, lng }: Position): Located[] =>
 const horsMetropole = (p: MapPoint) =>
   p.events.every(({ event }) => placesAt(event, p).every((place) => place.sector === "hors-metropole"));
 
-/** Positions the map view fits, the visitor's included. The points left out stay on the map, seen by zooming out. */
+/**
+ * Positions the map view fits, the visitor's included. The points left out stay on the map, seen by zooming out.
+ * "Près de moi" (a `user`) keeps Hors métropole points: the visitor may live there, the list then starts with them.
+ */
 export function framedPositions(points: MapPoint[], user?: Position): Position[] {
   const near = points.filter(inFrameArea);
-  const framed = [near.filter((p) => !horsMetropole(p)), near, points].find((list) => list.length) ?? [];
+  const choices = user ? [near, points] : [near.filter((p) => !horsMetropole(p)), near, points];
+  const framed = choices.find((list) => list.length) ?? [];
   return [
     ...framed.map(({ lat, lng }) => ({ lat, lng })),
     ...(user && distanceKm(user, ROUEN_CENTER) <= USER_FRAME_KM ? [user] : []),
