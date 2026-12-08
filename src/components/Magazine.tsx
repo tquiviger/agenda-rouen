@@ -278,13 +278,37 @@ export default function Magazine({ events, buildDay }: Props) {
   // Punctuation alone is no search, as for the lists (`searchText`).
   const searchTerm = searchText(deferredQuery) ? deferredQuery.trim() : "";
   const hasContent = content.featured.length > 0 || content.sections.length > 0;
+  // A string, so starring an event (a new `content`, same ids) does not count the tabs again.
+  const narrowedIds = useMemo(
+    () =>
+      day || evening ? [...content.featured, ...content.sections.flatMap((s) => s.events)].map((e) => e.id).join(" ") : null,
+    [content, day, evening],
+  );
   const elsewhere = useMemo(
-    () => (searchTerm ? otherTabMatches(events, tab, filters, today, time, contentOptions) : []),
-    [searchTerm, events, tab, filters, today, time, contentOptions],
+    () =>
+      searchTerm
+        ? otherTabMatches(events, tab, filters, today, time, narrowedIds === null ? null : new Set(narrowedIds.split(" ")))
+        : [],
+    [searchTerm, events, tab, filters, today, time, narrowedIds],
   );
   // The current tab is only cited when a picked day or Ce soir hides some of its matches: its link shows it whole.
   const matchLabel = (other: Exclude<Tab, "saved">) =>
     other !== tab ? TABS.find((t) => t.value === other)?.label : other === "today" ? "Toute la journée" : "Tout À venir";
+  const elsewhereLinks = elsewhere.length > 0 && (
+    <div className="flex flex-wrap items-center gap-2">
+      <p className="w-full text-ink-2">Ailleurs :</p>
+      {elsewhere.map(({ tab: other, count }) => (
+        <button
+          key={other}
+          type="button"
+          onClick={() => changeTab(other)}
+          className="h-11 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {matchLabel(other)} <span className="font-normal text-ink-3">({count})</span>
+        </button>
+      ))}
+    </div>
+  );
   const nearest = day && !hasContent ? nearestDays(strip, day) : null;
   const filtered = category !== null || free || evening || sector !== null || searchTerm !== "";
   const period = day ? `le ${formatDayLong(day, today)}` : evening ? "ce soir" : PERIOD_LABELS[tab];
@@ -406,24 +430,6 @@ export default function Magazine({ events, buildDay }: Props) {
           </p>
         )}
 
-        {hasContent && elsewhere.length > 0 && (
-          <p className={`${content.total > 0 ? "mt-1" : "mt-5"} flex flex-wrap items-center gap-x-2 text-sm text-ink-3`}>
-            Aussi :
-            {elsewhere.map(({ tab: other, count }, i) => (
-              <Fragment key={other}>
-                {i > 0 && <span aria-hidden>·</span>}
-                <button
-                  type="button"
-                  onClick={() => changeTab(other)}
-                  className="inline-flex min-h-11 items-center font-bold text-ink-2 underline decoration-line underline-offset-4 hover:decoration-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
-                >
-                  {matchLabel(other)} {count}
-                </button>
-              </Fragment>
-            ))}
-          </p>
-        )}
-
         {savedTab && allSaved.length > 0 && (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-3">
@@ -444,12 +450,31 @@ export default function Magazine({ events, buildDay }: Props) {
           <p className="mt-6 text-ink-2">{emptyLabel}.</p>
         )}
 
+        {hasContent && elsewhere.length > 0 && (
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-ink-3">
+            Aussi :
+            {elsewhere.map(({ tab: other, count }, i) => (
+              <Fragment key={other}>
+                {i > 0 && <span aria-hidden>·</span>}
+                <button
+                  type="button"
+                  onClick={() => changeTab(other)}
+                  className="inline-flex min-h-11 items-center font-bold text-ink-2 underline decoration-line underline-offset-4 hover:decoration-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  {matchLabel(other)} {count}
+                </button>
+              </Fragment>
+            ))}
+          </p>
+        )}
+
         {!hasContent && savedTab && allSaved.length === 0 && (
           <div className="flex flex-col items-start gap-3 py-14">
             <p className="headline max-w-md text-3xl">Aucune sortie gardée</p>
             <p className="max-w-md text-ink-2">
               Touchez l&apos;étoile d&apos;une sortie pour la retrouver ici et l&apos;ajouter à votre agenda.
             </p>
+            {elsewhereLinks}
           </div>
         )}
 
@@ -477,21 +502,7 @@ export default function Magazine({ events, buildDay }: Props) {
                 )}
               </div>
             )}
-            {elsewhere.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="w-full text-ink-2">Ailleurs :</p>
-                {elsewhere.map(({ tab: other, count }) => (
-                  <button
-                    key={other}
-                    type="button"
-                    onClick={() => changeTab(other)}
-                    className="h-11 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
-                  >
-                    {matchLabel(other)} <span className="font-normal text-ink-3">({count})</span>
-                  </button>
-                ))}
-              </div>
-            )}
+            {elsewhereLinks}
             {filtered && (
               <button
                 type="button"
