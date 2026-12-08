@@ -24,7 +24,8 @@ export default function EventImage({ event, sizes, className = "", priority = fa
   // An image that failed before hydration fired its error event before React listened.
   useEffect(() => {
     const img = imgRef.current;
-    if (img?.complete && img.naturalWidth === 0) setFailed(true);
+    // currentSrc stays empty while a lazy image has not started, which some engines report as complete.
+    if (img?.currentSrc && img.complete && img.naturalWidth === 0) setFailed(true);
   }, []);
   const id = event.image_id;
 

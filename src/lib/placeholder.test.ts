@@ -16,10 +16,8 @@ describe("placeholderArt", () => {
     expect(new Set(arts.map((art) => art.tint)).size).toBe(CATEGORIES.length);
   });
 
-  it("keeps the same gradient angle for the same id", () => {
-    expect(placeholderArt({ id: ID, category: "musique" }).angle).toBe(
-      placeholderArt({ id: ID, category: "musique" }).angle,
-    );
+  it("draws the gradient angle from the id alone, so server and client agree", () => {
+    expect(placeholderArt({ id: ID, category: "musique" }).angle).toBe(115);
   });
 
   it("does not let the category change the angle", () => {
