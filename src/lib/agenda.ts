@@ -745,8 +745,9 @@ export function formatWhen(e: Event, today: string): string {
 
 /**
  * Where else `filters` find events, with their count: each period tab as a visitor lands on it (whole, without a picked
- * day or Ce soir), in tab order. The current tab is cited too when `options` hide some of its matches. Counts are not
- * deduplicated across tabs that overlap.
+ * day or Ce soir), in tab order. Counts are not deduplicated across tabs that overlap. `shown`, the ids a narrowed
+ * current view lists, cites the current tab too when it holds matches missing from them: a picked day is no part of
+ * whole À venir (the strip starts tomorrow, the weeks next Monday), so comparing counts would not do.
  */
 export function otherTabMatches(
   events: Event[],
@@ -754,10 +755,15 @@ export function otherTabMatches(
   filters: Filters,
   today: string,
   time = "",
-  options: TabOptions = {},
+  shown: ReadonlySet<string> | null = null,
 ): { tab: Exclude<Tab, "saved">; count: number }[] {
-  const shown = (t: Tab) => (t === tab ? buildTab(events, tab, filters, today, time, options).total : 0);
-  return TABS.map((t) => ({ tab: t.value, count: buildTab(events, t.value, filters, today, time).total })).filter(
-    (m) => m.count > shown(m.tab),
-  );
+  return TABS.flatMap((t) => {
+    if (t.value === tab && !shown) return [];
+    const content = buildTab(events, t.value, filters, today, time);
+    if (!content.total) return [];
+    // The rest of the week is not counted in Aujourd'hui (`total`), nor is it a match missing from Ce soir.
+    const own = [...content.featured, ...content.sections.filter((s) => s.id !== REST_OF_WEEK).flatMap((s) => s.events)];
+    if (t.value === tab && own.every((e) => shown?.has(e.id))) return [];
+    return [{ tab: t.value, count: content.total }];
+  });
 }
