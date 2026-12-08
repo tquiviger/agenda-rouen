@@ -42,6 +42,11 @@ describe("eventPath", () => {
     expect(eventPath(e)).toBe("/evenements/paris-comedy-club-les-humoristes-les-plus-droles-de-la-76728a147bd8651d");
   });
 
+  it("spells out œ and æ", () => {
+    const e = event({ id: "0f1e2d3c4b5a6978", title: "Cœur de pirate, ex æquo" });
+    expect(eventPath(e)).toBe("/evenements/coeur-de-pirate-ex-aequo-0f1e2d3c4b5a6978");
+  });
+
   it("is the id alone for a title without letters or digits", () => {
     expect(eventPath(event({ id: "0123456789abcdef", title: "!!! ?" }))).toBe("/evenements/0123456789abcdef");
   });

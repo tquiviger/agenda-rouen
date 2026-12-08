@@ -1,4 +1,4 @@
-import { normalizeText } from "../lib/agenda";
+import { normalizeText } from "../lib/text";
 
 const FREE = /\b(?:gratuit(?:e|s|es|ement)?|entree libre|acces libre|libre acces|non payant(?:e|s|es)?)\b/g;
 const PRICE = /(\d+(?:[.,]\d+)?)\s*(?:€|euros?\b)|€\s*(\d+(?:[.,]\d+)?)/g;

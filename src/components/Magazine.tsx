@@ -14,6 +14,7 @@ import {
   formatShortDate,
   limitSections,
   mapPoints,
+  otherTabMatches,
   savedEvents,
   sortByDistance,
   tabSectors,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/agenda";
 import { downloadIcs } from "@/lib/download";
 import { buildCalendar } from "@/lib/ics";
+import { searchText } from "@/lib/text";
 import { CATEGORIES, CATEGORY_LABELS, SECTOR_LABELS, SECTORS, type Category, type Event, type Sector } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { useNearMe } from "@/lib/use-near-me";
@@ -231,8 +233,13 @@ export default function Magazine({ events, buildDay }: Props) {
 
   const cardProps = (event: Event) => ({ onOpen: openEvent, saved: event.id in saved, onToggleSave: toggleSavedEvent, origin });
 
-  const searchTerm = deferredQuery.trim();
+  // Punctuation alone is no search, as for the lists (`searchText`).
+  const searchTerm = searchText(deferredQuery) ? deferredQuery.trim() : "";
   const hasContent = content.featured.length > 0 || content.sections.length > 0;
+  const elsewhere = useMemo(
+    () => (searchTerm && !hasContent && !savedTab ? otherTabMatches(events, tab, filters, today, time) : []),
+    [searchTerm, hasContent, savedTab, events, tab, filters, today, time],
+  );
   const filtered = category !== null || free || sector !== null || searchTerm !== "";
   const emptyLabel = `Rien ${free ? "de gratuit " : ""}${sector ? `${SECTOR_PHRASES[sector]} ` : ""}${PERIOD_LABELS[tab]}${
     searchTerm ? ` pour « ${searchTerm} »` : category ? ` en ${CATEGORY_LABELS[category]}` : ""
@@ -368,6 +375,21 @@ export default function Magazine({ events, buildDay }: Props) {
         {!hasContent && (!savedTab || allSaved.length > 0) && (
           <div className="flex flex-col items-start gap-4 py-14">
             <p className="headline max-w-md text-3xl">{emptyLabel}</p>
+            {elsewhere.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="w-full text-ink-2">Dans les autres onglets :</p>
+                {elsewhere.map(({ tab: other, count }) => (
+                  <button
+                    key={other}
+                    type="button"
+                    onClick={() => changeTab(other)}
+                    className="h-11 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
+                  >
+                    {TABS.find((t) => t.value === other)?.label} <span className="font-normal text-ink-3">({count})</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {filtered && (
               <button
                 type="button"

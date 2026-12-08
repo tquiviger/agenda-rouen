@@ -1,6 +1,7 @@
 import { isSpreadOut } from "./continuity";
 import { addDays, daysBetween } from "./dates";
 import { isOverAt } from "./over";
+import { searchText } from "./text";
 import { SECTORS, type Category, type Event, type Place, type Sector, type Session } from "./types";
 
 /** Hero + carousel; the rest of a tab goes to a list section. */
@@ -83,11 +84,6 @@ const hasTodayStatus = (e: Event, today: string): e is WithSessionDays =>
 /** Continuous and already started: what the "En cours" tab lists. */
 export const isOngoing = (e: Event, today: string) => isContinuous(e) && e.date_start <= today;
 
-/** Lowercase, accents stripped: "Théâtre" matches "theatre". */
-export function normalizeText(text: string): string {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
-}
-
 /** What is left of an event at `time` on `today`, null once over. Without `time` (the prerendered page), nothing is over. */
 function remaining(e: Event, today: string, time: string): Event | null {
   if (!time) return e;
@@ -148,10 +144,31 @@ function eventSectors(e: Event, from: string, to: string): Set<Sector | undefine
   return new Set([e.sector, ...(e.sessions ?? []).map((s) => sessionPlace(e, s).sector)]);
 }
 
-/** Punctuation counts as a space, so "saint maclou", the words of an event page path, finds "Saint-Maclou". */
-const searchText = (text: string) => normalizeText(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-
 const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? "") ?? []).join(" ");
+
+interface SearchParts {
+  head: string;
+  places: string;
+  tail: string;
+}
+
+// By event object of the build: normalized once, not on every keystroke.
+const searchParts = new WeakMap<Event, SearchParts>();
+
+/** `shown` is `original` trimmed of sessions (over, or in another sector): only its session places are read from it. */
+function matchesSearch(original: Event, shown: Event, query: string): boolean {
+  let parts = searchParts.get(original);
+  if (!parts) {
+    parts = {
+      head: searchText(`${original.title} ${original.location}`),
+      places: searchText(sessionPlaces(original)),
+      tail: searchText(original.description),
+    };
+    searchParts.set(original, parts);
+  }
+  const places = shown === original ? parts.places : searchText(sessionPlaces(shown));
+  return [parts.head, places, parts.tail].filter(Boolean).join(" ").includes(query);
+}
 
 /**
  * Not ended yet, and matching the sector, the category, the free filter and the search query. With `time` ("HH:MM",
@@ -161,14 +178,12 @@ export function visibleEvents(events: Event[], filters: Filters, today: string, 
   const query = searchText(filters.query);
   return events.flatMap((e) => {
     const notOver = remaining(e, today, time);
-    return (notOver && inSector(notOver, filters.sector)) ?? [];
-  }).filter(
-    (e) =>
-      endOf(e) >= today &&
-      (!filters.category || e.category === filters.category) &&
-      (!filters.free || e.free === true) &&
-      (!query || searchText(`${e.title} ${e.location} ${sessionPlaces(e)} ${e.description}`).includes(query)),
-  );
+    const shown = notOver && inSector(notOver, filters.sector);
+    if (!shown || endOf(shown) < today) return [];
+    if (filters.category && shown.category !== filters.category) return [];
+    if (filters.free && shown.free !== true) return [];
+    return !query || matchesSearch(e, shown, query) ? [shown] : [];
+  });
 }
 
 const overlaps = (e: Event, from: string, to: string) => e.date_start <= to && endOf(e) >= from;
@@ -639,4 +654,17 @@ export function formatWhen(e: Event, today: string): string {
   }
   if (e.date_start < today) return `Jusqu'au ${formatShortDate(end, today)}`;
   return `Du ${formatShortDate(e.date_start, today)} au ${formatShortDate(end, today)}`;
+}
+
+/** The other period tabs where `filters` find events, with their count: where to look when the current tab has none. */
+export function otherTabMatches(
+  events: Event[],
+  tab: Tab,
+  filters: Filters,
+  today: string,
+  time = "",
+): { tab: Exclude<Tab, "saved">; count: number }[] {
+  return TABS.filter((t) => t.value !== tab)
+    .map((t) => ({ tab: t.value, count: buildTab(events, t.value, filters, today, time).total }))
+    .filter((m) => m.count > 0);
 }

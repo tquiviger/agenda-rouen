@@ -15,7 +15,7 @@ import {
   limitSections,
   mapPoints,
   mondayOf,
-  normalizeText,
+  otherTabMatches,
   savedEvents,
   sortByDistance,
   placeOn,
@@ -30,6 +30,7 @@ import {
   type Filters,
   type Tab,
 } from "./agenda";
+import { eventPath, pathSearchWords } from "./event-page";
 import type { Event, Session } from "./types";
 
 // 2026-12-09 is a Wednesday
@@ -106,6 +107,13 @@ describe("visibleEvents", () => {
       ],
     });
     expect(titles(visibleEvents([declics], { ...NO_FILTER, query: "amelie" }, TODAY))).toEqual(["Déclics"]);
+  });
+
+  it("finds a title with œ or æ from the words of its event page path", () => {
+    const heart = event({ id: "0f1e2d3c4b5a6978", title: "Cœur de pirate, ex æquo" });
+    const words = pathSearchWords(eventPath(heart)) ?? "";
+    expect(titles(visibleEvents([heart], { ...NO_FILTER, query: words }, TODAY))).toEqual([heart.title]);
+    expect(titles(visibleEvents([heart], { ...NO_FILTER, query: "cœur" }, TODAY))).toEqual([heart.title]);
   });
 
   it("searches across punctuation, as the words of an event page path give it", () => {
@@ -1040,10 +1048,6 @@ describe("formatting", () => {
   it("flags last days of long-running events", () => {
     expect(formatUntil(event({ date_start: "2026-11-01", date_end: "2026-12-11" }), TODAY)).toBe("Derniers jours");
   });
-
-  it("normalizes text for search", () => {
-    expect(normalizeText("  Église Saint-Ouen ")).toBe("eglise saint-ouen");
-  });
 });
 
 describe("près de moi", () => {
@@ -1146,5 +1150,19 @@ describe("isEventOver", () => {
 
   it("is never over during the day before hydration, without time", () => {
     expect(isEventOver(event({ time: "10:00" }), TODAY, "")).toBe(false);
+  });
+});
+
+describe("otherTabMatches", () => {
+  it("counts the other period tabs where the filters find something, in tab order", () => {
+    const expo = event({ title: "Expo Turner", date_start: "2026-11-01", date_end: "2027-01-31" });
+    const nextWeek = event({ title: "Turner, la conférence", date_start: "2026-12-15" });
+    const other = event({ title: "Concert" });
+    const filters = { ...NO_FILTER, query: "turner" };
+    expect(buildTab([expo, nextWeek, other], "today", filters, TODAY).total).toBe(0);
+    expect(otherTabMatches([expo, nextWeek, other], "today", filters, TODAY)).toEqual([
+      { tab: "upcoming", count: 1 },
+      { tab: "ongoing", count: 1 },
+    ]);
   });
 });
