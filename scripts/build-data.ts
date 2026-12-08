@@ -11,6 +11,7 @@ import { localImageCopier } from "../src/pipeline/images";
 import { runPipeline } from "../src/pipeline/run";
 import { jdsSource } from "../src/pipeline/sources/jds";
 import { openAgendaSources } from "../src/pipeline/sources/openagenda";
+import type { LabeledSource } from "../src/pipeline/types";
 import { DATA_FILE, PUBLIC_DATA_FILE } from "../src/lib/data";
 
 for (const file of [".env.local", ".env"]) {
@@ -30,7 +31,8 @@ async function main(): Promise<void> {
     console.warn("GEMINI_API_KEY not set: events without a known category are classified as 'autre', only published hooks are kept");
   }
 
-  const sources = [...openAgendaSources(), jdsSource];
+  // Typed so that a source cannot ship without its public label.
+  const sources: LabeledSource[] = [...openAgendaSources(), jdsSource];
   const model = process.env.GEMINI_MODEL || undefined;
   const classifier = geminiKey ? geminiClassifier(geminiKey, model) : null;
   const hookWriter = geminiKey ? geminiClassifier(geminiKey, model, { retry: false }) : null;

@@ -2,7 +2,7 @@ import * as cheerio from "cheerio";
 import { addDays, parseFrDate } from "../../lib/dates";
 import { detectFree } from "../free";
 import { discard, fetchWithRetry } from "../http";
-import type { DateWindow, RawEvent, Source } from "../types";
+import type { DateWindow, LabeledSource, RawEvent } from "../types";
 
 const BASE_DAY_URL = "https://www.jds.fr/rouen/agenda/agenda-du-jour";
 const CONCURRENCY = 5;
@@ -35,12 +35,12 @@ const FR_MONTHS = [
   "juillet", "aout", "septembre", "octobre", "novembre", "decembre",
 ];
 
-export function createJdsSource(fetchPage: FetchPage, options: JdsOptions = {}): Source {
+export function createJdsSource(fetchPage: FetchPage, options: JdsOptions = {}): LabeledSource {
   const details = { fetchPage: options.fetchDetailPage ?? fetchPage, budgetMs: options.detailBudgetMs ?? DETAIL_BUDGET_MS };
   return { name: "jds", enabled: true, scrape: (window) => scrapeJds(window, fetchPage, details) };
 }
 
-export const jdsSource: Source = createJdsSource((url) => fetchWithRetry(url), {
+export const jdsSource: LabeledSource = createJdsSource((url) => fetchWithRetry(url), {
   fetchDetailPage: (url) => fetchWithRetry(url, { retries: DETAIL_RETRIES, timeoutMs: DETAIL_TIMEOUT_MS }),
 });
 
