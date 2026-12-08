@@ -8,10 +8,18 @@ describe("markdownToText", () => {
     );
   });
 
+  it("drops images, which a page without third-party images cannot show", () => {
+    expect(markdownToText("![Affiche du spectacle](https://img.fr/a.jpg)\n\nUn spectacle.")).toBe("Un spectacle.");
+  });
+
   it("drops bold and heading marks, keeping their text", () => {
     expect(markdownToText("### **Impact : la biodiversité en questions**\n\nPlus d’1 million d’espèces sont en **danger d’extinction**.")).toBe(
       "Impact : la biodiversité en questions\n\nPlus d’1 million d’espèces sont en danger d’extinction.",
     );
+  });
+
+  it("drops bold marks written with underscores", () => {
+    expect(markdownToText("Un spectacle __interactif__, pour tous.")).toBe("Un spectacle interactif, pour tous.");
   });
 
   it("turns each list item into a line", () => {

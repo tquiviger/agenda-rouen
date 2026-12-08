@@ -8,10 +8,11 @@ const ENTITIES: Record<string, string> = { nbsp: "\u00a0", amp: "&", lt: "<", gt
 export function markdownToText(markdown: string): string {
   return markdown
     .replace(/\\([!-/:-@[-`{-~])/g, (_, c: string) => String.fromCharCode(ESCAPED_BASE + c.charCodeAt(0)))
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/^#{1,6}[ \t]+/gm, "")
     .replace(/^[ \t]*[-*+][ \t]+/gm, "")
-    .replace(/\*\*(\S(?:.*?\S)?)\*\*/g, "$1")
+    .replace(/(\*\*|__)(\S(?:.*?\S)?)\1/g, "$2")
     .replace(/(^|[^\p{L}\p{N}_])_(\S(?:.*?\S)?)_(?![\p{L}\p{N}_])/gmu, "$1$2")
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
