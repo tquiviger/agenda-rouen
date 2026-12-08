@@ -3,7 +3,7 @@ import { clockInstant, googleCalendarUrl } from "./google-calendar";
 import type { Event, Session } from "./types";
 
 // 11:00 in Paris.
-const NOW = { today: "2026-12-09", time: "11:00" };
+const NOW = new Date("2026-12-09T10:00:00Z");
 
 const base: Event = {
   id: "abc123",
@@ -89,7 +89,7 @@ describe("googleCalendarUrl", () => {
         { date: "2026-12-12", start: "15:00", end: "16:00" },
       ]);
       expect(params(e).p.get("dates")).toBe("20261209T103000/20261209T120000");
-      expect(params(e, { today: "2026-12-09", time: "12:00" }).p.get("dates")).toBe("20261212T150000/20261212T160000");
+      expect(params(e, new Date("2026-12-09T11:00:00Z")).p.get("dates")).toBe("20261212T150000/20261212T160000");
     });
 
     it("skips a session without an end started more than an hour ago", () => {
@@ -97,7 +97,7 @@ describe("googleCalendarUrl", () => {
         { date: "2026-12-09", start: "09:30", end: "" },
         { date: "2026-12-12", start: "20:30", end: "" },
       ]);
-      expect(params(e, { today: "2026-12-09", time: "10:30" }).p.get("dates")).toBe("20261209T093000/20261209T113000");
+      expect(params(e, new Date("2026-12-09T09:30:00Z")).p.get("dates")).toBe("20261209T093000/20261209T113000");
       expect(params(e).p.get("dates")).toBe("20261212T203000/20261212T223000");
     });
 
@@ -129,17 +129,29 @@ describe("googleCalendarUrl", () => {
     });
   });
 
-  it("counts nothing as over without a time (prerendered page)", () => {
-    const e: Event = { ...base, continuous: false, date_end: "2026-12-12", time: "", sessions: [
-      { date: "2026-12-09", start: "08:00", end: "09:00" },
-      { date: "2026-12-12", start: "15:00", end: "16:00" },
+  it("reads a summer session as not over at the real instant", () => {
+    const e: Event = { ...base, continuous: false, date_start: "2026-07-14", date_end: "2026-07-20", time: "", sessions: [
+      { date: "2026-07-14", start: "10:00", end: "11:00" },
+      { date: "2026-07-20", start: "10:00", end: "11:00" },
     ] };
-    expect(params(e, { today: "2026-12-09", time: "" }).p.get("dates")).toBe("20261209T080000/20261209T090000");
+    // 10:30 in Paris (UTC+2).
+    expect(params(e, new Date("2026-07-14T08:30:00Z")).p.get("dates")).toBe("20260714T100000/20260714T110000");
+    expect(params(e, new Date("2026-07-14T09:00:00Z")).p.get("dates")).toBe("20260720T100000/20260720T110000");
+  });
+
+  it("cuts a long description on characters, never inside an emoji", () => {
+    const details = params({ ...base, description: `${"a".repeat(299)}🎷 suite ${"mot ".repeat(100)}` }).p.get("details")!;
+    expect(details.split("\n\n")[0]).toBe(`${"a".repeat(299)}🎷…`);
+  });
+
+  it("escapes the description, which Google reads as HTML", () => {
+    const details = params({ ...base, description: "Rock & <b>blues</b>" }).p.get("details");
+    expect(details).toBe("Rock &amp; &lt;b&gt;blues&lt;/b&gt;\n\nhttps://example.com/e?a=1&b=2");
   });
 });
 
 describe("clockInstant", () => {
-  it("reads the useNow clock in Paris time, winter and summer", () => {
+  it("reads the useNow clock in Paris time, winter and summer, for the link rendered before any click", () => {
     expect(clockInstant({ today: "2026-12-09", time: "11:00" }).toISOString()).toBe("2026-12-09T10:00:00.000Z");
     expect(clockInstant({ today: "2026-07-14", time: "11:00" }).toISOString()).toBe("2026-07-14T09:00:00.000Z");
     expect(clockInstant({ today: "2026-12-09", time: "" }).toISOString()).toBe("2026-12-08T23:00:00.000Z");
