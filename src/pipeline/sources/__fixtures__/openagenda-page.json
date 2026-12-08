@@ -1,15 +1,11 @@
 {
- "total": 561,
- "sort": [
-  "0",
-  "000001796630400",
-  "1799420400000",
-  "76594127"
- ],
+ "total": 5,
+ "sort": null,
  "events": [
   {
    "title": "Puzzle participatif",
    "description": "Cela fait 3 ans que notre puzzle est assemblé en moins de 10 jours.",
+   "longDescription": "C’est le retour du puzzle participatif pop-culture&nbsp;!Cela fait 3 ans que notre puzzle est assemblé en moins de 10 jours.Même chose cette année&nbsp;?À vos pièces, feu, partez&nbsp;!!",
    "firstTiming": {
     "end": "2026-12-05T23:59:59.000+01:00",
     "id": "EVY6ZQ",
@@ -423,6 +419,7 @@
   {
    "title": "S'emparer du paysage",
    "description": "Automne Curieux",
+   "longDescription": "Chaque jour, nous traversons des paysages : des paysages quotidiens, personnels, partagés, aérés ou renfermés. Nous parcourons des lieux plus verts, plus gris, plus chaleureux que d’autres. Ces espaces dessinés peuvent être une route, une rue, un couloir, une maison, un immeuble, un jardin, un bord de mer, un bateau ou un magasin. Ces paysages multiples sont perçus différemment par chacun d’entre nous : certains les explorent à pied, d’autres à vélo, en voiture, en train, en avion ou même en fusée.  \nTout le programme d'Automne Curieux sur [https://www.automnecurieux.fr/](https://www.automnecurieux.fr/)",
    "firstTiming": {
     "end": "2026-11-02T17:00:00.000+01:00",
     "id": "K9PM8Z",
@@ -690,6 +687,7 @@
   {
    "title": "Installations lumineuses à l'Aître Saint-Maclou",
    "description": "Un Noël tropical et lumineux s’empare de l’Aître Saint-Maclou pour les fêtes",
+   "longDescription": "Cet hiver, laissez-vous surprendre par l’atmosphère féerique et tropicale qui s’installe à l’Aître Saint-Maclou pour les fêtes. Du 27 novembre 2026 au 12 janvier 2027, l’Aître Saint-Maclou se pare d’une mise en lumière poétique et dépaysante, imaginée par les artistes du collectif TILT.  \nÀ la tombée de la nuit, déambulez au milieu de huit structures végétales monumentales qui s’animent de couleurs changeantes : six grands bosquets de pampas et deux imposantes fleurs Lili.  \nUne parenthèse originale pour redécouvrir l’Aître Saint-Maclou sous un autre jour.",
    "firstTiming": {
     "end": "2026-11-27T19:00:00.000+01:00",
     "id": "NYE77R",
@@ -1013,6 +1011,7 @@
   {
    "title": "Ensemble nous sommes Monet, l’incroyable défi",
    "description": "Automne Curieux",
+   "longDescription": "En hommage à Monet, l’association Citémômes, connue jusqu’à New York pour son projet Tricote un sourire, réalise des interprétations monumentales de ses oeuvres… en tricot. Pour le centenaire de sa mort en 2026, elle s’est lancé un défi : 10 tableaux en un an ! Un projet collaboratif réunissant des personnes de tous horizons. Découvrez des oeuvres aux mille couleurs inspirées de ses voyages, de la Normandie à Venise en passant par Londres.  \nTout le programme d'Automne Curieux sur [https://www.automnecurieux.fr/](https://www.automnecurieux.fr/)",
    "firstTiming": {
     "end": "2026-11-06T16:00:00.000+01:00",
     "id": "XPQDJR",
@@ -1329,6 +1328,129 @@
      "end": "2027-01-08T16:00:00+01:00",
      "id": "D2R4TE",
      "begin": "2027-01-08T09:00:00+01:00"
+    }
+   ]
+  },
+  {
+   "title": "Sorcellerie",
+   "description": "Rouen Givrée",
+   "longDescription": "Sorcellerie est une quadrilogie de livres dont vous êtes le héros, publiée dans les années 80 et écrite par l’un des maîtres du genre, Steve Jackson. Guillaume Alix l’adapte en une série de quatre spectacles interactifs dans un univers entre Harry Potter et le Seigneur des Anneaux. Les spectateurs, munis d’une télécommande, votent et contrôlent un inventaire projeté sur scène et font évoluer l’histoire au gré de leurs décisions.  \nÉlève en première année d’école de sorcellerie, vous partez à la recherche d’une couronne magique volée et emportée par des hommes-oiseaux au fin fond du Kalkabad, un territoire peuplé de créatures plus maléfiques les unes que les autres.  \nIMPORTANT : Chaque épisode se suffit en lui-même et ne nécessite pas impérativement d’avoir vu les autres  \nÀ partir de 6 ans  \nNombre de places limité.  \nDurée du spectacle : 60 min\n\nProgramme complet des ateliers et spectacles au Refuge givré sur [https://rouen.fr/refuge-givre](https://rouen.fr/refuge-givre)",
+   "firstTiming": {
+    "end": "2026-12-09T10:30:00.000+01:00",
+    "id": "68AKC3",
+    "begin": "2026-12-09T09:30:00.000+01:00"
+   },
+   "lastTiming": {
+    "end": "2026-12-21T15:00:00.000+01:00",
+    "id": "PJ84RE",
+    "begin": "2026-12-21T14:00:00.000+01:00"
+   },
+   "location": {
+    "disqualifiedDuplicates": null,
+    "access": {},
+    "city": "Rouen",
+    "timezone": "Europe/Paris",
+    "postalCode": "76100",
+    "latitude": 49.430628,
+    "imageCredits": null,
+    "setUid": 93750042,
+    "uid": 48022318,
+    "createdAt": "2026-04-02T13:04:59.000Z",
+    "duplicateCandidates": null,
+    "countryCode": "FR",
+    "adminLevel5": "Centre Ville Rive Gauche",
+    "links": [],
+    "state": 1,
+    "extId": null,
+    "department": "Seine-Maritime",
+    "slug": "place-saint-sever_8227419",
+    "email": null,
+    "longitude": 1.085325,
+    "updatedAt": "2026-04-02T13:04:59.000Z",
+    "image": null,
+    "website": null,
+    "address": "Place Saint-Sever, 76100 Rouen",
+    "adminLevel3": "Métropole Rouen Normandie",
+    "agendaUid": null,
+    "adminLevel4": "Rouen",
+    "adminLevel1": "Normandie",
+    "adminLevel2": "Seine-Maritime",
+    "mergedIn": null,
+    "_agg": "eyJ1aWQiOjQ4MDIyMzE4LCJuYW1lIjoiUGxhY2UgU2FpbnQtU2V2ZXIifQ==",
+    "tags": null,
+    "deleted": false,
+    "insee": "76540",
+    "phone": null,
+    "district": "Centre Ville Rive Gauche",
+    "name": "Place Saint-Sever",
+    "region": "Normandie",
+    "extIds": null
+   },
+   "image": {
+    "filename": "12fbaa3666e84d03b4113f24c9ad44e8.base.image.jpg",
+    "size": {
+     "width": 700,
+     "height": 414
+    },
+    "variants": [
+     {
+      "filename": "12fbaa3666e84d03b4113f24c9ad44e8.full.image.jpg",
+      "size": {
+       "width": 1746,
+       "height": 1033
+      },
+      "type": "full"
+     },
+     {
+      "filename": "12fbaa3666e84d03b4113f24c9ad44e8.thumb.image.jpg",
+      "size": {
+       "width": 200,
+       "height": 200
+      },
+      "type": "thumbnail"
+     }
+    ],
+    "base": "https://img.openagenda.com/main/"
+   },
+   "registration": [],
+   "links": [
+    {
+     "link": "https://rouen.fr/refuge-givre"
+    }
+   ],
+   "canonicalUrl": "https://openagenda.com/rouen/events/65993981_sorcellerie-4096244",
+   "uid": 65993981,
+   "slug": "sorcellerie-4096244",
+   "timings": [
+    {
+     "end": "2026-12-09T10:30:00+01:00",
+     "id": "68AKC3",
+     "begin": "2026-12-09T09:30:00+01:00"
+    },
+    {
+     "end": "2026-12-09T12:30:00+01:00",
+     "id": "W4PCVY",
+     "begin": "2026-12-09T11:30:00+01:00"
+    },
+    {
+     "end": "2026-12-09T15:00:00+01:00",
+     "id": "BXR68M",
+     "begin": "2026-12-09T14:00:00+01:00"
+    },
+    {
+     "end": "2026-12-21T10:30:00+01:00",
+     "id": "SAN4Z3",
+     "begin": "2026-12-21T09:30:00+01:00"
+    },
+    {
+     "end": "2026-12-21T12:30:00+01:00",
+     "id": "12DMQX",
+     "begin": "2026-12-21T11:30:00+01:00"
+    },
+    {
+     "end": "2026-12-21T15:00:00+01:00",
+     "id": "PJ84RE",
+     "begin": "2026-12-21T14:00:00+01:00"
     }
    ]
   }

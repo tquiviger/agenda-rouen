@@ -131,6 +131,7 @@ describe("parseOpenAgendaEvent on a real API page", () => {
       "S'emparer du paysage",
       "Installations lumineuses à l'Aître Saint-Maclou",
       "Ensemble nous sommes Monet, l’incroyable défi",
+      "Sorcellerie",
     ]);
   });
 
@@ -151,6 +152,7 @@ describe("parseOpenAgendaEvent on a real API page", () => {
       ["Maison de l'Université", 49.45823, 1.0685, "metropole"],
       ["Aître Saint-Maclou", 49.43986, 1.09944, "rive-droite"],
       ["Porte 10 Espace d'exposition au CHU", 49.44057, 1.107, "rive-droite"],
+      ["Place Saint-Sever", 49.43063, 1.08533, "rive-gauche"],
     ]);
   });
 });
