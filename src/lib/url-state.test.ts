@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, urlSearch } from "./url-state";
+import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, shownTabAndDay, urlSearch } from "./url-state";
 
 // Wednesday 9 December; the window ends on 7 January.
 const DAYS = { today: "2026-12-09", windowEnd: "2027-01-07" };
@@ -114,5 +114,21 @@ describe("historyUpdate", () => {
     expect(historyUpdate("?jour=2026-12-20", { ...weeks, day: "2026-12-21" }, DAYS)).toEqual({ mode: "push", search: "?jour=2026-12-21" });
     expect(historyUpdate("?jour=2026-12-20", weeks, DAYS)).toEqual({ mode: "push", search: "?tab=upcoming" });
     expect(historyUpdate("?jour=2026-12-01", weeks, DAYS)).toEqual({ mode: "replace", search: "?tab=upcoming" });
+  });
+
+  it("reads a picked day as its link: past midnight it shows what the URL opens, replacing the entry", () => {
+    const shown = (day: string, today: string) => {
+      const bounds = { ...DAYS, today };
+      const state = { ...DEFAULT_URL_STATE, ...shownTabAndDay("upcoming", day, bounds) };
+      return { state, update: historyUpdate(`?jour=${day}`, state, bounds) };
+    };
+    expect(shown("2026-12-10", "2026-12-09")).toEqual({ state: { ...DEFAULT_URL_STATE, tab: "upcoming", day: "2026-12-10" }, update: null });
+    expect(shown("2026-12-10", "2026-12-10")).toEqual({ state: DEFAULT_URL_STATE, update: { mode: "replace", search: "" } });
+    expect(shown("2026-12-10", "2026-12-11")).toEqual({
+      state: { ...DEFAULT_URL_STATE, tab: "upcoming" },
+      update: { mode: "replace", search: "?tab=upcoming" },
+    });
+    expect(shownTabAndDay("weekend", "2026-12-10", DAYS)).toEqual({ tab: "weekend", day: null });
+    expect(shownTabAndDay("upcoming", null, DAYS)).toEqual({ tab: "upcoming", day: null });
   });
 });

@@ -15,7 +15,6 @@ import {
   dayStrip,
   eventAt,
   formatDayLong,
-  inStrip,
   formatShortDate,
   limitSections,
   mapPoints,
@@ -36,7 +35,7 @@ import { searchText } from "@/lib/text";
 import { CATEGORIES, CATEGORY_LABELS, SECTOR_LABELS, SECTORS, type Category, type Event, type Sector } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { useNearMe } from "@/lib/use-near-me";
-import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState, type View } from "@/lib/url-state";
+import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, shownTabAndDay, type UrlState, type View } from "@/lib/url-state";
 import { currentSavedIds, toggleSavedEvent, useSaved } from "@/lib/use-saved";
 
 const MAP_BOX = "mt-5 h-[calc(100dvh-16rem)] min-h-80 rounded-3xl border border-line bg-surface";
@@ -76,10 +75,10 @@ export default function Magazine({ events, buildDay }: Props) {
   const { today, time } = useNow(buildDay);
   const windowEnd = windowLastDay({ today: buildDay, days: WINDOW_DAYS });
   const bounds = useMemo(() => ({ today, windowEnd }), [today, windowEnd]);
-  const [tab, setTab] = useState<Tab>("today");
+  const [chosenTab, setTab] = useState<Tab>("today");
   const [pickedDay, setPickedDay] = useState<string | null>(null);
-  // A day picked tomorrow becomes today at midnight and leaves the strip: the weeks are shown again.
-  const day = tab === "upcoming" && pickedDay && inStrip(pickedDay, bounds) ? pickedDay : null;
+  // Past midnight a picked day may leave the strip: the page shows what its URL opens, which is replaced, not pushed.
+  const { tab, day } = shownTabAndDay(chosenTab, pickedDay, bounds);
   const [category, setCategory] = useState<Category | null>(null);
   const [free, setFree] = useState(false);
   const [sector, setSector] = useState<Sector | null>(null);

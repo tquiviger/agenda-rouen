@@ -39,6 +39,14 @@ function dayLink(jour: string, bounds?: StripBounds): { tab: Tab; day: string | 
   return { tab: "upcoming", day: bounds && inStrip(jour, bounds) ? jour : null };
 }
 
+/**
+ * What the page shows for its tab and the day picked in "À venir": the picked day is read as its `jour` link, so past
+ * midnight the page shows what reloading its URL would (tomorrow became today: Aujourd'hui).
+ */
+export function shownTabAndDay(tab: Tab, pickedDay: string | null, bounds: StripBounds): { tab: Tab; day: string | null } {
+  return tab === "upcoming" && pickedDay ? dayLink(pickedDay, bounds) : { tab, day: null };
+}
+
 /** Unknown or invalid params fall back to the default. Without `bounds`, no day can be opened. */
 export function parseUrlState(search: string, bounds?: StripBounds): UrlState {
   const params = new URLSearchParams(search);
