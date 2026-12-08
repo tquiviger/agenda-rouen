@@ -1,7 +1,7 @@
 import type { Event, EventsFile, SourceCounts } from "../lib/types";
 import { categorize, type Classifier } from "./classify";
 import { parisToday } from "../lib/dates";
-import { addressesToGeocode, MAX_FAILED_GEOCODING_PERCENT, withGeocodedPlaces, type Geocoder } from "./geocode";
+import { MAX_FAILED_GEOCODING_PERCENT, placesToGeocode, withGeocodedPlaces, type Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
 import { withHooks, type HookWriter } from "./hooks";
 import { mergeEvents } from "./merge";
@@ -133,21 +133,21 @@ function sourceDrops(previous: SourceCounts, counts: SourceCounts): string[] {
   });
 }
 
-const noGeocoding: Geocoder = async () => ({ places: new Map(), notFound: [], failures: [], total: 0 });
+const noGeocoding: Geocoder = async () => ({ places: new Map(), venues: new Map(), notFound: [], failures: [], total: 0 });
 
-/** Places without position are geocoded by address; those not found stay without position. */
+/** Places without position are geocoded by address, then venue name; those not found stay without position. */
 async function withPlaces(merged: MergedEvent[], geocode: Geocoder): Promise<MergedEvent[]> {
-  const addresses = addressesToGeocode(merged);
-  if (!addresses.length) return merged;
-  const { places, notFound, failures, total } = await geocode(addresses);
+  const toGeocode = placesToGeocode(merged);
+  if (!toGeocode.length) return merged;
+  const { places, venues, notFound, failures, total } = await geocode(toGeocode);
   if (failures.length * 100 > total * MAX_FAILED_GEOCODING_PERCENT) {
     throw new PipelineError([
-      `${failures.length}/${total} addresses could not be geocoded (limit ${MAX_FAILED_GEOCODING_PERCENT}%), first: ${failures[0]}`,
+      `${failures.length}/${total} geocoding lookups failed (addresses, venues by name; limit ${MAX_FAILED_GEOCODING_PERCENT}%), first: ${failures[0]}`,
     ]);
   }
   if (failures.length) console.warn(`Geocoding: ${failures.length} failed (left without position):`, failures);
   if (notFound.length) console.warn(`Geocoding: ${notFound.length} addresses not found (left without position):`, notFound);
-  return withGeocodedPlaces(merged, places);
+  return withGeocodedPlaces(merged, places, venues);
 }
 
 /** Events whose image could not be copied get "", so the UI shows its placeholder. */

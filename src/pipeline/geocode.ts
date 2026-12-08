@@ -15,18 +15,31 @@ export interface GeocodedPlace {
   postalCode: string;
 }
 
+/** A place to geocode: its venue name helps when its address has no street. */
+export interface PlaceToGeocode {
+  location: string;
+  address: string;
+}
+
+export const placeKey = ({ location, address }: PlaceToGeocode): string => `${location}\n${address}`;
+
 export interface GeocodeResult {
   /** Address, as passed → what it geocodes to, for each address found. */
   places: Map<string, GeocodedPlace>;
+  /** `placeKey` → the place, for each place without street that its venue name positioned. */
+  venues: Map<string, GeocodedPlace>;
   /** Addresses the service answered for, without a match good enough. */
   notFound: string[];
   /** "address: reason" for each address the service failed on (network, timeout, 429, 5xx), after retries. */
   failures: string[];
-  /** Distinct addresses (spellings that differ only by case, accents or punctuation count once): the base of the failure limit. */
+  /**
+   * Distinct lookups, the base of the failure limit: addresses (spellings that differ only by case, accents or
+   * punctuation count once), then venues looked up by name.
+   */
   total: number;
 }
 
-export type Geocoder = (addresses: string[]) => Promise<GeocodeResult>;
+export type Geocoder = (places: PlaceToGeocode[]) => Promise<GeocodeResult>;
 
 export interface GeocoderOptions {
   /** JSON file kept between builds. */
@@ -53,7 +66,7 @@ const GEOCODE_RETRIES = 2;
 const GEOCODE_BUDGET_MS = 60_000;
 
 /** Bumped when what an entry means changes, so older entries are asked again. */
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 
 /**
  * "76000 Rouen", "76 000 Rouen", "76037 Rouen Cedex 1", "Rouen": a town, maybe a postal code, no street. Also matches
@@ -69,57 +82,112 @@ type Feature = {
   properties?: { score?: number; type?: string; citycode?: string; postcode?: string; city?: string };
 };
 
+/** The points of interest index answers lists: names, and every postal code and commune the point touches. */
+type PoiFeature = {
+  geometry?: { coordinates?: [number, number] };
+  properties?: { score?: number; name?: string[]; toponym?: string; citycode?: string[] };
+};
+
+/** Enough to see two points of the same name apart, and to look past the duplicates the index holds. */
+const POI_LIMIT = 5;
+
 export function geoplateformeGeocoder({
   cacheFile,
   fetch = (url) => fetchWithRetry(url, { retries: GEOCODE_RETRIES, timeoutMs: GEOCODE_TIMEOUT_MS }),
   budgetMs = GEOCODE_BUDGET_MS,
 }: GeocoderOptions): Geocoder {
-  return async (addresses) => {
+  return async (queries) => {
     const started = Date.now();
     const deadline = started + budgetMs;
     const cache = await readCache(cacheFile);
+    const addresses = queries.map((q) => q.address);
     const keys = [...new Set(addresses.map(cacheKey))];
     const known = new Map<string, GeocodedPlace>();
+    const knownVenues = new Map<string, Position>();
     const notFoundKeys = new Set<string>();
     const refused: string[] = [];
-    const failedKeys = new Map<string, string>();
-    const overLimit = () => failedKeys.size * 100 > keys.length * MAX_FAILED_GEOCODING_PERCENT;
-    const toAsk = keys.filter((key) => {
-      const cached = cache[key];
-      if (cached) known.set(key, cached);
-      return !cached;
-    });
+    const failed = new Map<string, string>();
+    let total = keys.length;
+    const overLimit = () => failed.size * 100 > total * MAX_FAILED_GEOCODING_PERCENT;
     // One address per key: its first spelling.
     const spelling = new Map<string, string>(addresses.map((a): [string, string] => [cacheKey(a), a]).reverse());
 
-    let next = 0;
-    const worker = async () => {
-      while (next < toAsk.length) {
-        const key = toAsk[next++];
-        // The build fails past the limit anyway: no need to wait for the rest.
-        if (Date.now() >= deadline || overLimit()) {
-          failedKeys.set(key, overLimit() ? "not asked, the service is failing" : "time budget spent");
-          continue;
-        }
-        try {
-          const place = await geocode(spelling.get(key)!);
-          if (place) known.set(key, place);
-          else notFoundKeys.add(key);
-        } catch (err) {
-          if (err instanceof Refused) {
-            notFoundKeys.add(key);
-            refused.push(`${spelling.get(key)}: ${err.message}`);
-          } else {
-            failedKeys.set(key, err instanceof Error ? err.message : String(err));
+    /** Runs each lookup (true when found) under the budget and the failure limit. */
+    const runAll = async (lookups: { label: string; run: () => Promise<boolean> }[], onNotFound: (i: number) => void) => {
+      let next = 0;
+      const worker = async () => {
+        while (next < lookups.length) {
+          const i = next++;
+          const { label, run } = lookups[i];
+          // The build fails past the limit anyway: no need to wait for the rest.
+          if (Date.now() >= deadline || overLimit()) {
+            failed.set(label, overLimit() ? "not asked, the service is failing" : "time budget spent");
+            continue;
+          }
+          try {
+            if (!(await run())) onNotFound(i);
+          } catch (err) {
+            if (err instanceof Refused) {
+              onNotFound(i);
+              refused.push(`${label}: ${err.message}`);
+            } else {
+              failed.set(label, err instanceof Error ? err.message : String(err));
+            }
           }
         }
-      }
+      };
+      await Promise.all(Array.from({ length: CONCURRENCY }, worker));
     };
-    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+
+    const toAsk = keys.filter((key) => {
+      const cached = cache.places[key];
+      if (cached) known.set(key, cached);
+      return !cached;
+    });
+    await runAll(
+      toAsk.map((key) => ({
+        label: spelling.get(key)!,
+        run: async () => {
+          const place = await geocode(spelling.get(key)!);
+          if (place) known.set(key, place);
+          return !!place;
+        },
+      })),
+      (i) => notFoundKeys.add(toAsk[i]),
+    );
+
+    // Places whose address gave only the commune: their venue name may position them.
+    const venueKeys = new Map<string, { location: string; address: string; insee: string }>();
+    for (const { location, address } of queries) {
+      const commune = known.get(cacheKey(address));
+      if (!commune || commune.lat !== undefined || !(isStreet(location) || venueName(location, address))) continue;
+      venueKeys.set(venueKey(commune.insee, location), { location, address, insee: commune.insee });
+    }
+    const venuesToAsk = [...venueKeys.keys()].filter((key) => {
+      const cached = cache.venues[key];
+      if (cached) knownVenues.set(key, cached);
+      return !cached;
+    });
+    total += venueKeys.size;
+    let venuesNotFound = 0;
+    await runAll(
+      venuesToAsk.map((key) => {
+        const { location, address, insee } = venueKeys.get(key)!;
+        return {
+          label: `${location}, ${address} (by name)`,
+          run: async () => {
+            const position = await findVenue(location, address, insee);
+            if (position) knownVenues.set(key, position);
+            return !!position;
+          },
+        };
+      }),
+      () => venuesNotFound++,
+    );
 
     // Only this build's addresses: the cache does not grow day after day.
     try {
-      await writeCache(cacheFile, Object.fromEntries(known));
+      await writeCache(cacheFile, { places: Object.fromEntries(known), venues: Object.fromEntries(knownVenues) });
     } catch (err) {
       console.warn(`Geocoding: cache not written, every address is asked again next build (${String(err)})`);
     }
@@ -130,13 +198,21 @@ export function geoplateformeGeocoder({
       const place = known.get(cacheKey(a));
       if (place) places.set(a, place);
     }
+    const venues = new Map<string, GeocodedPlace>();
+    for (const query of queries) {
+      const commune = places.get(query.address);
+      const position = commune && knownVenues.get(venueKey(commune.insee, query.location));
+      if (position) venues.set(placeKey(query), { ...position, ...commune, ...position });
+    }
     const notFound = [...notFoundKeys].map((key) => spelling.get(key)!);
-    const failures = [...failedKeys].map(([key, reason]) => `${spelling.get(key)}: ${reason}`);
+    const failures = [...failed].map(([label, reason]) => `${label}: ${reason}`);
     console.log(
       `Geocoding: ${keys.length} addresses (${keys.length - toAsk.length} from cache, ${toAsk.length} asked), ` +
-        `${notFound.length} not found, ${failures.length} failed in ${Date.now() - started} ms`,
+        `${notFound.length} not found; ${venueKeys.size} venues without street (${venueKeys.size - venuesToAsk.length} ` +
+        `from cache, ${venuesToAsk.length} asked), ${venuesNotFound} not matched; ${failures.length} failed in ` +
+        `${Date.now() - started} ms`,
     );
-    return { places, notFound, failures, total: keys.length };
+    return { places, venues, notFound, failures, total };
   };
 
   async function geocode(address: string): Promise<GeocodedPlace | null> {
@@ -151,18 +227,93 @@ export function geoplateformeGeocoder({
   }
 
   async function search(address: string, type?: "municipality"): Promise<Feature | undefined> {
+    const body = await ask({ q: address, index: "address", limit: "1", ...(type ? { type } : {}) });
+    return (body.features as Feature[] | undefined)?.[0];
+  }
+
+  /**
+   * The point of interest named like the venue in its commune. Ambiguity means no position: no point of that name
+   * (the index answers its nearest guess), or several apart.
+   */
+  async function findVenue(location: string, address: string, insee: string): Promise<Position | null> {
+    if (isStreet(location)) {
+      const street = `${location}, ${address}`;
+      const place = toPlace(street, await search(street));
+      return place?.lat !== undefined && place.lng !== undefined && place.insee === insee
+        ? { lat: place.lat, lng: place.lng }
+        : null;
+    }
+    const body = await ask({ q: location, index: "poi", citycode: insee, limit: String(POI_LIMIT) });
+    const names = venueName(location, address)!;
+    const town = writtenTown(address);
+    const matches = ((body.features ?? []) as PoiFeature[]).flatMap((f) => {
+      const props = f.properties;
+      const coordinates = f.geometry?.coordinates;
+      if (!props || !coordinates || (props.score ?? 0) < MIN_SCORE || !props.citycode?.includes(insee)) return [];
+      const poiNames = [...(props.name ?? []), props.toponym ?? ""].map((n) => nameWords(n, town));
+      if (!poiNames.some((n) => n && names.includes(n))) return [];
+      const [lng, lat] = coordinates;
+      return [{ lat: roundCoordinate(lat), lng: roundCoordinate(lng) }];
+    });
+    const distinct = new Set(matches.map(({ lat, lng }) => `${lat},${lng}`));
+    return distinct.size === 1 ? matches[0] : null;
+  }
+
+  async function ask(params: Record<string, string>): Promise<{ features?: unknown[] }> {
     const url = new URL(SEARCH_URL);
-    url.searchParams.set("q", address);
-    url.searchParams.set("index", "address");
-    url.searchParams.set("limit", "1");
-    if (type) url.searchParams.set("type", type);
+    for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
     const res = await fetch(url.toString());
     if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new Refused(`HTTP ${res.status}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const body = (await res.json()) as { features?: Feature[] };
-    return body.features?.[0];
+    return (await res.json()) as { features?: unknown[] };
   }
 }
+
+type Position = { lat: number; lng: number };
+
+/** Words that do not tell two places apart ("Musée des Beaux-Arts" and "Musée Beaux Arts"). */
+const STOPWORDS = new Set(["le", "la", "les", "l", "de", "du", "des", "d", "a", "au", "aux", "et", "en", "sur"]);
+
+/** A venue's words without stopwords nor its commune's name ("Musée des Beaux-Arts de Rouen" → "musee beaux arts"). */
+function nameWords(name: string, town: string): string {
+  const padded = ` ${normalizeName(name)} `;
+  const withoutTown = town ? padded.replaceAll(` ${town} `, " ") : padded;
+  return withoutTown
+    .split(" ")
+    .filter((w) => w && !STOPWORDS.has(w))
+    .join(" ");
+}
+
+/** Kinds of places most communes have several of: a name made only of these may be another one of the commune. */
+const GENERIC_WORDS = new Set(
+  [
+    "salle", "salles", "fetes", "polyvalente", "communale", "municipale", "mediatheque", "bibliotheque", "eglise",
+    "chapelle", "mairie", "hotel", "ville", "ecole", "college", "lycee", "gymnase", "stade", "parc", "jardin", "place",
+    "parking", "gare", "marche", "halle", "espace", "centre", "culturel", "socioculturel", "maison", "foyer", "rural",
+    "theatre", "cinema", "musee", "auditorium", "conservatoire", "piscine", "cimetiere", "plage", "temple", "bourg",
+  ],
+);
+
+/**
+ * The names a venue goes by ("Château de Martainville / Musée des Traditions" is both), as `nameWords`; none when
+ * it names only its commune or a kind of place ("Salle des fêtes", "Médiathèque").
+ */
+function venueName(location: string, address: string): string[] | null {
+  const town = writtenTown(address);
+  const names = location
+    .split(/\s+[/–-]\s+|[,()]/)
+    .map((part) => nameWords(part, town))
+    .filter((words) => words.split(" ").some((w) => w && !GENERIC_WORDS.has(w)));
+  return names.length ? names : null;
+}
+
+/** "Quai Ferdinand de Lesseps", "25 Place de la Cathédrale": JDS writes some places as a street, the commune apart. */
+const isStreet = (location: string) =>
+  /^(\d+ (bis |ter )?)?(rue|place|quai|avenue|boulevard|chemin|route|cours|impasse|allee|square|sente|ruelle|esplanade|promenade|parvis) \S/.test(
+    normalizeName(location),
+  );
+
+const venueKey = (insee: string, location: string) => `${insee} ${normalizeName(location)}`;
 
 function toPlace(address: string, feature: Feature | undefined): GeocodedPlace | null {
   const props = feature?.properties;
@@ -201,23 +352,27 @@ const writtenTown = (address: string) => {
 
 const cacheKey = normalizeName;
 
-type Cache = Record<string, GeocodedPlace>;
+/** Answers kept: by address key, and by `venueKey` for venues positioned by name. */
+type Cache = { places: Record<string, GeocodedPlace>; venues: Record<string, Position> };
 
 /** A missing or unreadable cache is an empty one: everything is asked again. */
 async function readCache(file: string): Promise<Cache> {
   try {
-    const parsed = JSON.parse(await readFile(file, "utf8")) as { version?: number; places?: Cache };
-    return parsed.version === CACHE_VERSION && parsed.places ? parsed.places : {};
+    const parsed = JSON.parse(await readFile(file, "utf8")) as { version?: number } & Partial<Cache>;
+    if (parsed.version === CACHE_VERSION && parsed.places && parsed.venues) {
+      return { places: parsed.places, venues: parsed.venues };
+    }
   } catch {
-    return {};
+    // Unreadable: start empty.
   }
+  return { places: {}, venues: {} };
 }
 
 /** Renamed into place, so an interrupted build leaves the previous cache whole. */
-async function writeCache(file: string, places: Cache): Promise<void> {
+async function writeCache(file: string, cache: Cache): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
   const tmp = `${file}.${randomUUID()}.tmp`;
-  await writeFile(tmp, JSON.stringify({ version: CACHE_VERSION, places }));
+  await writeFile(tmp, JSON.stringify({ version: CACHE_VERSION, ...cache }));
   await rename(tmp, file);
 }
 
@@ -226,19 +381,30 @@ type Addressed = Located & { address?: string };
 
 const needsGeocoding = (place: Addressed) => place.lat === undefined && !!place.address?.trim();
 
-/** Addresses of the places without position: events' own, and those of sessions held elsewhere. */
-export function addressesToGeocode(events: MergedEvent[]): string[] {
-  const addresses = events.flatMap((e) => [
-    ...(needsGeocoding(e) ? [e.address] : []),
-    ...(e.sessions ?? []).filter((s) => s.location !== undefined && needsGeocoding(s)).map((s) => s.address!),
+/** The places without position: events' own, and those of sessions held elsewhere. */
+export function placesToGeocode(events: MergedEvent[]): PlaceToGeocode[] {
+  const places = events.flatMap((e) => [
+    ...(needsGeocoding(e) ? [{ location: e.location, address: e.address }] : []),
+    ...(e.sessions ?? [])
+      .filter((s) => s.location !== undefined && needsGeocoding(s))
+      .map((s) => ({ location: s.location!, address: s.address! })),
   ]);
-  return [...new Set(addresses)];
+  return [...new Map(places.map((p) => [placeKey(p), p])).values()];
 }
 
-/** Places without position get the geocoded one; a sector already known (OpenAgenda's commune) is kept. */
-export function withGeocodedPlaces(events: MergedEvent[], places: Map<string, GeocodedPlace>): MergedEvent[] {
-  const locate = <T extends Addressed>(place: T): T => {
-    const found = needsGeocoding(place) ? places.get(place.address!) : undefined;
+/**
+ * Places without position get the geocoded one, by venue name when their address gave only the commune; a sector
+ * already known (OpenAgenda's commune) is kept.
+ */
+export function withGeocodedPlaces(
+  events: MergedEvent[],
+  places: Map<string, GeocodedPlace>,
+  venues: Map<string, GeocodedPlace> = new Map(),
+): MergedEvent[] {
+  const locate = <T extends Addressed & { location?: string }>(place: T): T => {
+    if (!needsGeocoding(place)) return place;
+    const address = place.address!;
+    const found = venues.get(placeKey({ location: place.location ?? "", address })) ?? places.get(address);
     if (!found) return place;
     return { ...place, ...locatedFields({ lat: found.lat, lng: found.lng, sector: place.sector ?? sectorOf(found) }) };
   };
