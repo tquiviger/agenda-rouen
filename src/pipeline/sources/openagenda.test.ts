@@ -359,7 +359,7 @@ describe("parseOpenAgendaEvent booking (real events captured on 2026-12-08)", ()
         { url: "http://www.operaorchestrenormandierouen.fr/", phone: "02 35 98 74 78", email: "billetterie@oonr.fr" },
       ],
       ["Robinson Khoury", { url: "https://letincelle-rouen.fr/" }],
-      ["Rencontre avec l'artiste Juliette George", { phone: "0630576513" }],
+      ["Rencontre avec l'artiste Juliette George", { phone: "0600000000" }],
       ["Ateliers créatifs Noël", { email: "bibliotheque@laneuvillechantdoisel.fr" }],
     ]);
   });

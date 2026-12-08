@@ -10,7 +10,7 @@ describe("booking", () => {
   });
 
   it("keeps only what is valid", () => {
-    expect(booking({ url: ["javascript:alert(1)"], phone: ["0630576513"] })).toEqual({ phone: "0630576513" });
+    expect(booking({ url: ["javascript:alert(1)"], phone: ["0600000000"] })).toEqual({ phone: "0600000000" });
     expect(booking({ url: ["www.billet.fr"], email: ["bibliotheque@laneuvillechantdoisel.fr"] })).toEqual({
       email: "bibliotheque@laneuvillechantdoisel.fr",
     });
