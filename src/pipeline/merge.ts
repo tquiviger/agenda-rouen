@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Category, Located, Session } from "../lib/types";
+import { EVENT_ID_LENGTH, type Category, type Located, type Session } from "../lib/types";
 import { SOURCE_CATEGORY_OVERRIDES } from "./classify";
 import { locatedFields } from "./places";
 import type { MergedEvent, RawEvent } from "./types";
@@ -328,4 +328,4 @@ function eventId(e: RawEvent): string {
   return shortHash(`${normalize(e.title)}|${basis.end}|${normalize(basis.location)}`);
 }
 
-const shortHash = (raw: string) => createHash("sha256").update(raw).digest("hex").slice(0, 16);
+const shortHash = (raw: string) => createHash("sha256").update(raw).digest("hex").slice(0, EVENT_ID_LENGTH);

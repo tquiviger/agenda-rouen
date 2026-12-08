@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Category } from "../lib/types";
+import { EVENT_ID, type Category } from "../lib/types";
 import { mergeEvents } from "./merge";
 import { rawEvent } from "./test-helpers";
 import type { RawEvent } from "./types";
@@ -17,6 +17,12 @@ describe("mergeEvents", () => {
     expect(event.description).toBe("plus long");
     expect(event.urls).toEqual(["https://oa.fr/b", "https://jds.fr/a"]);
     expect(event.sources).toEqual(["openagenda_rouen", "jds"]);
+  });
+
+  it("gives ids in the format event page paths end with", () => {
+    const raw = rawEvent({ title: "Soirée jazz" });
+    const [event] = mergeEvents([raw], categorized([raw]));
+    expect(event.id).toMatch(EVENT_ID);
   });
 
   it("keeps events on different dates apart", () => {

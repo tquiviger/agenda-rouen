@@ -10,6 +10,10 @@ export type Category =
   | "vie-nocturne"
   | "autre";
 
+/** Event ids: the first hex characters of a SHA-256 (`shortHash` in src/pipeline/merge.ts). Event page paths end with one. */
+export const EVENT_ID_LENGTH = 16;
+export const EVENT_ID = new RegExp(`^[0-9a-f]{${EVENT_ID_LENGTH}}$`);
+
 /** Part of the territory a place is in (see GLOSSARY.md); the same values are used in the URL. */
 export type Sector = "rive-droite" | "rive-gauche" | "metropole" | "hors-metropole";
 
