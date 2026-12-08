@@ -58,6 +58,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Vercel Web Analytics (insights script and collection endpoint): never cached, never answered offline.
+  if (url.pathname.startsWith("/_vercel/")) {
+    return;
+  }
+
   // Next.js static assets (_next/static) → cache-first
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(request));
