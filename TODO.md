@@ -9,7 +9,6 @@
 ## Frontend
 
 - [ ] Filtres dans l'URL (`?cat=musique&date=weekend`) pour partager une recherche
-- [ ] Image Open Graph pour le partage du site
 
 ## Infra
 
