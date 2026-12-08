@@ -99,6 +99,8 @@ Sans `GEMINI_API_KEY` en local, les événements sans catégorie connue sont cla
 4. Onglet Analytics : activer Web Analytics (sans cookie). Sans cela, le script de mesure répond 404 et aucune visite n'est comptée.
 5. Déployer. Le cron défini dans `vercel.json` apparaît dans Settings > Cron Jobs, avec un bouton pour le lancer à la main.
 
+Vercel ne construit une preview que pour une branche qui a une pull request (`ignoreCommand` dans `vercel.json`, script `scripts/vercel-ignore-build.sh`) : chaque build appelle Gemini et compte dans la limite quotidienne de déploiements. Ouvrir la PR ne lance pas de build : pousser sur la branche après l'avoir ouverte, au besoin avec un commit vide.
+
 ## Structure
 
 ```
