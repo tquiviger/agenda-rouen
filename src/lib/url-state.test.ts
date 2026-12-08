@@ -153,5 +153,11 @@ describe("historyUpdate", () => {
       expect(newDay("2026-12-11")).toEqual({ tab: "upcoming", day: null, url: "?tab=upcoming", mode: "replace" });
       expect(newDay("2026-12-12")).toEqual({ tab: "upcoming", day: null, url: "?tab=upcoming", mode: null });
     });
+
+    it("leaves other tabs and the weeks alone", () => {
+      const past = { ...DAYS, today: "2026-12-11" };
+      expect(dayRollover("weekend", "2026-12-10", past)).toBeNull();
+      expect(dayRollover("upcoming", null, past)).toBeNull();
+    });
   });
 });
