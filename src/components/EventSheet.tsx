@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import EventImage from "@/components/EventImage";
 import { starClass } from "@/components/SaveButton";
 import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
+import { telHref } from "@/lib/booking";
 import { downloadIcs, slugify } from "@/lib/download";
 import { eventPath } from "@/lib/event-page";
 import { clockInstant, googleCalendarUrl } from "@/lib/google-calendar";
@@ -138,12 +139,12 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
             </DetailRow>
           )}
           {(priceLabel || phone || email) && (
-            <DetailRow icon={<Ticket className="size-[1.125rem]" aria-hidden />} label="Tarif">
+            <DetailRow icon={<Ticket className="size-[1.125rem]" aria-hidden />} label={priceLabel ? "Tarif" : "Réservation"}>
               {priceLabel && <span className="font-medium text-ink">{priceLabel}</span>}
               {(phone || email) && (
                 <span className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
                   {phone && (
-                    <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={CONTACT_CLASS}>
+                    <a href={telHref(phone)} className={CONTACT_CLASS}>
                       <Phone className="size-3.5 shrink-0" aria-hidden />
                       {phone}
                     </a>
@@ -175,11 +176,7 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
               href={mainUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={
-                bookingUrl
-                  ? "flex h-11 w-full items-center justify-center gap-2 rounded-full bg-surface-2 text-sm font-semibold text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                  : MAIN_BUTTON_CLASS
-              }
+              className={bookingUrl ? SECONDARY_BUTTON_CLASS : MAIN_BUTTON_CLASS}
             >
               Voir sur {hostname(mainUrl)}
               <ExternalLink className="size-4" aria-hidden />
@@ -248,6 +245,9 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
 
 const MAIN_BUTTON_CLASS =
   "flex h-13 w-full items-center justify-center gap-2 rounded-full bg-accent font-extrabold text-accent-ink transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+const SECONDARY_BUTTON_CLASS =
+  "flex h-11 w-full items-center justify-center gap-2 rounded-full bg-surface-2 text-sm font-semibold text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 const CONTACT_CLASS =
   "inline-flex items-center gap-1.5 underline underline-offset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
