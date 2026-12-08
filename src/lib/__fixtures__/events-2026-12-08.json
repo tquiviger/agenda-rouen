@@ -1,0 +1,2894 @@
+{
+ "generated_at": "2026-12-08T11:45:43.903Z",
+ "events": [
+  {
+   "id": "72e9cfea738918fd",
+   "title": "L’Aître Saint-Maclou, un joyau rouennais",
+   "description": "Visite guidée",
+   "date_start": "2024-02-04",
+   "date_end": "2027-07-11",
+   "time": "15:00",
+   "location": "Aître Saint-Maclou",
+   "address": "186, rue de Martainville, Rouen, 76000, Rouen",
+   "lat": 49.43795,
+   "lng": 1.10522,
+   "sector": "rive-droite",
+   "category": "famille",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "15:00",
+     "end": "16:00"
+    },
+    {
+     "date": "2026-12-20",
+     "start": "15:00",
+     "end": "16:00"
+    },
+    {
+     "date": "2026-12-27",
+     "start": "15:00",
+     "end": "16:00"
+    },
+    {
+     "date": "2027-01-03",
+     "start": "15:00",
+     "end": "16:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "cd8e049e487743df",
+   "urls": []
+  },
+  {
+   "id": "73047f4fcbb3ec93",
+   "title": "L'Aître Saint-Maclou, un joyau mortel - Visite guidée",
+   "description": "Accompagné d’un guide conférencier, venez découvrir l’histoire riche et diversifiée du monument à travers les siècles.",
+   "date_start": "2026-05-10",
+   "date_end": "2026-12-27",
+   "time": "15:00",
+   "location": "Aître Saint-Maclou",
+   "address": "186, rue de Martainville, Rouen, 76000, Rouen",
+   "lat": 49.43795,
+   "lng": 1.10522,
+   "sector": "rive-droite",
+   "category": "famille",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "15:00",
+     "end": "16:00"
+    },
+    {
+     "date": "2026-12-20",
+     "start": "15:00",
+     "end": "16:00"
+    },
+    {
+     "date": "2026-12-27",
+     "start": "15:00",
+     "end": "16:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "1d649ed92a4621ff",
+   "hook": "Découvrez l’histoire riche de l'Aître Saint-Maclou avec un guide conférencier",
+   "urls": []
+  },
+  {
+   "id": "64a83e062d5c8962",
+   "title": "Les concert du dimanche à l'abbatiale Saint-Ouen",
+   "description": "Grand orgue Cavaillé-Coll",
+   "date_start": "2026-05-31",
+   "date_end": "2026-12-27",
+   "time": "17:00",
+   "location": "Abbatiale Saint-Ouen",
+   "address": "Place du Général-de-Gaulle, 76000 Rouen",
+   "lat": 49.44392,
+   "lng": 1.09873,
+   "sector": "rive-droite",
+   "category": "musique",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "17:00",
+     "end": "17:40"
+    },
+    {
+     "date": "2026-12-20",
+     "start": "17:00",
+     "end": "17:40"
+    },
+    {
+     "date": "2026-12-27",
+     "start": "17:00",
+     "end": "17:40"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "bd5cd0e5bdedc580",
+   "urls": []
+  },
+  {
+   "id": "d0249895cbb862b4",
+   "title": "Les secrets du Donjon - visite guidée",
+   "description": "Accompagnés d’un guide, découvrez le Donjon de Rouen comme vous ne l’avez jamais vu. Plongez au cœur d’une forteresse médiévale reconstituée et […]",
+   "date_start": "2026-08-15",
+   "date_end": "2026-12-26",
+   "time": "",
+   "location": "Donjon de Rouen",
+   "address": "Rue Bouvreuil, Rouen, 76000, Rouen",
+   "lat": 49.44656,
+   "lng": 1.09497,
+   "sector": "rive-droite",
+   "category": "famille",
+   "sources": [
+    "jds",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "10:30",
+     "end": "11:30"
+    },
+    {
+     "date": "2026-12-19",
+     "start": "10:30",
+     "end": "11:30"
+    },
+    {
+     "date": "2026-12-26",
+     "start": "10:30",
+     "end": "11:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "5075bf9b0c5e5d08",
+   "hook": "Plongez au cœur d’une forteresse médiévale reconstituée avec un guide",
+   "urls": []
+  },
+  {
+   "id": "3984e46645b79088",
+   "title": "Un mariage qui s’annonce explosif !",
+   "description": "Comédie",
+   "date_start": "2026-09-27",
+   "date_end": "2027-02-14",
+   "time": "15:00",
+   "location": "Théâtre à l'Ouest",
+   "address": "26 Quai Gaston-Boulet, 76000 Rouen",
+   "lat": 49.44202,
+   "lng": 1.0806,
+   "sector": "rive-droite",
+   "category": "spectacles",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "15:00",
+     "end": "16:20"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "b525a4afbd093878",
+   "urls": []
+  },
+  {
+   "id": "7eb312303407b49c",
+   "title": "Les secrets du Donjon",
+   "description": "Visite guidée du Donjon de Rouen",
+   "date_start": "2026-10-03",
+   "date_end": "2026-12-26",
+   "time": "10:30",
+   "location": "Donjon de Rouen",
+   "address": "Rue Bouvreuil, Rouen, 76000, Rouen",
+   "lat": 49.44656,
+   "lng": 1.09497,
+   "sector": "rive-droite",
+   "category": "famille",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "10:30",
+     "end": "11:30"
+    },
+    {
+     "date": "2026-12-19",
+     "start": "10:30",
+     "end": "11:30"
+    },
+    {
+     "date": "2026-12-26",
+     "start": "10:30",
+     "end": "11:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "000cf1ef70bcdd20",
+   "hook": "Partez pour une visite guidée du Donjon de Rouen",
+   "urls": []
+  },
+  {
+   "id": "4a681eebdcce2351",
+   "title": "Afterworks givrés",
+   "description": "Rouen Givrée",
+   "date_start": "2026-11-28",
+   "date_end": "2026-12-19",
+   "time": "19:00",
+   "location": "Place de la Cathédrale",
+   "address": "Place de la cathédrale Rouen 76000, 76000, Rouen",
+   "lat": 49.44018,
+   "lng": 1.09404,
+   "sector": "rive-droite",
+   "category": "vie-nocturne",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-11",
+     "start": "18:30",
+     "end": "20:30"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "18:00",
+     "end": "21:00"
+    },
+    {
+     "date": "2026-12-18",
+     "start": "18:30",
+     "end": "20:30"
+    },
+    {
+     "date": "2026-12-19",
+     "start": "19:00",
+     "end": "21:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "3b9f06b601a686c9",
+   "urls": []
+  },
+  {
+   "id": "b43016684adc4efb",
+   "title": "Après midi givrés",
+   "description": "Rouen Givrée",
+   "date_start": "2026-11-28",
+   "date_end": "2026-12-20",
+   "time": "14:30",
+   "location": "Place de la Cathédrale",
+   "address": "Place de la cathédrale Rouen 76000, 76000, Rouen",
+   "lat": 49.44018,
+   "lng": 1.09404,
+   "sector": "rive-droite",
+   "category": "festival",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-09",
+     "start": "15:00",
+     "end": "17:00"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "14:30",
+     "end": "16:30"
+    },
+    {
+     "date": "2026-12-13",
+     "start": "15:00",
+     "end": "17:00"
+    },
+    {
+     "date": "2026-12-16",
+     "start": "15:00",
+     "end": "17:00"
+    },
+    {
+     "date": "2026-12-19",
+     "start": "14:30",
+     "end": "16:30"
+    },
+    {
+     "date": "2026-12-20",
+     "start": "15:00",
+     "end": "17:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "ef9dfc7cf3f24593",
+   "urls": []
+  },
+  {
+   "id": "d7f61e2eed80a62a",
+   "title": "Concerts de Noël du conservatoire",
+   "description": "Le conservatoire vous donne 4 rendez-vous musicaux du 7 au 10 décembre 2026",
+   "date_start": "2026-12-07",
+   "date_end": "2026-12-10",
+   "time": "19:00",
+   "location": "Espace Georges-Déziré",
+   "address": "Saint-Etienne-du-Rouvray, 76800, Saint-Étienne-du-Rouvray",
+   "lat": 49.3797,
+   "lng": 1.10721,
+   "sector": "metropole",
+   "category": "musique",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-08",
+     "start": "19:00",
+     "end": "20:00"
+    },
+    {
+     "date": "2026-12-09",
+     "start": "17:00",
+     "end": "18:00"
+    },
+    {
+     "date": "2026-12-09",
+     "start": "19:00",
+     "end": "20:00"
+    },
+    {
+     "date": "2026-12-10",
+     "start": "19:00",
+     "end": "20:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "b06e246eb540f4da",
+   "hook": "Le conservatoire vous propose 4 rendez-vous musicaux du 7 au 10 décembre 2026",
+   "urls": []
+  },
+  {
+   "id": "bfb0459675699a35",
+   "title": "Atelier de sensibilisation à la langue des signes française",
+   "description": "Rouen, Ville Inclusive",
+   "date_start": "2026-12-08",
+   "date_end": "2026-12-08",
+   "time": "17:30",
+   "location": "Bibliothèque Parment",
+   "address": "8 allée Eugène-Delacroix, 76000 Rouen",
+   "lat": 49.44314,
+   "lng": 1.09344,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-08",
+     "start": "17:30",
+     "end": "18:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "6686eb0087f6fc9a",
+   "urls": []
+  },
+  {
+   "id": "7597f79c2865ffb0",
+   "title": "Ateliers de conversation en français",
+   "description": "Vous apprenez le français ? Ce rendez-vous est pour vous !",
+   "date_start": "2026-12-08",
+   "date_end": "2027-01-05",
+   "time": "10:00",
+   "location": "Bibliothèque Madeleine-Riffaud",
+   "address": "Rue François Couperin, 76000 Rouen",
+   "lat": 49.44882,
+   "lng": 1.13851,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-08",
+     "start": "10:00",
+     "end": "11:00"
+    },
+    {
+     "date": "2026-12-15",
+     "start": "10:00",
+     "end": "11:00",
+     "location": "Bibliothèque Émilie-du-Châtelet",
+     "address": "Place de Châtelet, 76000 Rouen",
+     "lat": 49.46258,
+     "lng": 1.13374,
+     "sector": "rive-droite"
+    },
+    {
+     "date": "2026-12-19",
+     "start": "10:30",
+     "end": "11:30",
+     "location": "Bibliothèque Aretha-Franklin",
+     "address": "65 Avenue de Bretagne, 76100 Rouen",
+     "lat": 49.43126,
+     "lng": 1.08266,
+     "sector": "rive-gauche"
+    },
+    {
+     "date": "2026-12-29",
+     "start": "10:00",
+     "end": "11:00",
+     "location": "Bibliothèque Émilie-du-Châtelet",
+     "address": "Place de Châtelet, 76000 Rouen",
+     "lat": 49.46258,
+     "lng": 1.13374,
+     "sector": "rive-droite"
+    },
+    {
+     "date": "2027-01-05",
+     "start": "10:00",
+     "end": "11:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "1de74ce760b9fb8d",
+   "hook": "Vous apprenez le français ? Ce rendez-vous est pour vous",
+   "urls": []
+  },
+  {
+   "id": "c05ce4a3d21c07bd",
+   "title": "Avant Première",
+   "description": "Avant première",
+   "date_start": "2026-12-08",
+   "date_end": "2026-12-08",
+   "time": "20:00",
+   "location": "Omnia République",
+   "address": "28 rue de la République, Rouen, 76000, Rouen",
+   "lat": 49.4385,
+   "lng": 1.09677,
+   "sector": "rive-droite",
+   "category": "cinéma",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-08",
+     "start": "20:00",
+     "end": "23:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "e1a8f25c4b870c9c",
+   "urls": []
+  },
+  {
+   "id": "1e5674ea310da1ac",
+   "title": "Cinéclub de décembre à la Maison Pour Tous de Sotteville Les Rouen",
+   "description": "L'Ultime Razzia (1956) . Un film de Stanley Kubrick. Projection le mardi 8 décembre 2026 à partir de 20h\nThème du mois : La […]",
+   "date_start": "2026-12-08",
+   "date_end": null,
+   "time": "20:00",
+   "location": "Maison Pour Tous",
+   "address": "2 Rue du Sergent Major Tiremberg, 76300 Sotteville-lès-Rouen",
+   "category": "cinéma",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "lat": 49.41385,
+   "lng": 1.09678,
+   "sector": "metropole",
+   "image_id": "a82879cf941ca206",
+   "hook": "Projection de L'Ultime Razzia de Stanley Kubrick le mardi 8 décembre 2026",
+   "urls": []
+  },
+  {
+   "id": "9c5a79d71d01c896",
+   "title": "Cité Immersive Viking",
+   "description": "Cité immersive Viking\nBillet horodaté, valable pour 1 personne.\n\nTarif Adulte : 18 ans et plus.\nTarif Jeune : de 6 à 17 ans […]",
+   "date_start": "2026-12-08",
+   "date_end": "2026-12-30",
+   "time": "",
+   "location": "Cité Immersive Viking",
+   "address": "76100 Rouen",
+   "category": "famille",
+   "sources": [
+    "jds"
+   ],
+   "sector": "rive-gauche",
+   "image_id": "",
+   "hook": "Billet horodaté valable pour 1 personne pour la Cité immersive Viking",
+   "urls": []
+  },
+  {
+   "id": "78594f7b11b14c18",
+   "title": "Cité Immersive Vikings",
+   "description": "Nouveau lieu culturel, dédié à l'histoire des Vikings en Normandie. Situé sur les bords de Seine à Rouen, La Cité […]",
+   "date_start": "2026-12-08",
+   "date_end": "2026-12-31",
+   "time": "",
+   "location": "Cité Immersive Viking",
+   "address": "76100 Rouen",
+   "category": "famille",
+   "sources": [
+    "jds"
+   ],
+   "sector": "rive-gauche",
+   "image_id": "",
+   "hook": "Découvrez un nouveau lieu culturel dédié à l'histoire des Vikings en Normandie",
+   "urls": []
+  },
+  {
+   "id": "6940c6d01ffb0a89",
+   "title": "Cours de dessin et peinture avec Isabelle Beaussant",
+   "description": "À partir du 22 septembre 2026, tous les mardis de 14h30 à 16h, de 16h30 à 18h et de 18h à 19h30, hors vacances scolaires. Venez apprendre ou perfectionner […]",
+   "date_start": "2026-12-08",
+   "date_end": "2027-06-29",
+   "time": "",
+   "location": "1158 Route d'Héronchelles",
+   "address": "76750 Bois-Guilbert",
+   "category": "ateliers",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.53706,
+   "lng": 1.40394,
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Venez apprendre ou vous perfectionner lors de cours de dessin et peinture",
+   "urls": []
+  },
+  {
+   "id": "8229429a221d97a2",
+   "title": "Déclics : rendez-vous numériques individuels novembre-décembre",
+   "description": "Venez à nos rendez-vous individuels gratuits pour résoudre vos soucis numériques.",
+   "date_start": "2026-12-08",
+   "date_end": "2026-12-19",
+   "time": "14:00",
+   "location": "Bibliothèque Parment",
+   "address": "8 All. Eugène Delacroix, 76000 Rouen",
+   "lat": 49.44296,
+   "lng": 1.09311,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-08",
+     "start": "14:00",
+     "end": "14:45"
+    },
+    {
+     "date": "2026-12-10",
+     "start": "14:00",
+     "end": "14:45",
+     "location": "Bibliothèque Aretha-Franklin",
+     "address": "65 Avenue de Bretagne, 76100 Rouen",
+     "lat": 49.43126,
+     "lng": 1.08266,
+     "sector": "rive-gauche"
+    },
+    {
+     "date": "2026-12-11",
+     "start": "14:00",
+     "end": "14:45",
+     "location": "Bibliothèque Émilie-du-Châtelet",
+     "address": "Place de Châtelet, 76000 Rouen",
+     "lat": 49.46258,
+     "lng": 1.13374,
+     "sector": "rive-droite"
+    },
+    {
+     "date": "2026-12-15",
+     "start": "15:45",
+     "end": "16:30",
+     "location": "Bibliothèque Simone de Beauvoir",
+     "address": "42, rue Henri II Plantagenêt, Rouen, 76100, Rouen",
+     "lat": 49.4265,
+     "lng": 1.09742,
+     "sector": "rive-gauche"
+    },
+    {
+     "date": "2026-12-17",
+     "start": "15:45",
+     "end": "16:30",
+     "location": "Bibliothèque Amélie-Bosquet",
+     "address": "21, rue des Capucins, 76000 Rouen",
+     "lat": 49.44403,
+     "lng": 1.10728,
+     "sector": "rive-droite"
+    },
+    {
+     "date": "2026-12-19",
+     "start": "15:45",
+     "end": "16:30",
+     "location": "Bibliothèque Émilie-du-Châtelet",
+     "address": "Place de Châtelet, 76000 Rouen",
+     "lat": 49.46258,
+     "lng": 1.13374,
+     "sector": "rive-droite"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "cf7b044e89ff137d",
+   "hook": "Venez à nos rendez-vous individuels gratuits pour résoudre vos soucis numériques",
+   "urls": []
+  },
+  {
+   "id": "2638f28029ae9cdb",
+   "title": "Exposition à Médiscie - Sylvia Sikken et Violaine Sausset",
+   "description": "La maison de santé Médiscie vous invite à découvrir une nouvelle exposition. Vous pourrez découvrir les œuvres de Sylvia Sikken et de Violaine Sausset […]",
+   "date_start": "2026-12-08",
+   "date_end": "2026-12-18",
+   "time": "",
+   "location": "Maison médicale Mediscie",
+   "address": "6 rue des Vergers, 76590 Saint-Crespin",
+   "category": "expositions",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.78873,
+   "lng": 1.10941,
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Découvrez les œuvres de Sylvia Sikken et de Violaine Sausset à Médiscie",
+   "urls": []
+  },
+  {
+   "id": "ca5313971064347e",
+   "title": "Fridge Comedy Night",
+   "description": "Le Fridge Comedy Night accueille tous les artistes confirmés, bien connus de la scène parisienne, pour votre plus grand plaisir !\nVenez prendre votre […]",
+   "date_start": "2026-12-08",
+   "date_end": "2027-01-30",
+   "time": "",
+   "location": "Le Fridge Comedy Rouen",
+   "address": "76000 Rouen",
+   "category": "spectacles",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "sector": "rive-droite",
+   "image_id": "0e0846047cf09ed3",
+   "hook": "Le Fridge Comedy Night accueille des artistes confirmés de la scène parisienne",
+   "urls": []
+  },
+  {
+   "id": "fdc309edd2269399",
+   "title": "Je suis venue vous lire : ralentir",
+   "description": "Prenez le temps d’une pause en écoutant ces lectures à voix haute.",
+   "date_start": "2026-12-08",
+   "date_end": "2026-12-08",
+   "time": "18:00",
+   "location": "Bibliothèque Amélie-Bosquet",
+   "address": "21, rue des Capucins, 76000 Rouen",
+   "lat": 49.44403,
+   "lng": 1.10728,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-08",
+     "start": "18:00",
+     "end": "18:45"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "3d228d5062aab75c",
+   "hook": "Prenez le temps d’une pause en écoutant ces lectures à voix haute",
+   "urls": []
+  },
+  {
+   "id": "8e863ce37b5a4732",
+   "title": "La langue des signes française",
+   "description": "Initiez-vous à la langue des signes française avec l'APEDAHN",
+   "date_start": "2026-12-08",
+   "date_end": "2026-12-08",
+   "time": "17:30",
+   "location": "Bibliothèque Parment",
+   "address": "8 All. Eugène Delacroix, 76000 Rouen",
+   "lat": 49.44296,
+   "lng": 1.09311,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-08",
+     "start": "17:30",
+     "end": "18:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "bd810939dcf69916",
+   "hook": "Initiez-vous à la langue des signes française avec l'APEDAHN",
+   "urls": []
+  },
+  {
+   "id": "4c895805e58839d8",
+   "title": "Les incontournables en 2h",
+   "description": "Suivez le guide à la découverte des trésors de la capitale normande.. \n    Rencontrer une ville, c'est en découvrir les plus beaux trésors et en […]",
+   "date_start": "2026-12-08",
+   "date_end": "2027-03-27",
+   "time": "",
+   "location": "Musée des Beaux-Arts",
+   "address": "76000 Rouen",
+   "category": "famille",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.4448,
+   "lng": 1.09457,
+   "sector": "rive-droite",
+   "image_id": "",
+   "hook": "Suivez le guide pour découvrir les trésors de la capitale normande",
+   "urls": []
+  },
+  {
+   "id": "f4367cd8cf846cf3",
+   "title": "Les vins de fête originaux",
+   "description": "Atelier dégustation\nL'abus d'alcool est dangereux pour la santé, à consommer avec modération.",
+   "date_start": "2026-12-08",
+   "date_end": null,
+   "time": "19:30",
+   "location": "Cave Erisay",
+   "address": "76000 Rouen",
+   "category": "ateliers",
+   "sources": [
+    "jds"
+   ],
+   "sector": "rive-droite",
+   "image_id": "",
+   "hook": "Atelier dégustation L'abus d'alcool est dangereux pour la santé, à consommer avec modération",
+   "urls": []
+  },
+  {
+   "id": "b632165697342525",
+   "title": "Manu Joucla & Eric Massot",
+   "description": "Manu Joucla & Eric Massot présentent leur spectacle au Théâtre à l'Ouest de Rouen le mardi 8 décembre 2026 à 21h. Le duo d'humoristes, membres […]",
+   "date_start": "2026-12-08",
+   "date_end": null,
+   "time": "21:00",
+   "location": "Théâtre à l'Ouest",
+   "address": "76000 Rouen",
+   "category": "spectacles",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "sector": "rive-droite",
+   "image_id": "e7a7f2b793130bc1",
+   "hook": "Manu Joucla et Eric Massot présentent leur spectacle au Théâtre à l'Ouest",
+   "urls": []
+  },
+  {
+   "id": "f5f0778e4bca40a6",
+   "title": "Robinson Khoury",
+   "description": "Durée 1h15, sans entracte\n\nLa promesse d’une alchimie nouvelle.\nÀ la croisée de la musique de chambre et du jazz, le Quatuor […]",
+   "date_start": "2026-12-08",
+   "date_end": null,
+   "time": "20:00",
+   "location": "Chapelle Corneille",
+   "address": "30 rue Bourg l'Abbé, 76000 Rouen",
+   "lat": 49.44437,
+   "lng": 1.10009,
+   "sector": "rive-droite",
+   "category": "musique",
+   "sources": [
+    "jds",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-08",
+     "start": "20:00",
+     "end": "21:15"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "1008619a54c6af02",
+   "hook": "À la croisée de la musique de chambre et du jazz, découvrez le Quatuor",
+   "urls": []
+  },
+  {
+   "id": "36ee17aba1c249ab",
+   "title": "À petits petons vers les histoires",
+   "description": "Assis, couchés ou confortablement lovés dans les bras d’un adulte, les tout-petits viennent découvrir des histoires.",
+   "date_start": "2026-12-09",
+   "date_end": "2027-01-06",
+   "time": "10:30",
+   "location": "Bibliothèque Aretha-Franklin",
+   "address": "65 Avenue de Bretagne, 76100 Rouen",
+   "lat": 49.43126,
+   "lng": 1.08266,
+   "sector": "rive-gauche",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-09",
+     "start": "10:30",
+     "end": "11:00"
+    },
+    {
+     "date": "2026-12-09",
+     "start": "10:30",
+     "end": "11:00",
+     "location": "Bibliothèque Parment",
+     "address": "8 All. Eugène Delacroix, 76000 Rouen",
+     "lat": 49.44296,
+     "lng": 1.09311,
+     "sector": "rive-droite"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "10:30",
+     "end": "11:00",
+     "location": "Bibliothèque Simone de Beauvoir",
+     "address": "42, rue Henri II Plantagenêt, Rouen, 76100, Rouen",
+     "lat": 49.4265,
+     "lng": 1.09742,
+     "sector": "rive-gauche"
+    },
+    {
+     "date": "2026-12-16",
+     "start": "10:30",
+     "end": "11:00",
+     "location": "Bibliothèque Madeleine-Riffaud",
+     "address": "Rue François Couperin, 76000 Rouen",
+     "lat": 49.44882,
+     "lng": 1.13851,
+     "sector": "rive-droite"
+    },
+    {
+     "date": "2026-12-16",
+     "start": "10:30",
+     "end": "11:00",
+     "location": "Bibliothèque Amélie-Bosquet",
+     "address": "21, rue des Capucins, 76000 Rouen",
+     "lat": 49.44403,
+     "lng": 1.10728,
+     "sector": "rive-droite"
+    },
+    {
+     "date": "2027-01-06",
+     "start": "10:30",
+     "end": "11:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "0ce1b3158275b682",
+   "hook": "Les tout-petits viennent découvrir des histoires bien installés",
+   "urls": []
+  },
+  {
+   "id": "72db47f4dfdd8936",
+   "title": "Broderie sur mouchoir en tissus recyclés [Atelier Faire soi-même]",
+   "description": "atelier faire soi même - Broderie sur mouchoir en tissus recyclés",
+   "date_start": "2026-12-09",
+   "date_end": "2026-12-12",
+   "time": "14:30",
+   "location": "Pavillon des transitions",
+   "address": "Quai de Boisguilbert, 76000 Rouen",
+   "lat": 49.44381,
+   "lng": 1.07295,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-09",
+     "start": "14:30",
+     "end": "17:00"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "14:30",
+     "end": "17:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "5f00d7829c7fa4ed",
+   "hook": "Participez à un atelier de broderie sur mouchoir en tissus recyclés",
+   "urls": []
+  },
+  {
+   "id": "051d7716d8e6e260",
+   "title": "Les Nuits Polaires",
+   "description": "par Les Anges au Plafond",
+   "date_start": "2026-12-09",
+   "date_end": "2026-12-19",
+   "time": "15:00",
+   "location": "Théâtre des Deux Rives",
+   "address": "48 rue Louis-Ricard, 76000 Rouen",
+   "lat": 49.44656,
+   "lng": 1.10057,
+   "sector": "rive-droite",
+   "category": "spectacles",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-09",
+     "start": "15:00",
+     "end": "16:00"
+    },
+    {
+     "date": "2026-12-09",
+     "start": "19:00",
+     "end": "20:00"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "11:00",
+     "end": "12:00"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "16:00",
+     "end": "17:00"
+    },
+    {
+     "date": "2026-12-16",
+     "start": "15:00",
+     "end": "16:00"
+    },
+    {
+     "date": "2026-12-16",
+     "start": "19:00",
+     "end": "20:00"
+    },
+    {
+     "date": "2026-12-19",
+     "start": "11:00",
+     "end": "12:00"
+    },
+    {
+     "date": "2026-12-19",
+     "start": "16:00",
+     "end": "17:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "3976d0cefd654ccb",
+   "urls": []
+  },
+  {
+   "id": "33fa56289e881f5e",
+   "title": "Séance d’accompagnement aux révisions",
+   "description": "L’association Le LAB’HAUTS propose des séances d’accompagnement méthodologique.",
+   "date_start": "2026-12-09",
+   "date_end": "2026-12-16",
+   "time": "14:00",
+   "location": "Bibliothèque Madeleine-Riffaud",
+   "address": "Rue François Couperin, 76000 Rouen",
+   "lat": 49.44882,
+   "lng": 1.13851,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-09",
+     "start": "14:00",
+     "end": "16:00"
+    },
+    {
+     "date": "2026-12-16",
+     "start": "14:00",
+     "end": "16:00",
+     "location": "Bibliothèque Émilie-du-Châtelet",
+     "address": "Place de Châtelet, 76000 Rouen",
+     "lat": 49.46258,
+     "lng": 1.13374,
+     "sector": "rive-droite"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "9f59d8a05df1f7ae",
+   "hook": "L’association Le LAB’HAUTS propose des séances d’accompagnement méthodologique",
+   "urls": []
+  },
+  {
+   "id": "7c2ff1a52a7a94f3",
+   "title": "Les Hurle-Vents - Théâtre du centaure - Camille",
+   "description": "D’après les écrits d’Anne Brontë, Branwell Brontë, Charlotte et Emily Brontë.\n1 h / Dès 8 ans / Tarif exceptionnel : 5 à 26 €\nSuite à […]",
+   "date_start": "2026-12-11",
+   "date_end": "2026-12-13",
+   "time": "",
+   "location": "Cirque-Théâtre d'Elbeuf",
+   "address": "2 Rue Augustin Henry, 76500 Elbeuf",
+   "lat": 49.29064,
+   "lng": 1.0112,
+   "sector": "metropole",
+   "category": "spectacles",
+   "sources": [
+    "jds",
+    "openagenda_metropole"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-11",
+     "start": "20:30",
+     "end": "21:30"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "18:00",
+     "end": "19:00"
+    },
+    {
+     "date": "2026-12-13",
+     "start": "15:00",
+     "end": "16:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "3a28d9c800e8c2b9",
+   "hook": "Spectacle théâtral d'après les écrits de la famille Brontë dès 8 ans",
+   "urls": []
+  },
+  {
+   "id": "0c237a084abc14c2",
+   "title": "WE Réenchanter son quotidien",
+   "description": "Et si vous retrouviez de la douceur, de la joie et du sens dans votre vie quotidienne ?\nNous vivons toutes des périodes où tout va trop vite, où l’on […]",
+   "date_start": "2026-12-11",
+   "date_end": "2026-12-13",
+   "time": "",
+   "location": "78 Chemin des Puits",
+   "address": "76780 Morville-le-Héron",
+   "category": "spectacles",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.47492,
+   "lng": 1.43634,
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Retrouvez de la douceur et du sens dans votre vie quotidienne",
+   "urls": []
+  },
+  {
+   "id": "1d7ebe2234677782",
+   "title": "\"30 impros chrono\" - Cie La Ruche",
+   "description": "Théâtre",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "19:00",
+   "location": "Les Mots éphémères",
+   "address": "Hangar 105, allée François-Mitterrand, 76000 Rouen, 76100, Rouen",
+   "lat": 49.44106,
+   "lng": 1.07284,
+   "sector": "rive-gauche",
+   "category": "spectacles",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "19:00",
+     "end": "20:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "ef00687d89103ae5",
+   "urls": []
+  },
+  {
+   "id": "9ea1749bb76eb04a",
+   "title": "\"Mobilisons-nous !\" Appel au rassemblement pour la culture en danger",
+   "description": "Par l’intermédiaire du maire Joachim Moyse, la Ville de Saint-Étienne-du-Rouvray lance un appel à se rassembler au théâtre Le Rive gauche le 12 décembre 2026 à 10h.",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "10:00",
+   "location": "Le Rive Gauche",
+   "address": "20, avenue du Val l'Abbé, 76800 Saint-Étienne-du-Rouvray",
+   "lat": 49.38001,
+   "lng": 1.10139,
+   "sector": "metropole",
+   "category": "autre",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "10:00",
+     "end": "12:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "1349cfd8db24e1a2",
+   "hook": "La Ville de Saint-Étienne-du-Rouvray appelle à un rassemblement au théâtre Le Rive gauche",
+   "urls": []
+  },
+  {
+   "id": "14f68dd83d679a39",
+   "title": "À la découverte du braille",
+   "description": "Partez à la découverte du fonds braille tactile du réseau des bibliothèques lors d’une séance ludique et sensorielle !",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "15:00",
+   "location": "Bibliothèque Émilie-du-Châtelet",
+   "address": "Place de Châtelet, 76000 Rouen",
+   "lat": 49.46258,
+   "lng": 1.13374,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "15:00",
+     "end": "16:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "51f98a33ea37c0ec",
+   "hook": "Partez à la découverte du fonds braille tactile des bibliothèques",
+   "urls": []
+  },
+  {
+   "id": "730c3b5a2231dfa3",
+   "title": "Atelier d'écriture : « Écrire les saveurs »",
+   "description": "Partagez une parenthèse créative et gourmande autour des mots et de la gastronomie lors d'un atelier d'écriture animé par Lucile Métout à l'Auberge de […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "09:00",
+   "location": "21 place de l'eglise",
+   "address": "76116 Auzouville-sur-Ry",
+   "category": "ateliers",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.44257,
+   "lng": 1.31034,
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Participez à un atelier d'écriture gourmand animé par Lucile Métout",
+   "urls": []
+  },
+  {
+   "id": "9312d4a30fd21d6a",
+   "title": "Atelier de création de parfum",
+   "description": "Avez-vous des qualités de “nez” insoupçonnées ? Dans une charmante parfumerie au cœur du centre historique, venez tester votre créativité au […]",
+   "date_start": "2026-12-12",
+   "date_end": "2027-03-28",
+   "time": "",
+   "location": "35 Rue Damiette",
+   "address": "76000 Rouen",
+   "category": "ateliers",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.4407,
+   "lng": 1.09849,
+   "sector": "rive-droite",
+   "image_id": "",
+   "hook": "Testez votre créativité olfactive dans une parfumerie du centre historique",
+   "urls": []
+  },
+  {
+   "id": "d8771d84d8962d97",
+   "title": "Atelier Macarons Salés",
+   "description": "La Forêt des Macarons vous invite à découvrir les secrets de fabrication des macarons salés.\n\n« Comment fait-on si l'on souhaite réaliser des macarons […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "09:30",
+   "location": "Maison des artisans",
+   "address": "68 Rue de l'Église, 76690 Clères",
+   "category": "ateliers",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.59855,
+   "lng": 1.1091,
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Découvrez les secrets de fabrication des macarons salés avec La Forêt des Macarons",
+   "urls": []
+  },
+  {
+   "id": "09e375c7f5eee0f5",
+   "title": "Atelier Mosaïque",
+   "description": "Une quinzième section de loisirs ouvrira cette année au sein de l’association Passe Temps à Auffay.\nEn effet, il sera désormais possible de s’initier à […]",
+   "date_start": "2026-12-12",
+   "date_end": "2027-05-08",
+   "time": "",
+   "location": "Maison des Associations  - Passe-Temps",
+   "address": "Rue Georges Pompidou, 76720 Val-de-Scie",
+   "category": "ateliers",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.71522,
+   "lng": 1.10345,
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Initiez-vous à la mosaïque au sein de l'association Passe Temps",
+   "urls": []
+  },
+  {
+   "id": "e8b7c11dcc4c2aca",
+   "title": "Atelier Repair Café",
+   "description": "Atelier animé par Repair café Rouen.",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "10:30",
+   "location": "Pavillon des Transitions",
+   "address": "Quai de Boisguilbert, 76000 Rouen",
+   "lat": 49.44259,
+   "lng": 1.0767,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "10:30",
+     "end": "12:30"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "13:30",
+     "end": "17:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "4d8b983ed3df554f",
+   "hook": "Atelier animé par Repair café Rouen",
+   "urls": []
+  },
+  {
+   "id": "19277f614d1e50b9",
+   "title": "Audition des élèves de l'école de musique de Rouen",
+   "description": "En cette fin d'année, venez écouter les élèves de l'école de musique de Rouen vous jouer des morceaux autour de la thématique des contes de Noël.",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "10:00",
+   "location": "Bibliothèque Simone de Beauvoir",
+   "address": "42, rue Henri II Plantagenêt, Rouen, 76100, Rouen",
+   "lat": 49.4265,
+   "lng": 1.09742,
+   "sector": "rive-gauche",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "10:00",
+     "end": "11:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "cd131c8fb15a8d0f",
+   "hook": "Venez écouter les élèves de l'école de musique autour des contes de Noël",
+   "urls": []
+  },
+  {
+   "id": "cf20e90dbb0ab707",
+   "title": "Ca carillonne à la Cathédrale",
+   "description": "Vous faire sonner les cloches, ça vous tente ? En haut de la tour Saint-Romain, le carillonneur de la Cathédrale vous fera découvrir, avec un guide, le […]",
+   "date_start": "2026-12-12",
+   "date_end": "2027-03-20",
+   "time": "",
+   "location": "Jardin d'Albane",
+   "address": "Rue Georges Lanfry, Rouen, France, 76000 Rouen",
+   "category": "famille",
+   "sources": [
+    "jds"
+   ],
+   "image_id": "",
+   "hook": "Montez en haut de la tour Saint-Romain pour faire sonner les cloches",
+   "urls": []
+  },
+  {
+   "id": "f3fbd5fc68225f12",
+   "title": "Ça pirouette !",
+   "description": "Durée 1h10, sans entracte\n\nCap sur l’opérette, avec ce programme de fête, tout en humour et en légèreté, […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "18:00",
+   "location": "Chapelle Corneille",
+   "address": "30 rue Bourg l'Abbé, 76000 Rouen",
+   "lat": 49.44437,
+   "lng": 1.10009,
+   "sector": "rive-droite",
+   "category": "musique",
+   "sources": [
+    "jds",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "18:00",
+     "end": "21:10"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "7712b8cb5f62203a",
+   "hook": "Cap sur l’opérette avec ce programme de fête plein d'humour et de légèreté",
+   "urls": []
+  },
+  {
+   "id": "1ab5694dc439825a",
+   "title": "Candlelight : Céline Dion",
+   "description": "⭐ Candlelight t'offre des expériences musicales magiques dans de magnifiques lieux éclairés à la bougie. Achète tes billets dès maintenant pour ce […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "19:00",
+   "location": "Historial Jeanne d’Arc",
+   "address": "76000 Rouen",
+   "category": "musique",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "lat": 49.44038,
+   "lng": 1.09592,
+   "sector": "rive-droite",
+   "image_id": "045843ae16c88a35",
+   "hook": "Profitez d'expériences musicales magiques dans des lieux éclairés à la bougie",
+   "urls": []
+  },
+  {
+   "id": "92ab2101cc9a3bcf",
+   "title": "Candlelight : hommage à Jean-Jacques Goldman",
+   "description": "⭐ Candlelight t'offre des expériences musicales magiques dans de magnifiques lieux éclairés à la bougie. Achète tes billets dès maintenant pour ce […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "21:00",
+   "location": "Historial Jeanne d’Arc",
+   "address": "76000 Rouen",
+   "category": "musique",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "lat": 49.44038,
+   "lng": 1.09592,
+   "sector": "rive-droite",
+   "image_id": "ec08e254be36e120",
+   "hook": "Vibrez lors d'un hommage musical à Jean-Jacques Goldman à la bougie",
+   "urls": []
+  },
+  {
+   "id": "3738b354ed0267e7",
+   "title": "COMPLET | Créations de Noël pour les 3-5 ans",
+   "description": "Venez profiter de l’esprit de Noël en famille et participer à des activités manuelles avec pour thème la nature !",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "10:00",
+   "location": "Maison des forêts de Darnétal",
+   "address": "Allée du bois du Roule, 76160 Darnétal",
+   "lat": 49.43808,
+   "lng": 1.1603,
+   "sector": "metropole",
+   "category": "famille",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "10:00",
+     "end": "11:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "d078c5edd73ae372",
+   "hook": "Venez profiter de l’esprit de Noël en famille avec des activités manuelles",
+   "urls": []
+  },
+  {
+   "id": "59014aa140b0e43a",
+   "title": "Comprendre la chronobiologie et le sommeil",
+   "description": "Rencontre sur la chronobiologie, l’étude scientifique des rythmes du corps.",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "14:00",
+   "location": "Bibliothèque Parment",
+   "address": "8 All. Eugène Delacroix, 76000 Rouen",
+   "lat": 49.44296,
+   "lng": 1.09311,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "14:00",
+     "end": "16:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "9d5e8557878c12ad",
+   "hook": "Participez à une rencontre sur l’étude scientifique des rythmes du corps",
+   "urls": []
+  },
+  {
+   "id": "48be4ae4b11cab22",
+   "title": "Concert de Noël",
+   "description": "Concert de Noël donné par la chorale Harmonia accompagnée par la pianiste-organiste Stella Pesnel. Pièces classiques et chants […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "16:30",
+   "location": "Eglise Notre Dame des Anges",
+   "address": "76420 Bihorel",
+   "category": "musique",
+   "sources": [
+    "jds"
+   ],
+   "free": true,
+   "lat": 49.45513,
+   "lng": 1.11613,
+   "sector": "metropole",
+   "image_id": "9a94eee49862a419",
+   "hook": "Concert de Noël donné par la chorale Harmonia et la pianiste-organiste Stella Pesnel",
+   "urls": []
+  },
+  {
+   "id": "0b1c32d01da10106",
+   "title": "Cours de cuisine Ecole Fauchon",
+   "description": "Découvrez, le temps d'un atelier de quelques heures, les techniques professionnelles des grands chefs, en cuisine ou en pâtisserie. Vous serez encadrés par […]",
+   "date_start": "2026-12-12",
+   "date_end": "2027-08-28",
+   "time": "",
+   "location": "4 Place des Faïenciers",
+   "address": "76100 Rouen",
+   "category": "ateliers",
+   "sources": [
+    "jds"
+   ],
+   "sector": "rive-gauche",
+   "image_id": "",
+   "hook": "Apprenez les techniques professionnelles des grands chefs le temps d'un atelier",
+   "urls": []
+  },
+  {
+   "id": "fa7266388f38e353",
+   "title": "Création d’une poupée d’hiver",
+   "description": "Créez votre poupée à partir de laine, de bois et de corde. Elle pourra servir de décoration pour le sapin de Noël ou être utilisée comme suspension de décoration.",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "14:30",
+   "location": "Maison des forêts de Darnétal",
+   "address": "Allée du bois du Roule, 76160 Darnétal",
+   "lat": 49.43808,
+   "lng": 1.1603,
+   "sector": "metropole",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "14:30",
+     "end": "15:30"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "16:00",
+     "end": "17:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "3c6a2c8598245f46",
+   "hook": "Créez votre poupée d’hiver à partir de laine, de bois et de corde",
+   "urls": []
+  },
+  {
+   "id": "b2b3dacdfca75ea5",
+   "title": "Découvrons la musique assistée par ordinateur (MAO)",
+   "description": "Découvrez la création musicale sur ordinateur et créez votre premier morceau.",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "15:00",
+   "location": "Bibliothèque Aretha-Franklin",
+   "address": "65 Avenue de Bretagne, 76100 Rouen",
+   "lat": 49.43126,
+   "lng": 1.08266,
+   "sector": "rive-gauche",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "15:00",
+     "end": "17:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "707d1ed5d00b851b",
+   "hook": "Découvrez la création musicale sur ordinateur et composez votre premier morceau",
+   "urls": []
+  },
+  {
+   "id": "3955a6dfeae85742",
+   "title": "Défilé des tracteurs illuminés pour Noël",
+   "description": "Pour la 7e année consécutive, JA 76 reconduit ses défilés de tracteurs. L'occasion de communiquer auprès d'un large public et d'apporter de la féérie au […]",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-19",
+   "time": "18:00",
+   "location": "Pissy-Pôville",
+   "address": "76360 Pissy-Pôville",
+   "category": "festival",
+   "sources": [
+    "jds"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "18:00",
+     "end": ""
+    },
+    {
+     "date": "2026-12-12",
+     "start": "20:00",
+     "end": "",
+     "location": "Roumare",
+     "address": "76480 Roumare",
+     "sector": "hors-metropole"
+    },
+    {
+     "date": "2026-12-19",
+     "start": "16:30",
+     "end": "",
+     "location": "Buchy",
+     "address": "76750 Buchy",
+     "sector": "hors-metropole"
+    },
+    {
+     "date": "2026-12-19",
+     "start": "16:45",
+     "end": "",
+     "location": "Fresne-le-Plan",
+     "address": "76520 Fresne-le-Plan",
+     "sector": "hors-metropole"
+    }
+   ],
+   "continuous": false,
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "JA 76 reconduit son défilé de tracteurs illuminés pour Noël",
+   "urls": []
+  },
+  {
+   "id": "1b18306b323eb7aa",
+   "title": "Foire aux jouets",
+   "description": "Le centre socioculturel Jean-Prévost organise sa traditionnelle foire aux jouets, pour dénicher des petits cadeaux à prix réduits",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "10:00",
+   "location": "Centre socioculturel Jean-Prévost",
+   "address": "place Jean-Prévost, 76800, Saint-Étienne-du-Rouvray",
+   "lat": 45.21319,
+   "lng": 5.66132,
+   "sector": "hors-metropole",
+   "category": "autre",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "10:00",
+     "end": "17:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "b3b8c46cd6be82b3",
+   "hook": "Dénichez des petits cadeaux à prix réduits lors de la foire aux jouets",
+   "urls": []
+  },
+  {
+   "id": "8b333fb6fc583cf8",
+   "title": "Footing culturel",
+   "description": "Une visite de Rouen à petites foulées.. \nDonnez un nouveau souffle à votre culture générale lors d'un circuit d'environ 7 kms en running ou en marche […]",
+   "date_start": "2026-12-12",
+   "date_end": "2027-04-24",
+   "time": "",
+   "location": "13 Rue Racine",
+   "address": "76000 Rouen",
+   "category": "sport",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.44252,
+   "lng": 1.08485,
+   "sector": "rive-droite",
+   "image_id": "",
+   "hook": "Donnez un nouveau souffle à votre culture lors d'un circuit en running",
+   "urls": []
+  },
+  {
+   "id": "b2f277ef6d8905ba",
+   "title": "Jardinons ! Créer une haie vivante tressée.",
+   "description": "atelier pratique et participatif",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "09:30",
+   "location": "Roncherolles-sur-le-Vivier",
+   "address": "Roncherolles-sur-le-Vivier, 76160, Roncherolles-sur-le-Vivier",
+   "lat": 49.46741,
+   "lng": 1.18437,
+   "sector": "metropole",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "09:30",
+     "end": "12:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "08546a041bdc6500",
+   "urls": []
+  },
+  {
+   "id": "519200af62543a02",
+   "title": "Le Dîner de Cons (tournée)",
+   "description": "La célèbre pièce de Francis Veber revient sur scène à Rouen en décembre 2026. Le Théâtre à l'Ouest accueille cette comédie culte du 10 au 13 […]",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-13",
+   "time": "",
+   "location": "Théâtre à l'Ouest",
+   "address": "76000 Rouen",
+   "category": "spectacles",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "sector": "rive-droite",
+   "image_id": "9497334cad63b0dc",
+   "hook": "La célèbre comédie Le Dîner de Cons revient sur scène à Rouen",
+   "urls": []
+  },
+  {
+   "id": "b93034215bf68aaa",
+   "title": "Le Petit Prince en musique",
+   "description": "Lectures extraites du livre du Petit Prince par les habitants et les habitantes du quartier Grammont.",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "15:00",
+   "location": "Bibliothèque Simone de Beauvoir",
+   "address": "42, rue Henri II Plantagenêt, Rouen, 76100, Rouen",
+   "lat": 49.4265,
+   "lng": 1.09742,
+   "sector": "rive-gauche",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "15:00",
+     "end": "16:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "0cfdc2fb59cd55f8",
+   "hook": "Écoutez des lectures du Petit Prince par les habitants du quartier Grammont",
+   "urls": []
+  },
+  {
+   "id": "63590914e2a05d95",
+   "title": "Le Voyage de Léonie",
+   "description": "Rouen Givrée",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-26",
+   "time": "09:30",
+   "location": "Place Saint-Sever",
+   "address": "Place Saint-Sever, 76100 Rouen",
+   "lat": 49.43063,
+   "lng": 1.08533,
+   "sector": "rive-gauche",
+   "category": "festival",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "09:30",
+     "end": "10:20"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "11:30",
+     "end": "12:20"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "14:00",
+     "end": "14:50"
+    },
+    {
+     "date": "2026-12-26",
+     "start": "09:30",
+     "end": "10:20"
+    },
+    {
+     "date": "2026-12-26",
+     "start": "11:30",
+     "end": "12:20"
+    },
+    {
+     "date": "2026-12-26",
+     "start": "14:00",
+     "end": "14:50"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "34c4126343d2a305",
+   "urls": []
+  },
+  {
+   "id": "fc01e545fbea1b2e",
+   "title": "Marché de Noël",
+   "description": "",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-13",
+   "time": "",
+   "location": "Argueil",
+   "address": "76780 Argueil",
+   "category": "festival",
+   "sources": [
+    "jds"
+   ],
+   "sector": "hors-metropole",
+   "image_id": "",
+   "urls": []
+  },
+  {
+   "id": "49e03de97d053ba4",
+   "title": "Marché de Noël Bracquetuit",
+   "description": "Venez préparer Noël à Bracquetuit à l'occasion du marché de Noël.",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "09:00",
+   "location": "Salle des Fêtes",
+   "address": "76850 Bracquetuit",
+   "category": "festival",
+   "sources": [
+    "jds"
+   ],
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Venez préparer Noël à Bracquetuit à l'occasion du marché de Noël",
+   "urls": []
+  },
+  {
+   "id": "cf9c872802dd8894",
+   "title": "Marché de Noël de Fresquiennes",
+   "description": "La commune de Fresquiennes et son Club des Loisirs vous invitent à son marché de Noël ce week-end des 12 et 14 décembre.\n\n  Une cinquantaine d'exposants […]",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-13",
+   "time": "",
+   "location": "Salle des fêtes",
+   "address": "Rue du Centre, 76570 Fresquiennes",
+   "category": "festival",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.56398,
+   "lng": 1.00463,
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Une cinquantaine d'exposants vous attendent au marché de Noël de Fresquiennes",
+   "urls": []
+  },
+  {
+   "id": "51805b3955629d6c",
+   "title": "Marché de Noël de Pont-saint-Pierre",
+   "description": "Le Comité des fêtes de Pont-Sainte-Pierre vous présente le marché de Noël artisanal, le samedi 12 décembre, de 9 h à 19 h, à la salle Calvo.\nBuvette sur […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "09:00",
+   "location": "Pont-Saint-Pierre",
+   "address": "27360 Pont-Saint-Pierre",
+   "category": "festival",
+   "sources": [
+    "jds"
+   ],
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Le marché de Noël artisanal vous attend le samedi 12 décembre à la salle Calvo",
+   "urls": []
+  },
+  {
+   "id": "409ea1fdc04b0a14",
+   "title": "Marché de Noël du centre André-Malraux",
+   "description": "Noël",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "10:00",
+   "location": "Centre André-Malraux",
+   "address": "Rue François-Couperin, 76000 Rouen",
+   "lat": 49.44882,
+   "lng": 1.13851,
+   "sector": "rive-droite",
+   "category": "festival",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "10:00",
+     "end": "17:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "8130563c16023cbb",
+   "urls": []
+  },
+  {
+   "id": "9bc42e185f38383f",
+   "title": "Maustetytöt",
+   "description": "Le duo finlandais Maustetytöt se produit au 106 de Rouen le samedi 12 décembre 2026 à 20h. Portées par leurs mélodies entraînantes et leurs textes d'une […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "20:00",
+   "location": "Le 106",
+   "address": "76100 Rouen",
+   "category": "musique",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "sector": "rive-gauche",
+   "image_id": "0e70c1975f6b086c",
+   "hook": "Le duo finlandais Maustetytöt se produit au 106 de Rouen le 12 décembre",
+   "urls": []
+  },
+  {
+   "id": "29053d7cba8393ef",
+   "title": "Musique et doudou",
+   "description": "De 0 à 4 ans\nDurée 30 min\n\nEt si les tout-petits découvraient le plaisir des concerts avant même d’avoir 4 ans ? Avec […]",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-13",
+   "time": "",
+   "location": "Théâtre des Arts",
+   "address": "7 rue du Docteur-Robert-Rambert, 76000 Rouen",
+   "lat": 49.43979,
+   "lng": 1.08991,
+   "sector": "rive-droite",
+   "category": "musique",
+   "sources": [
+    "jds",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "09:30",
+     "end": "10:00"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "10:30",
+     "end": "11:00"
+    },
+    {
+     "date": "2026-12-12",
+     "start": "11:30",
+     "end": "12:00"
+    },
+    {
+     "date": "2026-12-13",
+     "start": "09:30",
+     "end": "10:00"
+    },
+    {
+     "date": "2026-12-13",
+     "start": "10:30",
+     "end": "11:00"
+    },
+    {
+     "date": "2026-12-13",
+     "start": "11:30",
+     "end": "12:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "c0321dd87668c285",
+   "hook": "Les tout-petits découvrent le plaisir des concerts avant l'âge de 4 ans",
+   "urls": []
+  },
+  {
+   "id": "88d4bb2d3950426b",
+   "title": "Nes",
+   "description": "Le rappeur NeS investit la scène du 106 à Rouen le samedi 12 décembre 2026 à 20h. Originaire du Val-de-Marne, cet artiste de la nouvelle génération […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "20:00",
+   "location": "Le 106",
+   "address": "76100 Rouen",
+   "category": "musique",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "sector": "rive-gauche",
+   "image_id": "c843252dfcfed205",
+   "hook": "Le rappeur NeS investit la scène du 106 à Rouen le 12 décembre",
+   "urls": []
+  },
+  {
+   "id": "819fdf24f7016be4",
+   "title": "Petit Ange de Noël",
+   "description": "Rouen Givrée",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "15:30",
+   "location": "Place Saint-Sever",
+   "address": "Place Saint-Sever, 76100 Rouen",
+   "lat": 49.43063,
+   "lng": 1.08533,
+   "sector": "rive-gauche",
+   "category": "festival",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "15:30",
+     "end": "18:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "9e7764a2ee7ed969",
+   "urls": []
+  },
+  {
+   "id": "dad267260da680a4",
+   "title": "Quevilly - Aubagne (Football National 1)",
+   "description": "",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "14:45",
+   "location": "Stade Robert Diochon",
+   "address": "76140 Le Petit-Quevilly",
+   "category": "sport",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.41081,
+   "lng": 1.07013,
+   "sector": "metropole",
+   "image_id": "5a7d5c15c622d3bf",
+   "urls": []
+  },
+  {
+   "id": "11a9c8f38d512d1a",
+   "title": "RMB (F) - Feytiat",
+   "description": "Basket féminin",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "20:00",
+   "location": "Kindarena",
+   "address": "40 rue de Lillebonne, 76000 Rouen",
+   "lat": 49.44785,
+   "lng": 1.06328,
+   "sector": "rive-droite",
+   "category": "sport",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "20:00",
+     "end": "22:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "97c88d57ecfedc75",
+   "urls": []
+  },
+  {
+   "id": "f655697e00946d4d",
+   "title": "Rouen - Feytiat (Basketball Ligue 2 féminines)",
+   "description": "",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "20:00",
+   "location": "Rouen",
+   "address": "76000 Rouen",
+   "category": "sport",
+   "sources": [
+    "jds"
+   ],
+   "sector": "rive-droite",
+   "image_id": "7bbc0fb00fd89d8a",
+   "urls": []
+  },
+  {
+   "id": "ee5a0f114597277a",
+   "title": "Rouen gourmande",
+   "description": "Une savoureuse balade entre gastronomie et patrimoine. \nÉpicuriens, gourmets ou gourmands, cette visite est faite pour vous ! Elle vous emmène à la […]",
+   "date_start": "2026-12-12",
+   "date_end": "2027-03-20",
+   "time": "",
+   "location": "25 place de la cathédrale",
+   "address": "76000 Rouen",
+   "category": "famille",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.44032,
+   "lng": 1.09355,
+   "sector": "rive-droite",
+   "image_id": "",
+   "hook": "Partez pour une savoureuse balade entre gastronomie et patrimoine à Rouen",
+   "urls": []
+  },
+  {
+   "id": "e54b2a473a0ffc5f",
+   "title": "Soirée dansante à La Bertelière Rouen, Saint Martin du Vivier",
+   "description": "Soirée dansante Bertelière\nNous avons le plaisir de vous convier aux différentes soirées que nous organisons pour l’année.\nNous vous proposons […]",
+   "date_start": "2026-12-12",
+   "date_end": "2027-12-11",
+   "time": "",
+   "location": "La Bertelière Original Relais Rouen",
+   "address": "1641 avenue du Mesnil Grémichon, 76160 Saint-Martin-du-Vivier",
+   "category": "spectacles",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.46756,
+   "lng": 1.15056,
+   "sector": "metropole",
+   "image_id": "",
+   "hook": "Participez aux soirées dansantes organisées à La Bertelière",
+   "urls": []
+  },
+  {
+   "id": "d416b73068f78768",
+   "title": "Sortie Nature : Décos de Noël Sauvages",
+   "description": "Partez à la cueillette de trésors naturels et transformez-les en décorations de Noël uniques ! Une activité créative et ludique pour petits et […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "14:00",
+   "location": "357 Rue Alexis Ricordel",
+   "address": "76970 Motteville",
+   "category": "festival",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.6364,
+   "lng": 0.85045,
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Partez à la cueillette de trésors naturels pour créer vos décorations",
+   "urls": []
+  },
+  {
+   "id": "76dc90b94785b34b",
+   "title": "Spectacle \"Bookiwi\"",
+   "description": "Deux comédiennes, une valise et des livres ! Un spectacle poétique, visuel et burlesque où l’imaginaire prend vie. À savourer en famille dès 2 ans.",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "15:30",
+   "location": "Médiathèque L'Odyssée - Saint-Aubin-lès-Elbeuf",
+   "address": "11 espace des foudriots, 76410, Saint-Aubin-lès-Elbeuf",
+   "lat": 49.30283,
+   "lng": 1.01307,
+   "sector": "metropole",
+   "category": "spectacles",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "15:30",
+     "end": "16:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "b181bd6f3a46a0c1",
+   "hook": "Un spectacle poétique et burlesque à savourer en famille dès 2 ans",
+   "urls": []
+  },
+  {
+   "id": "ed4b3cb437c528f7",
+   "title": "Vélo parade musicale",
+   "description": "Rouen Givrée",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "17:30",
+   "location": "Hôtel de ville de Rouen",
+   "address": "Place du Géneral de Gaulle, Rouen, 76000, Rouen",
+   "lat": 49.44255,
+   "lng": 1.09848,
+   "sector": "rive-droite",
+   "category": "festival",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "17:30",
+     "end": "18:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "7f1f0df184af5761",
+   "urls": []
+  },
+  {
+   "id": "23a55f296aefc79e",
+   "title": "Véronique Gallo - la Vraie Vie",
+   "description": "L'humoriste belge Véronique Gallo présente son spectacle \"La Vraie Vie\" au Théâtre à l'Ouest de Rouen le samedi 12 décembre 2026 à 21h. Dernier […]",
+   "date_start": "2026-12-12",
+   "date_end": null,
+   "time": "21:00",
+   "location": "Théâtre à l'Ouest",
+   "address": "76000 Rouen",
+   "category": "spectacles",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "sector": "rive-droite",
+   "image_id": "29d8dc7e526578eb",
+   "hook": "L'humoriste Véronique Gallo présente son spectacle au Théâtre à l'Ouest",
+   "urls": []
+  },
+  {
+   "id": "7949a1fecb786605",
+   "title": "Visite commentée",
+   "description": "Les incontournables",
+   "date_start": "2026-12-12",
+   "date_end": "2026-12-12",
+   "time": "15:00",
+   "location": "Musée Le Secq des Tournelles",
+   "address": "2, rue Jacques-Villon, Rouen, 76000, Rouen",
+   "lat": 49.44419,
+   "lng": 1.09492,
+   "sector": "rive-droite",
+   "category": "famille",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "sessions": [
+    {
+     "date": "2026-12-12",
+     "start": "15:00",
+     "end": "16:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "fb4ba02859a14bb9",
+   "urls": []
+  },
+  {
+   "id": "98441bb4b5224be6",
+   "title": "Visite guidée - Le monument juif, \"la Maison Sublime\"",
+   "description": "Découvert il y a plus de 30 ans, lors de travaux dans la cour du Parlement de Normandie, il s'agit du plus ancien monument juif conservé en Europe […]",
+   "date_start": "2026-12-12",
+   "date_end": "2027-01-30",
+   "time": "",
+   "location": "Office de Tourisme de la Communauté de Rouen vallée de Seine Normandie",
+   "address": "25, place de la Cathédrale, 76000 Rouen",
+   "category": "famille",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.44032,
+   "lng": 1.09355,
+   "sector": "rive-droite",
+   "image_id": "",
+   "hook": "Découvrez le plus ancien monument juif conservé en Europe",
+   "urls": []
+  },
+  {
+   "id": "f7799b5082c42f40",
+   "title": "Visite thématique \"Mythes et légendes de la Seine\"",
+   "description": "Plongez dans les récits mythologiques et les légendes autour de la Seine et découvrez les histoires qui peuplent le patrimoine de Rouen : le trésor […]",
+   "date_start": "2026-12-12",
+   "date_end": "2027-01-23",
+   "time": "",
+   "location": "Musée Maritime Fluvial et Portuaire de Rouen",
+   "address": "13 Quai Emile Duchemin, 76000 Rouen",
+   "category": "famille",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.44375,
+   "lng": 1.0549,
+   "sector": "rive-droite",
+   "image_id": "",
+   "hook": "Plongez dans les récits mythologiques et les légendes autour de la Seine",
+   "urls": []
+  },
+  {
+   "id": "495775e565068c28",
+   "title": "24ème Tremplin de la Traverse",
+   "description": "Le 24ème Tremplin de la Traverse se tient le dimanche 13 décembre 2026 à partir de 15h30 à La Traverse, à Cléon. Cet événement réunit des groupes de […]",
+   "date_start": "2026-12-13",
+   "date_end": null,
+   "time": "15:30",
+   "location": "La Traverse",
+   "address": "76410 Cléon",
+   "category": "musique",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "sector": "metropole",
+   "image_id": "8322fb510547908f",
+   "hook": "Le 24ème Tremplin de la Traverse se tient le dimanche 13 décembre",
+   "urls": []
+  },
+  {
+   "id": "098bffa8de146144",
+   "title": "Atelier de câlinothérapie en groupe",
+   "description": "La date du prochain atelier de câlinothérapie en groupe approche  !!!\nRETROUVEZ LA CHALEUR HUMAINE DONT VOUS AVEZ PROFONDÉMENT […]",
+   "date_start": "2026-12-13",
+   "date_end": null,
+   "time": "14:00",
+   "location": "Cabinet Dame Nath'ure",
+   "address": "49 Brémontier, 76100 Rouen",
+   "category": "ateliers",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "lat": 49.41927,
+   "lng": 1.08106,
+   "sector": "rive-gauche",
+   "image_id": "46c83ae64b5d97f1",
+   "hook": "Retrouvez la chaleur humaine lors d'un atelier de câlinothérapie",
+   "urls": []
+  },
+  {
+   "id": "1e66b1a4668ff7d7",
+   "title": "Boules de Noël Scintillantes",
+   "description": "Rouen Givrée",
+   "date_start": "2026-12-13",
+   "date_end": "2026-12-13",
+   "time": "09:30",
+   "location": "Place Saint-Sever",
+   "address": "Place Saint-Sever, 76100 Rouen",
+   "lat": 49.43063,
+   "lng": 1.08533,
+   "sector": "rive-gauche",
+   "category": "festival",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "09:30",
+     "end": "12:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "2027c47d39929a12",
+   "urls": []
+  },
+  {
+   "id": "af352b7ff17981ae",
+   "title": "Candlelight : Coldplay & Imagine Dragons",
+   "description": "⭐ Candlelight vous offre des expériences musicales magiques dans de magnifiques lieux éclairés à la bougie. Achetez vos billets dès maintenant pour ce […]",
+   "date_start": "2026-12-13",
+   "date_end": null,
+   "time": "21:00",
+   "location": "Historial Jeanne d’Arc",
+   "address": "76000 Rouen",
+   "category": "musique",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "lat": 49.44038,
+   "lng": 1.09592,
+   "sector": "rive-droite",
+   "image_id": "e75a242800826819",
+   "hook": "Profitez d'un concert éclairé à la bougie reprenant Coldplay et Imagine Dragons",
+   "urls": []
+  },
+  {
+   "id": "1f8e877b5dec2991",
+   "title": "Candlelight : hommage à Michael Jackson",
+   "description": "⭐ Les concerts Candlelight offrent une parenthèse musicale magique et multisensorielle unique au cœur de lieux grandioses à Rouen. Achète tes billets dès […]",
+   "date_start": "2026-12-13",
+   "date_end": null,
+   "time": "19:00",
+   "location": "Historial Jeanne d’Arc",
+   "address": "76000 Rouen",
+   "category": "musique",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "lat": 49.44038,
+   "lng": 1.09592,
+   "sector": "rive-droite",
+   "image_id": "a1e6f47f073414ea",
+   "hook": "Vivez une parenthèse musicale magique avec un hommage à Michael Jackson",
+   "urls": []
+  },
+  {
+   "id": "e616e2cb6d659955",
+   "title": "Christmas carol service",
+   "description": "Chants",
+   "date_start": "2026-12-13",
+   "date_end": "2026-12-13",
+   "time": "17:00",
+   "location": "Temple Saint-Eloi",
+   "address": "Place Martin Luther King, 76000 Rouen",
+   "lat": 49.44189,
+   "lng": 1.08761,
+   "sector": "rive-droite",
+   "category": "musique",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "17:00",
+     "end": "18:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "2f3fa62886336f32",
+   "urls": []
+  },
+  {
+   "id": "63ccbe7ef4ab0b26",
+   "title": "COMPLET | Contes aux temps de Noël et de l’hiver",
+   "description": "Venez partager en famille des contes autour des fêtes de fin d’année et du froid de l’hiver, le tout bien au chaud. Les contes seront suivis d’une création manuelle.",
+   "date_start": "2026-12-13",
+   "date_end": "2026-12-13",
+   "time": "15:00",
+   "location": "Maison des forêts de Darnétal",
+   "address": "Allée du bois du Roule, 76160 Darnétal",
+   "lat": 49.43808,
+   "lng": 1.1603,
+   "sector": "metropole",
+   "category": "famille",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "15:00",
+     "end": "16:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "649233f6250b25d2",
+   "hook": "Partagez en famille des contes d'hiver suivis d'une création manuelle",
+   "urls": []
+  },
+  {
+   "id": "d341b45987b78290",
+   "title": "Concert de Noël de Sylvia FERNANDEZ",
+   "description": "Dimanche 13 décembre à 16h, la Municipalité de La Neuville-Chant-d’Oisel accueillera au sein de l’Eglise Notre-Dame, Sylvia Fernandez et l’orchestre Vivalti, pour un concert gospel et chants de Noël.",
+   "date_start": "2026-12-13",
+   "date_end": "2026-12-13",
+   "time": "16:00",
+   "location": "Eglise La Neuville Chant d'Oisel",
+   "address": "rue de l'Eglise 76520 LA NEUVILLE CHANT D'OISEL, 76520, La Neuville-Chant-d'Oisel",
+   "lat": 49.37236,
+   "lng": 1.23211,
+   "sector": "metropole",
+   "category": "musique",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "16:00",
+     "end": "17:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "a3b18b1fbe352b0e",
+   "hook": "Sylvia Fernandez et l'orchestre Vivalti donnent un concert gospel et de Noël",
+   "urls": []
+  },
+  {
+   "id": "633b637bca9aadcf",
+   "title": "Création d’un rameau de gui en tissus [Atelier Réemploi]",
+   "description": "atelier créatif éco-responsable",
+   "date_start": "2026-12-13",
+   "date_end": "2026-12-13",
+   "time": "14:30",
+   "location": "Pavillon des transitions",
+   "address": "Quai de Boisguilbert, 76000 Rouen",
+   "lat": 49.44381,
+   "lng": 1.07295,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "14:30",
+     "end": "17:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "015187fd7536d9d2",
+   "urls": []
+  },
+  {
+   "id": "5d25afe45f9506d0",
+   "title": "Impressionnisme, Rouen vue par Monet & Cie",
+   "description": "Arpentez les rues qui ont marqué les maîtres de l’impressionnisme et contemplez les œuvres au Musée des Beaux-Arts.\nTerre d’inspiration et […]",
+   "date_start": "2026-12-13",
+   "date_end": "2027-03-28",
+   "time": "",
+   "location": "Centre-ville de Rouen",
+   "address": "Place de la Cathédrale, 76000 Rouen",
+   "category": "famille",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.44027,
+   "lng": 1.09363,
+   "sector": "rive-droite",
+   "image_id": "",
+   "hook": "Arpentez les rues qui ont marqué les maîtres de l’impressionnisme",
+   "urls": []
+  },
+  {
+   "id": "fa367fdf54886e4d",
+   "title": "Le Grand Cirque de Noël - l'Ecole des Lutins & l'Oiseau Magique",
+   "description": "Le Grand Cirque de Noël revient avec un nouveau spectacle familial, interactif et plein de magie : \"L'École des Lutins et l'Oiseau Magique\". La […]",
+   "date_start": "2026-12-13",
+   "date_end": null,
+   "time": "10:30",
+   "location": "Zénith",
+   "address": "44, avenue des Canadiens, Le Grand-Quevilly, 76120, Le Grand-Quevilly",
+   "lat": 49.41281,
+   "lng": 1.07286,
+   "sector": "metropole",
+   "category": "spectacles",
+   "sources": [
+    "jds",
+    "openagenda_metropole"
+   ],
+   "free": false,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "10:30",
+     "end": "12:30"
+    },
+    {
+     "date": "2026-12-13",
+     "start": "15:00",
+     "end": "17:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "1a797a87caec2862",
+   "hook": "Le Grand Cirque de Noël présente son spectacle L'École des Lutins",
+   "urls": []
+  },
+  {
+   "id": "64f4338c3d17d5bc",
+   "title": "Les amis de Saint-Jacques",
+   "description": "Marché de Noël",
+   "date_start": "2026-12-13",
+   "date_end": "2026-12-13",
+   "time": "10:00",
+   "location": "Salle Entre Seine",
+   "address": "Saint-Jacques-sur-Darnétal, 1, passage de la chaudière, 76160, Saint-Jacques-sur-Darnétal",
+   "lat": 49.44096,
+   "lng": 1.21099,
+   "sector": "metropole",
+   "category": "festival",
+   "sources": [
+    "openagenda_metropole"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "10:00",
+     "end": "18:00"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "1ba41f3bfe5ba3ac",
+   "urls": []
+  },
+  {
+   "id": "de776a064905a2fd",
+   "title": "Les concerts d'orgue à l’abbatiale Saint-Ouen",
+   "description": "",
+   "date_start": "2026-12-13",
+   "date_end": "2026-12-20",
+   "time": "",
+   "location": "Abbatiale Saint-Ouen",
+   "address": "25 Place du Général de Gaulle, 76000 Rouen",
+   "category": "musique",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.44322,
+   "lng": 1.09822,
+   "sector": "rive-droite",
+   "image_id": "",
+   "urls": []
+  },
+  {
+   "id": "cd15753e23497115",
+   "title": "Maquillage pour petits et grands",
+   "description": "Rouen Givrée",
+   "date_start": "2026-12-13",
+   "date_end": "2026-12-13",
+   "time": "14:30",
+   "location": "Place Saint-Sever",
+   "address": "Place Saint-Sever, 76100 Rouen",
+   "lat": 49.43063,
+   "lng": 1.08533,
+   "sector": "rive-gauche",
+   "category": "festival",
+   "sources": [
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-13",
+     "start": "14:30",
+     "end": "18:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "2dc31934b503bf9a",
+   "urls": []
+  },
+  {
+   "id": "2afe5f6bc69cc02f",
+   "title": "Marché de Noël de Butot",
+   "description": "🎄🎅 MARCHÉ DE NOËL DE BUTOT : LA MAGIE DES FÊTES S'INVITE AU VILLAGE ! 🎅🎄\nEnvie de plonger dans l'ambiance de […]",
+   "date_start": "2026-12-13",
+   "date_end": null,
+   "time": "09:00",
+   "location": "Butot",
+   "address": "76890 Butot",
+   "category": "festival",
+   "sources": [
+    "jds"
+   ],
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "La magie des fêtes s'invite au village avec le marché de Noël de Butot",
+   "urls": []
+  },
+  {
+   "id": "d596b6d31da99042",
+   "title": "Mariage, Embrouilles & Amuse-Gueule",
+   "description": "La comédie Mariage, Embrouilles & Amuse-Gueule s'invite sur la scène du Théâtre à l'Ouest à Rouen pour deux dates : le dimanche 27 septembre 2026 […]",
+   "date_start": "2026-12-13",
+   "date_end": null,
+   "time": "15:00",
+   "location": "Théâtre à l'Ouest",
+   "address": "76000 Rouen",
+   "category": "spectacles",
+   "sources": [
+    "jds"
+   ],
+   "free": false,
+   "sector": "rive-droite",
+   "image_id": "627ddfbce26377d0",
+   "hook": "La comédie Mariage, Embrouilles et Amuse-Gueule s'invite au Théâtre à l'Ouest",
+   "urls": []
+  },
+  {
+   "id": "7dbf45e70370fd38",
+   "title": "Pitchounes - Éveil au poney",
+   "description": "Le lutin farceur adore jouer des tours à Noël ! Il s'amuse encore à cacher des surprises partout.\nPartons ensemble à poney à la recherche des […]",
+   "date_start": "2026-12-13",
+   "date_end": null,
+   "time": "10:30",
+   "location": "L'Écurie du Bonheur - Ferme de Gerval",
+   "address": "76780 La Hallotière",
+   "category": "famille",
+   "sources": [
+    "jds"
+   ],
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Partez à poney à la recherche des surprises cachées du lutin farceur",
+   "urls": []
+  },
+  {
+   "id": "befe5e38c86c6c14",
+   "title": "Stage de sculpture d’après modèle vivant",
+   "description": "Stage proposé par l'Atelier de sculpture Djef-Art et animé par M-DAN\nDe tous les médiums artistiques, la terre est l'un des médiums les plus ludiques ; […]",
+   "date_start": "2026-12-13",
+   "date_end": "2027-11-21",
+   "time": "",
+   "location": "39 Rue du Bac",
+   "address": "76000 Rouen",
+   "category": "ateliers",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.43912,
+   "lng": 1.09413,
+   "sector": "rive-droite",
+   "image_id": "",
+   "hook": "Participez à un stage de sculpture d’après modèle vivant",
+   "urls": []
+  },
+  {
+   "id": "6cf6625d796057d2",
+   "title": "Trail de Noël",
+   "description": "Le running club et la commune de Montigny vous donnent rendez-vous ce dimanche 14 décembre pour sa 16e édition du Trail de Noël de Montigny !\nLes trois […]",
+   "date_start": "2026-12-13",
+   "date_end": null,
+   "time": "08:30",
+   "location": "Rue de l'Eglise",
+   "address": "76380 Montigny",
+   "category": "sport",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.46066,
+   "lng": 0.99457,
+   "sector": "hors-metropole",
+   "image_id": "de9bd0723a5d6bcd",
+   "hook": "Participez à la 16e édition du Trail de Noël de Montigny",
+   "urls": []
+  },
+  {
+   "id": "c5c0db47159a4167",
+   "title": "Vannerie de Noël",
+   "description": "En cette fin d’année, créez un décor de Noël avec les plantes qui bordent nos chemins. Rendez-vous : parking du site, 1476 rue de la Charretière à […]",
+   "date_start": "2026-12-13",
+   "date_end": null,
+   "time": "14:00",
+   "location": "1476 Rue Charretière",
+   "address": "76940 Heurteauville",
+   "category": "famille",
+   "sources": [
+    "jds"
+   ],
+   "lat": 49.44987,
+   "lng": 0.80727,
+   "sector": "hors-metropole",
+   "image_id": "",
+   "hook": "Créez un décor de Noël avec les plantes qui bordent nos chemins",
+   "urls": []
+  },
+  {
+   "id": "3eafaa68af0d5c7f",
+   "title": "Tu me lis ça ?",
+   "description": "Un rendez-vous de lecture individuelle dès le plus jeune âge ! Il n’est jamais trop tôt pour favoriser la rencontre des enfants et des livres.",
+   "date_start": "2026-12-16",
+   "date_end": "2027-01-06",
+   "time": "15:00",
+   "location": "Bibliothèque Aretha-Franklin",
+   "address": "65 Avenue de Bretagne, 76100 Rouen",
+   "lat": 49.43126,
+   "lng": 1.08266,
+   "sector": "rive-gauche",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2026-12-16",
+     "start": "15:00",
+     "end": "17:00"
+    },
+    {
+     "date": "2027-01-06",
+     "start": "15:00",
+     "end": "17:00",
+     "location": "Bibliothèque Émilie-du-Châtelet",
+     "address": "Place de Châtelet, 76000 Rouen",
+     "lat": 49.46258,
+     "lng": 1.13374,
+     "sector": "rive-droite"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "continuous": false,
+   "image_id": "eda11a71f1fac830",
+   "urls": []
+  },
+  {
+   "id": "5f1999f76c667e8b",
+   "title": "Déclics : rendez-vous numériques individuels janvier-février",
+   "description": "Venez à nos rendez-vous individuels gratuits pour résoudre vos soucis numériques.",
+   "date_start": "2027-01-05",
+   "date_end": "2027-01-05",
+   "time": "15:45",
+   "location": "Bibliothèque Parment",
+   "address": "8 All. Eugène Delacroix, 76000 Rouen",
+   "lat": 49.44296,
+   "lng": 1.09311,
+   "sector": "rive-droite",
+   "category": "ateliers",
+   "sources": [
+    "openagenda_bibliotheques",
+    "openagenda_metropole",
+    "openagenda_rouen"
+   ],
+   "free": true,
+   "sessions": [
+    {
+     "date": "2027-01-05",
+     "start": "15:45",
+     "end": "16:30"
+    }
+   ],
+   "sessions_until": "2027-01-06",
+   "image_id": "b023ffe04f4ebe39",
+   "urls": []
+  }
+ ]
+}
