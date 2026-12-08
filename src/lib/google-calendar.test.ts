@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleCalendarUrl } from "./google-calendar";
+import { clockInstant, googleCalendarUrl } from "./google-calendar";
 import type { Event, Session } from "./types";
 
 // 11:00 in Paris.
@@ -135,5 +135,13 @@ describe("googleCalendarUrl", () => {
       { date: "2026-12-12", start: "15:00", end: "16:00" },
     ] };
     expect(params(e, { today: "2026-12-09", time: "" }).p.get("dates")).toBe("20261209T080000/20261209T090000");
+  });
+});
+
+describe("clockInstant", () => {
+  it("reads the useNow clock in Paris time, winter and summer", () => {
+    expect(clockInstant({ today: "2026-12-09", time: "11:00" }).toISOString()).toBe("2026-12-09T10:00:00.000Z");
+    expect(clockInstant({ today: "2026-07-14", time: "11:00" }).toISOString()).toBe("2026-07-14T09:00:00.000Z");
+    expect(clockInstant({ today: "2026-12-09", time: "" }).toISOString()).toBe("2026-12-08T23:00:00.000Z");
   });
 });

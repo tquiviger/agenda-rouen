@@ -33,7 +33,7 @@ function fold(line: string): string {
 
 const TIME = /^\d{2}:\d{2}$/;
 
-export interface Slot {
+interface Slot {
   start: Date;
   finish: Date;
   /** First instant the slot counts as over; keep in step with `isOverAt`, which the page applies to the minute. */
@@ -121,7 +121,6 @@ const icsDates = (dates: ExportDates) =>
     ? [`DTSTART:${compactUtc(dates.slot.start)}`, `DTEND:${compactUtc(dates.slot.finish)}`]
     : [`DTSTART;VALUE=DATE:${compactDate(dates.first)}`, `DTEND;VALUE=DATE:${compactDate(addDays(dates.last, 1))}`];
 
-/** Joined as both exports write it. */
 export const placeText = (place: Place) => [place.location, place.address].filter(Boolean).join(", ");
 
 function vevents(event: Event, now: Date, allSessions: boolean): string[] {

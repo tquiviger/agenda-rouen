@@ -6,7 +6,7 @@ import EventImage from "@/components/EventImage";
 import { starClass } from "@/components/SaveButton";
 import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
 import { downloadIcs, slugify } from "@/lib/download";
-import { googleCalendarUrl } from "@/lib/google-calendar";
+import { clockInstant, googleCalendarUrl } from "@/lib/google-calendar";
 import { buildIcs } from "@/lib/ics";
 import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
@@ -184,7 +184,7 @@ function EventDetails({ event, today, time, onClose, saved, onToggleSave }: Omit
             </a>
             <button
               type="button"
-              onClick={() => downloadIcs(buildIcs(event), slugify(event.title))}
+              onClick={() => downloadIcs(buildIcs(event, clockInstant({ today, time })), slugify(event.title))}
               className={CALENDAR_CLASS}
             >
               <CalendarDays className="size-5 shrink-0" aria-hidden />
