@@ -95,7 +95,8 @@ Sans `GEMINI_API_KEY` en local, les événements sans catégorie connue sont cla
 1. Importer le repo dans Vercel (framework Next.js, racine du repo).
 2. Settings > Git > Deploy Hooks : créer un hook sur `main`, copier l'URL.
 3. Settings > Environment Variables (Production) : `GEMINI_API_KEY`, `CRON_SECRET` (chaîne aléatoire, par exemple `openssl rand -hex 32`), `DEPLOY_HOOK_URL`.
-4. Déployer. Le cron défini dans `vercel.json` apparaît dans Settings > Cron Jobs, avec un bouton pour le lancer à la main.
+4. Onglet Analytics : activer Web Analytics (sans cookie). Sans cela, le script de mesure répond 404 et aucune visite n'est comptée.
+5. Déployer. Le cron défini dans `vercel.json` apparaît dans Settings > Cron Jobs, avec un bouton pour le lancer à la main.
 
 ## Structure
 
