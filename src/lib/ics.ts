@@ -172,6 +172,8 @@ export const buildSubscription = (events: Event[], now: Date, name: string): str
   calendar(
     events.flatMap((e) => vevents(e, now, true)),
     [
+      // Some Outlook versions want it on a published calendar.
+      "METHOD:PUBLISH",
       `X-WR-CALNAME:${escapeText(name)}`,
       "X-WR-TIMEZONE:Europe/Paris",
       `REFRESH-INTERVAL;VALUE=DURATION:${SUBSCRIPTION_REFRESH}`,

@@ -86,7 +86,7 @@ describe("buildCategoryFeed", () => {
 
   it("names the calendar and asks subscribers to refresh twice a day", () => {
     const ics = buildCategoryFeed(file, "cinéma");
-    expect(ics).toContain("\r\nX-WR-CALNAME:Agenda Rouen · Ciné\r\n");
+    expect(ics).toContain("\r\nX-WR-CALNAME:Rouen/Sorties · Ciné\r\n");
     expect(ics).toContain("\r\nX-WR-TIMEZONE:Europe/Paris\r\n");
     expect(ics).toContain("\r\nREFRESH-INTERVAL;VALUE=DURATION:PT12H\r\n");
     expect(ics).toContain("\r\nX-PUBLISHED-TTL:PT12H\r\n");

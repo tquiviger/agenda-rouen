@@ -18,7 +18,7 @@ export const feedLinks = (host: string, category: Category): { webcal: string; h
   https: `https://${host}${feedPath(category)}`,
 });
 
-export const feedName = (category: Category): string => `Agenda Rouen · ${CATEGORY_LABELS[category]}`;
+export const feedName = (category: Category): string => `Rouen/Sorties · ${CATEGORY_LABELS[category]}`;
 
 /** As of the build (`generated_at`): servers read the feed hours later, it must not depend on that time. */
 export const buildCategoryFeed = (file: EventsFile, category: Category): string =>

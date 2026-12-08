@@ -32,7 +32,7 @@ export default async function Calendars() {
         <h1 className="headline mt-6 text-4xl sm:text-5xl">Les sorties dans votre agenda</h1>
         <div className="mt-6 space-y-3 text-ink-2">
           <p>Abonnez-vous à une catégorie : ses événements des 30 prochains jours apparaissent dans votre agenda.</p>
-          <p>La liste est mise à jour chaque jour. Votre agenda la relit tout seul, à son rythme (quelques heures pour Google Agenda).</p>
+          <p>La liste est mise à jour chaque jour. Votre agenda la relit automatiquement, à son rythme (quelques heures pour Google Agenda).</p>
         </div>
 
         <section aria-labelledby="how" className="mt-8 rounded-2xl bg-surface p-5 text-sm text-ink-2">
@@ -55,7 +55,7 @@ export default async function Calendars() {
               <li key={category} id={feedSlug(category)} className="py-5">
                 <div className="flex items-baseline justify-between gap-3">
                   <h2 className="headline text-2xl tracking-wider">{label}</h2>
-                  <span className="text-sm text-ink-3">{plural(count)} en ce moment</span>
+                  <span className="text-sm text-ink-3">{plural(count)}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <a
