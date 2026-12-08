@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { preload } from "react-dom";
 import { IMAGE_WIDTHS, imagePath, imageSrcSet } from "@/lib/images";
+import { placeholderArt } from "@/lib/placeholder";
 import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
 interface Props {
@@ -22,9 +23,25 @@ export default function EventImage({ event, sizes, className = "", priority = fa
   const id = event.image_id;
 
   if (!id || failed) {
+    const { Icon, tint, ink, angle } = placeholderArt(event);
     return (
-      <div className={`flex items-end overflow-hidden bg-surface-2 ${className}`} aria-hidden>
-        {showLabel && <span className="headline p-4 text-3xl text-accent">{CATEGORY_LABELS[event.category]}</span>}
+      <div
+        className={`relative flex items-end overflow-hidden bg-surface-2 ${className}`}
+        style={{ backgroundImage: `linear-gradient(${angle}deg, ${tint}, var(--surface-2))` }}
+        aria-hidden
+      >
+        {showLabel ? (
+          <>
+            <Icon
+              className="absolute -right-[6%] -top-[6%] aspect-square h-[72%] w-auto opacity-30"
+              style={{ color: ink }}
+              strokeWidth={1.25}
+            />
+            <span className="headline relative p-4 text-3xl text-accent">{CATEGORY_LABELS[event.category]}</span>
+          </>
+        ) : (
+          <Icon className="m-auto size-1/2" style={{ color: ink }} strokeWidth={1.75} />
+        )}
       </div>
     );
   }
