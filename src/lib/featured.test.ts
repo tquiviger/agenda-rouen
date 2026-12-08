@@ -33,6 +33,14 @@ describe("hero and carousel on the frozen 8 December dataset", () => {
     expect(titles(view(name).featured).filter((t) => INDIVIDUAL_HELP.includes(t))).toEqual([]);
   });
 
+  // `featuredIds` (src/pipeline/hooks.ts) runs before hooks are attached, the page after.
+  it.each(VIEWS.map((v) => v.name))("%s features the same events with or without hooks", (name) => {
+    const { tab, options } = VIEWS.find((v) => v.name === name)!;
+    const withoutHooks = EVENTS.map((e) => ({ ...e, hook: undefined }));
+    const ids = (events: Event[]) => buildTab(events, tab, NO_FILTERS, TODAY, "", options).featured.map((e) => e.id);
+    expect(ids(EVENTS)).toEqual(ids(withoutHooks));
+  });
+
   it.each([
     ["Aujourd'hui", "Déclics : rendez-vous numériques individuels novembre-décembre"],
     ["À venir, 9 décembre", "Séance d’accompagnement aux révisions"],
@@ -45,9 +53,11 @@ describe("hero and carousel on the frozen 8 December dataset", () => {
   it.each([
     ["Aujourd'hui", "Concerts de Noël du conservatoire"],
     ["Ce soir", "Concerts de Noël du conservatoire"],
-    ["Week-end", "Ça pirouette\u00a0!"],
+    // Ties with « Ça pirouette ! », also on Saturday at 18:00: the list puts it first by title.
+    ["Week-end", "Afterworks givrés"],
     ["À venir", "Afterworks givrés"],
-    ["À venir, 9 décembre", "Concerts de Noël du conservatoire"],
+    // That day the concerts first start at 17:00, not in the evening: the same score, later in the day.
+    ["À venir, 9 décembre", "Après midi givrés"],
     ["À venir, 10 décembre", "Concerts de Noël du conservatoire"],
     ["En cours", "Fridge Comedy Night"],
   ])("%s leads with %s", (name, hero) => {
@@ -57,6 +67,7 @@ describe("hero and carousel on the frozen 8 December dataset", () => {
   it("Aujourd'hui shows its evening shows and leaves the library help out of the carousel", () => {
     expect(titles(view("Aujourd'hui").featured.slice(1))).toEqual([
       "Ateliers de conversation en français",
+      "Atelier de sensibilisation à la langue des signes française",
       "La langue des signes française",
       "Je suis venue vous lire : ralentir",
       "Les vins de fête originaux",
@@ -66,7 +77,6 @@ describe("hero and carousel on the frozen 8 December dataset", () => {
       "Manu Joucla & Eric Massot",
       "Cité Immersive Viking",
       "Cité Immersive Vikings",
-      "Exposition à Médiscie - Sylvia Sikken et Violaine Sausset",
       "Fridge Comedy Night",
     ]);
   });
@@ -74,9 +84,9 @@ describe("hero and carousel on the frozen 8 December dataset", () => {
   it("Week-end features concerts and shows, by time, rather than its morning ateliers", () => {
     const weekend = view("Week-end");
     expect(titles(weekend.featured.slice(1))).toEqual([
+      "Le Voyage de Léonie",
       "Musique et doudou",
-      "Spectacle \"Bookiwi\"",
-      "Afterworks givrés",
+      "Ça pirouette !",
       "Les Hurle-Vents - Théâtre du centaure - Camille",
       "\"30 impros chrono\" - Cie La Ruche",
       "Candlelight\u00a0: Céline Dion",

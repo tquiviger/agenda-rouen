@@ -318,14 +318,18 @@ describe("interestScore", () => {
     expect(score({ category: "autre" })).toBeLessThan(score({}));
   });
 
-  it("prefers an image, a hook or a long description", () => {
+  it("prefers an image or a long description", () => {
     expect(score({ image_id: "a" })).toBeGreaterThan(score({}));
-    expect(score({ hook: "Un quatuor revisite la chanson française" })).toBeGreaterThan(score({}));
     expect(score({ description: longDescription })).toBeGreaterThan(score({ description: "Concert de Noël." }));
   });
 
   it("ignores how many sources list the event", () => {
     expect(score({ sources: ["openagenda_rouen", "openagenda_metropole", "openagenda_bibliotheques"] })).toBe(score({}));
+  });
+
+  // The build picks the events to write a hook for before any is attached: the page must pick the same ones.
+  it("ignores the hook", () => {
+    expect(score({ hook: "Un quatuor revisite la chanson française" })).toBe(score({}));
   });
 });
 
@@ -349,6 +353,9 @@ describe("isFeaturable", () => {
       { title: "Concert", description: "Chant accompagné au piano." },
       { title: "Festival", description: "Trois jours de concerts. Une permanence billetterie est assurée sur place." },
       { title: "Indivisibles", category: "spectacles" as const },
+      { title: "Concert de Noël", description: "Chorale et orgue\nPermanence billetterie sur place" },
+      { title: "Exposition individuelle de Sylvia Sikken", category: "expositions" as const },
+      { title: "Peintures", description: "Une exposition individuelle de l'artiste." },
     ];
     for (const overrides of kept) expect(isFeaturable(event(overrides)), overrides.title).toBe(true);
   });

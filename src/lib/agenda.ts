@@ -325,7 +325,8 @@ const WEAK = 1;
 
 /**
  * How much an event is worth featuring, shown under `day`; only comparisons between scores mean something. The number
- * of sources is left out: it mostly flags library agendas.
+ * of sources is left out: it mostly flags library agendas. So is the hook: the build picks the events to write one for
+ * (`featuredIds`) before any is attached, and the page must pick the same ones.
  */
 export function interestScore(e: Event, day: string): number {
   let score = 0;
@@ -333,7 +334,7 @@ export function interestScore(e: Event, day: string): number {
   if (LIVELY_CATEGORIES.has(e.category)) score += STRONG;
   if (LOW_KEY_CATEGORIES.has(e.category)) score -= STRONG;
   if (e.image_id) score += STRONG;
-  if (e.hook || e.description.length >= LONG_DESCRIPTION_CHARS) score += WEAK;
+  if (e.description.length >= LONG_DESCRIPTION_CHARS) score += WEAK;
   return score;
 }
 
@@ -344,14 +345,18 @@ const UNAVAILABLE = /(^|[^\p{L}])(complet|annul[ée]e?|report[ée]e?)(?![\p{L}])
  * Individual help and drop-in services, on `comparable` text. Not "accompagnement" alone: guided visits and concerts
  * use it.
  */
-const NOT_FEATURED = /\b(individuel(le)?s?|permanences?|rendez vous numeriques?|aux (devoirs|revisions)|ecrivains? publics?)\b/;
+const NOT_FEATURED =
+  /\b((rendez vous|accompagnement|seances?|lecture|aide)( \w+){0,2} individuel(le)?s?|permanences?|rendez vous numeriques?|aux (devoirs|revisions)|ecrivains? publics?)\b/;
 
 /**
  * Can be the hero or in the carousel; otherwise it is only listed. The title and the description's first sentence are
- * read: further on, long descriptions mention a "permanence billetterie" or "places individuelles".
+ * read: further on, long descriptions mention a "permanence billetterie" or "places individuelles". A line break ends
+ * that sentence too: sources put a heading or a practical line without a full stop.
  */
-export const isFeaturable = (e: Event): boolean =>
-  !NOT_FEATURED.test(comparable(`${e.title} ${sentences(squash(e.description))[0] ?? ""}`));
+export const isFeaturable = (e: Event): boolean => {
+  const firstLine = e.description.split("\n").find((line) => line.trim()) ?? "";
+  return !NOT_FEATURED.test(comparable(`${e.title} ${sentences(squash(firstLine))[0] ?? ""}`));
+};
 
 /** What the hero can show: its own image (the category placeholder never counts), and available. */
 const isCover = (e: Event) => !!e.image_id && !UNAVAILABLE.test(e.title);
