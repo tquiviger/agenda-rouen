@@ -39,7 +39,7 @@ describe("withoutGenericImages", () => {
     const poster = "https://cibul.s3.amazonaws.com/festival-poster.jpg";
     const { raw, images: dropped } = withoutGenericImages(
       ["Trio Zéphyr", "Quatuor Ébène", "Orchestre de l'Opéra", "Chœur Accentus"].map((title) =>
-        rawEvent({ title, image_url: poster, source: "openagenda_rouen" }),
+        rawEvent({ title, image_url: poster, source: "openagenda_metropole" }),
       ),
     );
     expect(images(raw)).toEqual([poster, poster, poster, poster]);

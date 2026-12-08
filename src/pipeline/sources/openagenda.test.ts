@@ -123,7 +123,7 @@ const page = JSON.parse(
 ) as { events: Parameters<typeof parseOpenAgendaEvent>[0][] };
 
 describe("parseOpenAgendaEvent on a real API page", () => {
-  const events = page.events.map((raw) => parseOpenAgendaEvent(raw, "openagenda_rouen", WINDOW));
+  const events = page.events.map((raw) => parseOpenAgendaEvent(raw, "openagenda_metropole", WINDOW));
 
   it("parses every event", () => {
     expect(events.map((e) => e?.title)).toEqual([
@@ -174,7 +174,7 @@ const base = {
 
 describe("parseOpenAgendaEvent edge cases", () => {
   it("maps a real-shaped event", () => {
-    expect(parseOpenAgendaEvent(base, "openagenda_rouen", WINDOW)).toEqual({
+    expect(parseOpenAgendaEvent(base, "openagenda_metropole", WINDOW)).toEqual({
       title: "Puzzle participatif",
       description: "Cela fait 3 ans que notre puzzle est assemblé en moins de 10 jours.",
       date_start: "2026-12-05",
@@ -184,7 +184,7 @@ describe("parseOpenAgendaEvent edge cases", () => {
       address: "8 All. Eugène Delacroix, 76000, Rouen",
       url: "https://openagenda.com/rouen-bibliotheques/events/5730067_puzzle-participatif",
       image_url: "https://img.openagenda.com/main/dacc660e.base.image.jpg",
-      source: "openagenda_rouen",
+      source: "openagenda_metropole",
       raw_category: "",
       sector: "rive-droite",
     });
@@ -251,7 +251,7 @@ const withConditions = JSON.parse(
 ) as { events: Parameters<typeof parseOpenAgendaEvent>[0][] };
 
 describe("parseOpenAgendaEvent price conditions (real events captured on 2026-12-07)", () => {
-  const events = withConditions.events.map((raw) => parseOpenAgendaEvent(raw, "openagenda_rouen", WINDOW));
+  const events = withConditions.events.map((raw) => parseOpenAgendaEvent(raw, "openagenda_metropole", WINDOW));
 
   it("marks free events, priced events, and leaves the others unknown", () => {
     expect(events.map((e) => [e?.title, e?.free])).toEqual([

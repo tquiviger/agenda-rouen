@@ -11,8 +11,8 @@ const json = (body: unknown, status = 200) => async () => new Response(JSON.stri
 
 describe("productionBaseline", () => {
   it("returns the per-source counts of the production file", async () => {
-    const fetchImpl = fakeFetch(json({ generated_at: "x", sources: { jds: 216, openagenda_rouen: 182 }, events: [] }));
-    expect((await productionBaseline(EVENTS_URL, fetchImpl)())?.sources).toEqual({ jds: 216, openagenda_rouen: 182 });
+    const fetchImpl = fakeFetch(json({ generated_at: "x", sources: { jds: 216, openagenda_metropole: 182 }, events: [] }));
+    expect((await productionBaseline(EVENTS_URL, fetchImpl)())?.sources).toEqual({ jds: 216, openagenda_metropole: 182 });
   });
 
   it("returns the published hooks by event id, ignoring malformed entries", async () => {

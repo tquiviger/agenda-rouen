@@ -12,7 +12,6 @@ const MAX_PAGES = 50;
 
 export const AGENDAS = {
   openagenda_metropole: 11362982,
-  openagenda_rouen: 11174431,
   openagenda_bibliotheques: 8049538,
 } as const;
 
