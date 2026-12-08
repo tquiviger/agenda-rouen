@@ -378,6 +378,36 @@ describe("hero and carousel", () => {
     expect(featured([late, early])).toEqual(["Tôt", "Tard"]);
   });
 
+  it("leads with the best scored landscape image, a poster only when there is none", () => {
+    const poster = event({ title: "Affiche", image_id: "p", image_ratio: 0.71, time: "20:00" });
+    const square = event({ title: "Carré", image_id: "s", image_ratio: 1, time: "20:30" });
+    const landscape = event({ title: "Paysage", category: "ateliers", image_id: "l", image_ratio: 1.5, time: "10:00" });
+    const unknown = event({ title: "Ratio inconnu", category: "ateliers", image_id: "u", time: "11:00" });
+    expect(featured([poster, square, landscape])[0]).toBe("Paysage");
+    expect(featured([poster, square, unknown])[0]).toBe("Ratio inconnu");
+    expect(featured([square, poster])[0]).toBe("Affiche");
+  });
+
+  it("in En cours, prefers a landscape image to an event open today", () => {
+    const expo = (title: string, image_ratio: number, sessions: Session[]) =>
+      event({
+        title,
+        category: "expositions",
+        image_id: title,
+        image_ratio,
+        date_start: "2026-11-01",
+        date_end: "2026-12-31",
+        continuous: true,
+        sessions,
+        sessions_until: "2027-01-07",
+      });
+    const closedLandscape = expo("Fermée, paysage", 1.5, [{ date: "2026-12-10", start: "10:00", end: "18:00" }]);
+    const openPoster = expo("Ouverte, affiche", 0.7, [{ date: TODAY, start: "10:00", end: "18:00" }]);
+    const openLandscape = expo("Ouverte, paysage", 1.5, [{ date: TODAY, start: "10:00", end: "18:00" }]);
+    expect(featured([closedLandscape, openPoster], "ongoing")[0]).toBe("Fermée, paysage");
+    expect(featured([closedLandscape, openPoster, openLandscape], "ongoing")[0]).toBe("Ouverte, paysage");
+  });
+
   it("never picks a sold-out or cancelled event as the hero", () => {
     const soldOut = event({ title: "COMPLET | Concert de Noël", image_id: "a", time: "20:00" });
     const cancelled = event({ title: "Concert annulé", image_id: "b", time: "20:00" });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import frozen from "./__fixtures__/events-2026-12-08.json";
 import { buildTab, NO_FILTERS, type Tab, type TabOptions } from "./agenda";
+import { showsWhole } from "./images";
 import type { Event } from "./types";
 
 // The events Aujourd'hui and Week-end listed on Tuesday 8 December 2026, and the individual help of the next days.
@@ -98,5 +99,16 @@ describe("hero and carousel on the frozen 8 December dataset", () => {
       "Candlelight\u00a0: Coldplay & Imagine Dragons",
     ]);
     expect(weekend.featured.some((e) => e.category === "ateliers")).toBe(false);
+  });
+
+  it.each(VIEWS.map((v) => v.name))("%s leads with a landscape image", (name) => {
+    expect(showsWhole(view(name).featured[0])).toBe(false);
+  });
+
+  it("without a landscape image, Aujourd'hui leads with its best scored square or portrait one, shown whole", () => {
+    const noLandscape = EVENTS.filter((e) => !e.image_id || showsWhole(e));
+    const [hero] = buildTab(noLandscape, "today", NO_FILTERS, TODAY).featured;
+    expect(hero.title).toBe("Manu Joucla & Eric Massot");
+    expect(showsWhole(hero)).toBe(true);
   });
 });

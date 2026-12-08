@@ -23,3 +23,13 @@ export function imagePath(id: string, width: ImageWidth, format: ImageFormat): s
 export function imageSrcSet(id: string, format: ImageFormat): string {
   return IMAGE_WIDTHS.map((w) => `${imagePath(id, w, format)} ${w}w`).join(", ");
 }
+
+/** Under this width / height ratio (posters, squares), cropping to the hero or fiche frame cuts their text off. */
+const WHOLE_UNDER_RATIO = 1.3;
+
+/**
+ * Shown whole on a blurred copy of itself in the hero and the fiche, rather than cropped. Carousel and list thumbnails
+ * always crop. An unknown ratio (production data from before ratios, a failed read) crops.
+ */
+export const showsWhole = ({ image_ratio }: { image_ratio?: number }): boolean =>
+  image_ratio !== undefined && image_ratio < WHOLE_UNDER_RATIO;

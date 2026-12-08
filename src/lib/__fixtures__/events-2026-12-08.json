@@ -42,6 +42,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "cd8e049e487743df",
+   "image_ratio": 1.5,
    "urls": []
   },
   {
@@ -82,6 +83,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "1d649ed92a4621ff",
+   "image_ratio": 1.5,
    "hook": "Découvrez l’histoire riche de l'Aître Saint-Maclou avec un guide conférencier",
    "urls": []
   },
@@ -123,6 +125,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "bd5cd0e5bdedc580",
+   "image_ratio": 1.78,
    "urls": []
   },
   {
@@ -163,6 +166,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "5075bf9b0c5e5d08",
+   "image_ratio": 1,
    "hook": "Plongez au cœur d’une forteresse médiévale reconstituée avec un guide",
    "urls": []
   },
@@ -194,6 +198,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "b525a4afbd093878",
+   "image_ratio": 0.71,
    "urls": []
   },
   {
@@ -233,6 +238,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "000cf1ef70bcdd20",
+   "image_ratio": 1,
    "hook": "Partez pour une visite guidée du Donjon de Rouen",
    "urls": []
   },
@@ -279,6 +285,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "3b9f06b601a686c9",
+   "image_ratio": 1.69,
    "urls": []
   },
   {
@@ -334,6 +341,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "ef9dfc7cf3f24593",
+   "image_ratio": 1.69,
    "urls": []
   },
   {
@@ -377,6 +385,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "b06e246eb540f4da",
+   "image_ratio": 1.9,
    "hook": "Le conservatoire vous propose 4 rendez-vous musicaux du 7 au 10 décembre 2026",
    "urls": []
   },
@@ -406,6 +415,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "6686eb0087f6fc9a",
+   "image_ratio": 1.78,
    "urls": []
   },
   {
@@ -472,6 +482,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "1de74ce760b9fb8d",
+   "image_ratio": 0.81,
    "hook": "Vous apprenez le français ? Ce rendez-vous est pour vous",
    "urls": []
   },
@@ -501,6 +512,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "e1a8f25c4b870c9c",
+   "image_ratio": 2.33,
    "urls": []
   },
   {
@@ -521,6 +533,7 @@
    "lng": 1.09678,
    "sector": "metropole",
    "image_id": "a82879cf941ca206",
+   "image_ratio": 1.9,
    "hook": "Projection de L'Ultime Razzia de Stanley Kubrick le mardi 8 décembre 2026",
    "urls": []
   },
@@ -659,6 +672,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "cf7b044e89ff137d",
+   "image_ratio": 1.41,
    "hook": "Venez à nos rendez-vous individuels gratuits pour résoudre vos soucis numériques",
    "urls": []
   },
@@ -698,6 +712,7 @@
    "free": false,
    "sector": "rive-droite",
    "image_id": "0e0846047cf09ed3",
+   "image_ratio": 1.9,
    "hook": "Le Fridge Comedy Night accueille des artistes confirmés de la scène parisienne",
    "urls": []
   },
@@ -729,6 +744,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "3d228d5062aab75c",
+   "image_ratio": 0.65,
    "hook": "Prenez le temps d’une pause en écoutant ces lectures à voix haute",
    "urls": []
   },
@@ -760,6 +776,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "bd810939dcf69916",
+   "image_ratio": 1.5,
    "hook": "Initiez-vous à la langue des signes française avec l'APEDAHN",
    "urls": []
   },
@@ -817,6 +834,7 @@
    "free": false,
    "sector": "rive-droite",
    "image_id": "e7a7f2b793130bc1",
+   "image_ratio": 1,
    "hook": "Manu Joucla et Eric Massot présentent leur spectacle au Théâtre à l'Ouest",
    "urls": []
   },
@@ -848,6 +866,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "1008619a54c6af02",
+   "image_ratio": 1.9,
    "hook": "À la croisée de la musique de chambre et du jazz, découvrez le Quatuor",
    "urls": []
   },
@@ -925,6 +944,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "0ce1b3158275b682",
+   "image_ratio": 1.5,
    "hook": "Les tout-petits viennent découvrir des histoires bien installés",
    "urls": []
   },
@@ -961,6 +981,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "5f00d7829c7fa4ed",
+   "image_ratio": 1.09,
    "hook": "Participez à un atelier de broderie sur mouchoir en tissus recyclés",
    "urls": []
   },
@@ -1027,6 +1048,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "3976d0cefd654ccb",
+   "image_ratio": 1.5,
    "urls": []
   },
   {
@@ -1068,6 +1090,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "9f59d8a05df1f7ae",
+   "image_ratio": 1.54,
    "hook": "L’association Le LAB’HAUTS propose des séances d’accompagnement méthodologique",
    "urls": []
   },
@@ -1108,6 +1131,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "3a28d9c800e8c2b9",
+   "image_ratio": 1.9,
    "hook": "Spectacle théâtral d'après les écrits de la famille Brontë dès 8 ans",
    "urls": []
   },
@@ -1158,6 +1182,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "ef00687d89103ae5",
+   "image_ratio": 0.71,
    "urls": []
   },
   {
@@ -1185,6 +1210,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "1349cfd8db24e1a2",
+   "image_ratio": 0.72,
    "hook": "La Ville de Saint-Étienne-du-Rouvray appelle à un rassemblement au théâtre Le Rive gauche",
    "urls": []
   },
@@ -1216,6 +1242,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "51f98a33ea37c0ec",
+   "image_ratio": 1.33,
    "hook": "Partez à la découverte du fonds braille tactile des bibliothèques",
    "urls": []
   },
@@ -1332,6 +1359,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "4d8b983ed3df554f",
+   "image_ratio": 1.33,
    "hook": "Atelier animé par Repair café Rouen",
    "urls": []
   },
@@ -1363,6 +1391,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "cd131c8fb15a8d0f",
+   "image_ratio": 1.52,
    "hook": "Venez écouter les élèves de l'école de musique autour des contes de Noël",
    "urls": []
   },
@@ -1411,6 +1440,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "7712b8cb5f62203a",
+   "image_ratio": 1.9,
    "hook": "Cap sur l’opérette avec ce programme de fête plein d'humour et de légèreté",
    "urls": []
   },
@@ -1432,6 +1462,7 @@
    "lng": 1.09592,
    "sector": "rive-droite",
    "image_id": "045843ae16c88a35",
+   "image_ratio": 1.9,
    "hook": "Profitez d'expériences musicales magiques dans des lieux éclairés à la bougie",
    "urls": []
   },
@@ -1453,6 +1484,7 @@
    "lng": 1.09592,
    "sector": "rive-droite",
    "image_id": "ec08e254be36e120",
+   "image_ratio": 1.9,
    "hook": "Vibrez lors d'un hommage musical à Jean-Jacques Goldman à la bougie",
    "urls": []
   },
@@ -1482,6 +1514,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "d078c5edd73ae372",
+   "image_ratio": 1.5,
    "hook": "Venez profiter de l’esprit de Noël en famille avec des activités manuelles",
    "urls": []
   },
@@ -1513,6 +1546,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "9d5e8557878c12ad",
+   "image_ratio": 1.06,
    "hook": "Participez à une rencontre sur l’étude scientifique des rythmes du corps",
    "urls": []
   },
@@ -1534,6 +1568,7 @@
    "lng": 1.11613,
    "sector": "metropole",
    "image_id": "9a94eee49862a419",
+   "image_ratio": 1.9,
    "hook": "Concert de Noël donné par la chorale Harmonia et la pianiste-organiste Stella Pesnel",
    "urls": []
   },
@@ -1587,6 +1622,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "3c6a2c8598245f46",
+   "image_ratio": 0.56,
    "hook": "Créez votre poupée d’hiver à partir de laine, de bois et de corde",
    "urls": []
   },
@@ -1618,6 +1654,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "707d1ed5d00b851b",
+   "image_ratio": 1.52,
    "hook": "Découvrez la création musicale sur ordinateur et composez votre premier morceau",
    "urls": []
   },
@@ -1696,6 +1733,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "b3b8c46cd6be82b3",
+   "image_ratio": 1.9,
    "hook": "Dénichez des petits cadeaux à prix réduits lors de la foire aux jouets",
    "urls": []
   },
@@ -1744,6 +1782,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "08546a041bdc6500",
+   "image_ratio": 1.5,
    "urls": []
   },
   {
@@ -1762,6 +1801,7 @@
    "free": false,
    "sector": "rive-droite",
    "image_id": "9497334cad63b0dc",
+   "image_ratio": 1,
    "hook": "La célèbre comédie Le Dîner de Cons revient sur scène à Rouen",
    "urls": []
   },
@@ -1793,6 +1833,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "0cfdc2fb59cd55f8",
+   "image_ratio": 0.98,
    "hook": "Écoutez des lectures du Petit Prince par les habitants du quartier Grammont",
    "urls": []
   },
@@ -1849,6 +1890,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "34c4126343d2a305",
+   "image_ratio": 1.69,
    "urls": []
   },
   {
@@ -1950,6 +1992,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "8130563c16023cbb",
+   "image_ratio": 0.75,
    "urls": []
   },
   {
@@ -1968,6 +2011,7 @@
    "free": false,
    "sector": "rive-gauche",
    "image_id": "0e70c1975f6b086c",
+   "image_ratio": 1,
    "hook": "Le duo finlandais Maustetytöt se produit au 106 de Rouen le 12 décembre",
    "urls": []
   },
@@ -2025,6 +2069,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "c0321dd87668c285",
+   "image_ratio": 1.9,
    "hook": "Les tout-petits découvrent le plaisir des concerts avant l'âge de 4 ans",
    "urls": []
   },
@@ -2044,6 +2089,7 @@
    "free": false,
    "sector": "rive-gauche",
    "image_id": "c843252dfcfed205",
+   "image_ratio": 1,
    "hook": "Le rappeur NeS investit la scène du 106 à Rouen le 12 décembre",
    "urls": []
   },
@@ -2074,6 +2120,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "9e7764a2ee7ed969",
+   "image_ratio": 1.69,
    "urls": []
   },
   {
@@ -2093,6 +2140,7 @@
    "lng": 1.07013,
    "sector": "metropole",
    "image_id": "5a7d5c15c622d3bf",
+   "image_ratio": 1.9,
    "urls": []
   },
   {
@@ -2122,6 +2170,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "97c88d57ecfedc75",
+   "image_ratio": 1,
    "urls": []
   },
   {
@@ -2139,6 +2188,7 @@
    ],
    "sector": "rive-droite",
    "image_id": "7bbc0fb00fd89d8a",
+   "image_ratio": 1.9,
    "urls": []
   },
   {
@@ -2226,6 +2276,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "b181bd6f3a46a0c1",
+   "image_ratio": 0.71,
    "hook": "Un spectacle poétique et burlesque à savourer en famille dès 2 ans",
    "urls": []
   },
@@ -2256,6 +2307,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "7f1f0df184af5761",
+   "image_ratio": 1.69,
    "urls": []
   },
   {
@@ -2274,6 +2326,7 @@
    "free": false,
    "sector": "rive-droite",
    "image_id": "29d8dc7e526578eb",
+   "image_ratio": 1,
    "hook": "L'humoriste Véronique Gallo présente son spectacle au Théâtre à l'Ouest",
    "urls": []
   },
@@ -2303,6 +2356,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "fb4ba02859a14bb9",
+   "image_ratio": 4.05,
    "urls": []
   },
   {
@@ -2361,6 +2415,7 @@
    "free": false,
    "sector": "metropole",
    "image_id": "8322fb510547908f",
+   "image_ratio": 1,
    "hook": "Le 24ème Tremplin de la Traverse se tient le dimanche 13 décembre",
    "urls": []
   },
@@ -2382,6 +2437,7 @@
    "lng": 1.08106,
    "sector": "rive-gauche",
    "image_id": "46c83ae64b5d97f1",
+   "image_ratio": 1.9,
    "hook": "Retrouvez la chaleur humaine lors d'un atelier de câlinothérapie",
    "urls": []
   },
@@ -2412,6 +2468,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "2027c47d39929a12",
+   "image_ratio": 1.69,
    "urls": []
   },
   {
@@ -2432,6 +2489,7 @@
    "lng": 1.09592,
    "sector": "rive-droite",
    "image_id": "e75a242800826819",
+   "image_ratio": 1.9,
    "hook": "Profitez d'un concert éclairé à la bougie reprenant Coldplay et Imagine Dragons",
    "urls": []
   },
@@ -2453,6 +2511,7 @@
    "lng": 1.09592,
    "sector": "rive-droite",
    "image_id": "a1e6f47f073414ea",
+   "image_ratio": 1.9,
    "hook": "Vivez une parenthèse musicale magique avec un hommage à Michael Jackson",
    "urls": []
   },
@@ -2483,6 +2542,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "2f3fa62886336f32",
+   "image_ratio": 1.5,
    "urls": []
   },
   {
@@ -2511,6 +2571,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "649233f6250b25d2",
+   "image_ratio": 1.33,
    "hook": "Partagez en famille des contes d'hiver suivis d'une création manuelle",
    "urls": []
   },
@@ -2540,6 +2601,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "a3b18b1fbe352b0e",
+   "image_ratio": 0.71,
    "hook": "Sylvia Fernandez et l'orchestre Vivalti donnent un concert gospel et de Noël",
    "urls": []
   },
@@ -2570,6 +2632,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "015187fd7536d9d2",
+   "image_ratio": 1.78,
    "urls": []
   },
   {
@@ -2625,6 +2688,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "1a797a87caec2862",
+   "image_ratio": 1,
    "hook": "Le Grand Cirque de Noël présente son spectacle L'École des Lutins",
    "urls": []
   },
@@ -2654,6 +2718,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "1ba41f3bfe5ba3ac",
+   "image_ratio": 0.71,
    "urls": []
   },
   {
@@ -2702,6 +2767,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "2dc31934b503bf9a",
+   "image_ratio": 1.69,
    "urls": []
   },
   {
@@ -2738,6 +2804,7 @@
    "free": false,
    "sector": "rive-droite",
    "image_id": "627ddfbce26377d0",
+   "image_ratio": 1,
    "hook": "La comédie Mariage, Embrouilles et Amuse-Gueule s'invite au Théâtre à l'Ouest",
    "urls": []
   },
@@ -2796,6 +2863,7 @@
    "lng": 0.99457,
    "sector": "hors-metropole",
    "image_id": "de9bd0723a5d6bcd",
+   "image_ratio": 1.9,
    "hook": "Participez à la 16e édition du Trail de Noël de Montigny",
    "urls": []
   },
@@ -2858,6 +2926,7 @@
    "sessions_until": "2027-01-06",
    "continuous": false,
    "image_id": "eda11a71f1fac830",
+   "image_ratio": 1.04,
    "urls": []
   },
   {
@@ -2888,6 +2957,7 @@
    ],
    "sessions_until": "2027-01-06",
    "image_id": "b023ffe04f4ebe39",
+   "image_ratio": 1.41,
    "urls": []
   }
  ]
