@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { alt as siteImageAlt, contentType as siteImageType, size as siteImageSize } from "@/app/opengraph-image";
 import EventPage from "@/components/EventPage";
 import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
 import { loadEvents } from "@/lib/data";
 import { parisToday } from "@/lib/dates";
 import { eventPath, eventSlug, findEventBySlug, pageDescription } from "@/lib/event-page";
@@ -57,11 +58,7 @@ export default async function EventRoute({ params }: Props) {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-8">
-      <header className="flex h-[4.5rem] items-center pt-2">
-        <Link href="/" className="headline text-2xl tracking-wide">
-          Rouen<span className="text-accent">/</span>Sorties
-        </Link>
-      </header>
+      <SiteHeader />
       <main className="mx-auto w-full max-w-[34rem] flex-1 pt-3 pb-16">
         <EventPage event={event} buildDay={buildDay} />
         <Link

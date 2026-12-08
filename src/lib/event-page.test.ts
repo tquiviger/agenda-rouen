@@ -114,6 +114,13 @@ describe("pageDescription", () => {
     expect(pageDescription(e, BUILD_DAY)).toBe("Jusqu'au 15 janv. 2027, Musée national de l'Éducation. Images et imaginaires");
   });
 
+  it("leaves the description out, and cuts the place at a word, when date and place take the 160 characters", () => {
+    const e = event({ location: "Salle ".repeat(30).trim(), description: "Concert de Noël." });
+    const text = pageDescription(e, BUILD_DAY);
+    expect(text.length).toBeLessThanOrEqual(160);
+    expect(text).toMatch(/^Mardi 8 décembre, Salle( Salle)+…$/);
+  });
+
   it("falls back to the address without a venue, and leaves the place out without either", () => {
     expect(pageDescription(event({ address: "76100 Rouen" }), BUILD_DAY)).toBe("Mardi 8 décembre, 76100 Rouen.");
     expect(pageDescription(event(), BUILD_DAY)).toBe("Mardi 8 décembre.");

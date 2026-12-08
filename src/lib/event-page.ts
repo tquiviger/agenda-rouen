@@ -2,8 +2,6 @@ import { effectiveDay, formatMoreDates, formatWhen, hasSessionDays, placeOn, tim
 import { slugify } from "./download";
 import type { Event } from "./types";
 
-export const EVENT_PAGES_DIR = "evenements";
-
 const MAX_DESCRIPTION_LENGTH = 160;
 
 /** Last segment of the event page path: title words then id, so the path stays unique when titles repeat. */
@@ -11,11 +9,8 @@ export function eventSlug(e: Event): string {
   return [slugify(e.title), e.id].filter(Boolean).join("-");
 }
 
-/**
- * Path of an event page, "/evenements/<title>-<id>". The one place that builds it: share, sitemap, RSS and audience
- * measurement go through it. It changes when the id or the title does (see the id policy in CLAUDE.md).
- */
-export const eventPath = (e: Event): string => `/${EVENT_PAGES_DIR}/${eventSlug(e)}`;
+/** Path of an event page, "/evenements/<title>-<id>": build every link to one here. It changes with the id or the title. */
+export const eventPath = (e: Event): string => `/evenements/${eventSlug(e)}`;
 
 /** The event published at `/evenements/<slug>`, null when none (a title or an id that changed). */
 export function findEventBySlug(events: Event[], slug: string): Event | null {
@@ -31,18 +26,24 @@ function when(e: Event, day: string): string {
   return more ? `${single} (${more})` : single;
 }
 
+/** `text` within `max` characters: whole, or cut at a word and ended by "…"; "" when not even a word fits. */
+function cutAtWord(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  const atWord = space > 0 ? cut.slice(0, space).replace(/[\s,;:.–-]+$/, "") : "";
+  return atWord ? `${atWord}…` : "";
+}
+
 /**
  * Meta and Open Graph description: date and place on `day` (the build day), then the start of the description, cut at
  * a word, 160 characters at most in all.
  */
 export function pageDescription(e: Event, day: string): string {
   const { location, address } = placeOn(e, effectiveDay(e, day));
-  const head = `${[when(e, day), location || address].filter(Boolean).join(", ")}.`;
-  const text = e.description.trim();
-  if (!text) return head;
-  const room = MAX_DESCRIPTION_LENGTH - head.length - 1;
-  if (text.length <= room) return `${head} ${text}`;
-  const cut = text.slice(0, room);
-  const atWord = cut.slice(0, cut.lastIndexOf(" ")).replace(/[\s,;:.–-]+$/, "");
-  return atWord ? `${head} ${atWord}…` : head;
+  const dateAndPlace = [when(e, day), location || address].filter(Boolean).join(", ");
+  if (dateAndPlace.length + 1 > MAX_DESCRIPTION_LENGTH) return cutAtWord(dateAndPlace, MAX_DESCRIPTION_LENGTH);
+  const head = `${dateAndPlace}.`;
+  const rest = cutAtWord(e.description.trim(), MAX_DESCRIPTION_LENGTH - head.length - 1);
+  return rest ? `${head} ${rest}` : head;
 }

@@ -13,10 +13,7 @@ interface Props {
   buildDay: string;
 }
 
-/**
- * The fiche of an event page. Prerendered on the build day with no time; after hydration, today's sessions already over
- * leave it as they leave the agenda (`eventAt`), and an event over at the visitor's clock gets a banner.
- */
+/** Prerendered on the build day with no time, as the agenda: the banner and trimmed sessions come after hydration. */
 export default function EventPage({ event, buildDay }: Props) {
   const { today, time } = useNow(buildDay);
   const events = useMemo(() => [event], [event]);
