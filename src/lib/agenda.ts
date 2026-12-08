@@ -344,7 +344,7 @@ export function tabSectors(
   options: TabOptions = {},
 ): Sector[] {
   const content = buildTab(events, tab, { ...filters, sector: null }, today, time, options);
-  // Days whose sessions list an event in the tab: Aujourd'hui (but Ce soir) and Week-end also list the rest of the week.
+  // Days whose sessions list an event in the tab: Aujourd'hui (except with Ce soir) and Week-end also list the rest of the week.
   const day = (tab === "upcoming" && options.day) || (tab === "today" && options.evening && today);
   const [from, to] = day
     ? [day, day]
@@ -364,7 +364,7 @@ export interface TabOptions {
   savedIds?: ReadonlySet<string>;
   /** "À venir" only: the day picked in its strip (see `dayStrip`), shown instead of the weeks. */
   day?: string | null;
-  /** Aujourd'hui only: "Ce soir", what starts from `EVENING_START` on (see `tonight`). */
+  /** Aujourd'hui only: "Ce soir", what starts from `EVENING_START` on (see `eveningEvents`). */
   evening?: boolean;
 }
 
@@ -424,7 +424,7 @@ export function buildTab(
   }
 
   if (tab === "today" && evening) {
-    const list = withHeroFirst(tonight(visible, today).sort(byDate(today)));
+    const list = withHeroFirst(eveningEvents(visible, today).sort(byDate(today)));
     return withOverflow(list, today, [], "Aussi ce soir");
   }
 
@@ -445,7 +445,7 @@ const EVENING_START = "18:00";
  * Today's events starting from `EVENING_START` on; untimed and continuous ones are left out, even when open late. An
  * event with sessions keeps only today's evening ones, so its row shows the first of them (time, place).
  */
-function tonight(visible: Event[], today: string): Event[] {
+function eveningEvents(visible: Event[], today: string): Event[] {
   return visible.flatMap((e) => {
     if (isContinuous(e) || !listedIn(e, today, today)) return [];
     if (!hasSessionDays(e)) return timeOn(e, today) >= EVENING_START ? [e] : [];
