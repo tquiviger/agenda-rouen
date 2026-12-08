@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { CalendarPlus } from "lucide-react";
 import CopyLinkButton from "@/components/CopyLinkButton";
+import SiteHeader from "@/components/SiteHeader";
 import { loadEvents } from "@/lib/data";
 import { FEED_CATEGORIES, feedLinks, feedSlug } from "@/lib/feeds";
 import { productionOrigin } from "@/lib/site-url";
@@ -23,11 +23,7 @@ export default async function Calendars() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4 sm:px-8">
-      <header className="flex h-[4.5rem] items-center pt-2">
-        <Link href="/" className="headline text-2xl tracking-wide">
-          Rouen<span className="text-accent">/</span>Sorties
-        </Link>
-      </header>
+      <SiteHeader />
       <main className="flex-1 pb-16">
         <h1 className="headline mt-6 text-4xl sm:text-5xl">Les sorties dans votre agenda</h1>
         <div className="mt-6 space-y-3 text-ink-2">

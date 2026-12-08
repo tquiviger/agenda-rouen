@@ -113,6 +113,17 @@ export function eventAt(events: Event[], id: string, today: string, time: string
 }
 
 /**
+ * Over at `time` on `today`: its last day past, nothing left of it today (the rule of `eventAt`), or, for an event with
+ * sessions, no session left from today on (past `sessions_until` they are unknown, so it is not over).
+ */
+export function isEventOver(e: Event, today: string, time: string): boolean {
+  const left = endOf(e) >= today && remaining(e, today, time);
+  if (!left) return true;
+  if (!hasSessionDays(left) || (left.sessions_until && endOf(left) > left.sessions_until)) return false;
+  return !left.sessions.some((s) => s.date >= today);
+}
+
+/**
  * What is left of an event in `sector`, null when nothing. An event with sessions keeps only the sessions held
  * there, so its rows and lists follow the first of them in their period (time, place, "+N dates").
  */

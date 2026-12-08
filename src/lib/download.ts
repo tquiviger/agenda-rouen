@@ -1,5 +1,17 @@
+const MAX_SLUG_LENGTH = 60;
+
+/** Lowercase words without accents joined by hyphens, cut at a word within 60 characters; "" without letters or digits. */
 export function slugify(text: string): string {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
+  const full = text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (full.length <= MAX_SLUG_LENGTH) return full;
+  const cut = full.slice(0, MAX_SLUG_LENGTH + 1);
+  // A first word longer than the limit is cut inside it.
+  return cut.includes("-") ? cut.slice(0, cut.lastIndexOf("-")) : full.slice(0, MAX_SLUG_LENGTH);
 }
 
 export function downloadIcs(content: string, name: string): void {
