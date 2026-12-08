@@ -1,6 +1,6 @@
 import { effectiveDay, formatMoreDates, formatWhen, hasSessionDays, placeOn, timeOn } from "./agenda";
 import { slugify } from "./download";
-import type { Event } from "./types";
+import { EVENT_ID, type Event } from "./types";
 
 const MAX_DESCRIPTION_LENGTH = 160;
 
@@ -18,8 +18,6 @@ export function findEventBySlug(events: Event[], slug: string): Event | null {
 }
 
 const EVENT_PAGE_PATH = /^\/evenements\/([^/]+)\/?$/;
-// The ids `shortHash` makes in src/pipeline/merge.ts.
-const EVENT_ID = /^[0-9a-f]{16}$/;
 
 /**
  * The title words of an event page path, "l aitre saint maclou" for "/evenements/l-aitre-saint-maclou-<id>", to search the
