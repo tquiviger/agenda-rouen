@@ -1,10 +1,10 @@
 import * as cheerio from "cheerio";
 import { addDays, parseFrDate } from "../../lib/dates";
-import { webUrl } from "../../lib/web-url";
-import { booking, priceText } from "../booking";
+import { booking } from "../booking";
 import { imageCredit } from "../credits";
 import { detectFree } from "../free";
 import { discard, fetchWithRetry } from "../http";
+import { priceText } from "../price";
 import type { DateWindow, LabeledSource, RawEvent } from "../types";
 
 const BASE_DAY_URL = "https://www.jds.fr/rouen/agenda/agenda-du-jour";
@@ -339,22 +339,21 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
   if (free !== null) detail.free = free;
   const price = priceText(tarifs.text());
   if (price) detail.price = price;
-  const booked = booking({ url: bookingLink($) });
-  if (booked) detail.booking = booked;
+  const bookingFields = booking({ url: bookingLinks($) });
+  if (bookingFields) detail.booking = bookingFields;
   return detail;
 }
 
-/** The first http(s) link of the "Inscription, billetterie ou réservation" block (its "Billetterie" link). */
-function bookingLink($: cheerio.CheerioAPI): string | undefined {
-  const heading = $("h3")
+/** Links of the "Inscription, billetterie ou réservation" block, its "Billetterie" ones first. */
+function bookingLinks($: cheerio.CheerioAPI): string[] {
+  const links = $("h3")
     .filter((_, h) => /^\s*inscription, billetterie ou r[ée]servation/i.test($(h).text()))
-    .first();
-  return heading
+    .first()
     .next()
     .find("a[href]")
     .toArray()
-    .map((a) => webUrl($(a).attr("href") ?? ""))
-    .find(Boolean);
+    .map((a) => ({ href: $(a).attr("href") ?? "", ticketing: /^\s*billetterie\s*$/i.test($(a).text()) }));
+  return [...links.filter((l) => l.ticketing), ...links.filter((l) => !l.ticketing)].map((l) => l.href);
 }
 
 /** schema.org `Event` or one of its subtypes (`ComedyEvent`, `MusicEvent`, `Festival`…), which JDS uses for shows. */

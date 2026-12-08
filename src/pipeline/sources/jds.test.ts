@@ -212,6 +212,16 @@ describe("parseDetailPage", () => {
     expect(parseDetailPage(expoDetail)).not.toHaveProperty("booking");
   });
 
+  it("prefers the Billetterie link of the booking block, else its first http(s) link", () => {
+    const billetterie =
+      '<a class="word-break-all" href="http://www.operaorchestrenormandierouen.fr" target="_blank" rel="nofollow">Billetterie</a>';
+    const withSiteFirst = pricedDetail.replace(billetterie, `<a href="https://www.site.fr/">Site</a>${billetterie}`);
+    expect(withSiteFirst).not.toBe(pricedDetail);
+    expect(parseDetailPage(withSiteFirst)?.booking).toEqual({ url: "http://www.operaorchestrenormandierouen.fr/" });
+    const renamed = pricedDetail.replace(billetterie, billetterie.replace(">Billetterie<", ">Réservation<"));
+    expect(parseDetailPage(renamed)?.booking).toEqual({ url: "http://www.operaorchestrenormandierouen.fr/" });
+  });
+
   it("keeps only an http(s) booking link", () => {
     const notWeb = pricedDetail.replace(
       'href="http://www.operaorchestrenormandierouen.fr" target="_blank" rel="nofollow">Billetterie',

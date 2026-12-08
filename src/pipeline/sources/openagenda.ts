@@ -2,14 +2,15 @@ import { isContinuousBySessions } from "../../lib/continuity";
 import { addDays, isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
 import { sentences } from "../../lib/hook";
 import type { SourceName } from "../../lib/sources";
-import type { Booking, Located, Session } from "../../lib/types";
+import type { Located, Session } from "../../lib/types";
 import { webUrl } from "../../lib/web-url";
-import { booking, priceText } from "../booking";
+import { booking } from "../booking";
 import { imageCredit } from "../credits";
 import { detectFree } from "../free";
 import { hasEnoughWords } from "../hooks";
 import { fetchJson } from "../http";
 import { markdownToText } from "../markdown";
+import { priceText } from "../price";
 import { locatedFields, roundCoordinate, sectorOf } from "../places";
 import type { DateWindow, LabeledSource, RawEvent } from "../types";
 
@@ -109,7 +110,9 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
   const dateEnd = lastDay(raw.lastTiming);
   const free = detectFree(fr(raw.conditions));
   const price = priceText(fr(raw.conditions));
-  const booked = bookingOf(raw.registration ?? []);
+  const registration = raw.registration ?? [];
+  const ofType = (type: string) => registration.filter((r) => r.type === type).map((r) => r.value);
+  const bookingFields = booking({ url: ofType("link"), phone: ofType("phone"), email: ofType("email") });
   const summary = fr(raw.description).trim();
   const description = descriptionFrom(summary, fr(raw.longDescription));
 
@@ -129,7 +132,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
     raw_category: "",
     ...(free === null ? {} : { free }),
     ...(price ? { price } : {}),
-    ...(booked ? { booking: booked } : {}),
+    ...(bookingFields ? { booking: bookingFields } : {}),
     ...positionAndSector(loc),
     ...sessionFields(raw.timings ?? [], { start: dateStart, end: dateEnd ?? dateStart }, window),
   };
@@ -239,16 +242,6 @@ export function fullAddress(street: string, postalCode: string, city: string): s
   const tail = [postalCode, city].filter(Boolean).map(escapeRegExp).join("[\\s,]+");
   if (tail && new RegExp(`(^|[^\\p{L}\\p{N}])${tail}[\\s.,]*$`, "iu").test(street)) return street;
   return [street, postalCode, city].filter(Boolean).join(", ");
-}
-
-/** The first valid link, phone and e-mail of `registration`. */
-function bookingOf(registration: NonNullable<OaEvent["registration"]>): Booking | undefined {
-  const first = (type: string, key: keyof Booking) =>
-    registration
-      .filter((r) => r.type === type)
-      .map((r) => booking({ [key]: r.value })?.[key])
-      .find(Boolean);
-  return booking({ url: first("link", "url"), phone: first("phone", "phone"), email: first("email", "email") });
 }
 
 function eventUrl(raw: OaEvent): string {
