@@ -309,7 +309,7 @@ function samePlace(a: RawEvent, b: RawEvent): boolean {
 }
 
 /** "Marché de Noël de Rouen 2026" and "Marche de noel de Rouen" match: accents, punctuation and years are ignored. */
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")

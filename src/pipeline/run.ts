@@ -1,6 +1,7 @@
-import type { Event, EventsFile, SourceCounts } from "../lib/types";
+import type { Category, Event, EventsFile, SourceCounts } from "../lib/types";
 import { categorize, type Classifier } from "./classify";
 import { parisToday } from "../lib/dates";
+import { genericImages, MIN_GENERIC_IMAGE_TITLES } from "./generic-images";
 import { MAX_FAILED_GEOCODING_PERCENT, placesToGeocode, withGeocodedPlaces, type Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
 import { withHooks, type HookWriter } from "./hooks";
@@ -45,9 +46,9 @@ export interface PipelineResult {
 }
 
 /**
- * Scrape, classify, merge, geocode, copy images and write hooks. Throws PipelineError if any enabled source fails or yields
- * nothing, drops by more than MAX_SOURCE_DROP_PERCENT since production, if most images cannot be copied, or if
- * the geocoding service fails on more than MAX_FAILED_GEOCODING_PERCENT of the addresses. Hooks never fail it.
+ * Scrape, classify, merge, geocode, drop generic images, copy images and write hooks. Throws PipelineError if any
+ * enabled source fails or yields nothing, drops by more than MAX_SOURCE_DROP_PERCENT since production, if most
+ * images cannot be copied, or if the geocoding service fails on more than MAX_FAILED_GEOCODING_PERCENT of the addresses. Hooks never fail it.
  */
 export async function runPipeline(
   sources: Source[],
@@ -94,7 +95,7 @@ export async function runPipeline(
   if (problems.length) throw new PipelineError(problems);
 
   const categories = await categorize(raw, classifier);
-  const merged = mergeEvents(raw, categories);
+  const merged = withoutGenericImages(raw, categories);
   if (merged.length < MIN_EVENTS) {
     throw new PipelineError([`only ${merged.length} events after merge (minimum ${MIN_EVENTS})`]);
   }
@@ -159,4 +160,24 @@ async function withLocalImages(merged: MergedEvent[], copyImages: ImageCopier): 
   }
   if (failures.length) console.warn(`Images: ${failures.length} not copied (placeholder shown):`, failures);
   return merged.map(({ image_url, ...event }) => ({ ...event, image_id: ids.get(image_url) ?? "" }));
+}
+
+/**
+ * Merges again without the generic images, so an event falls back on another entry's own image (an OpenAgenda copy,
+ * another date of its series) or the placeholder. Images take no part in grouping or ids, so nothing else changes.
+ * Before the copy, so stock photos are not downloaded, and before hooks, which pick covers among events with an image.
+ */
+function withoutGenericImages(raw: RawEvent[], categories: Map<RawEvent, Category | null>): MergedEvent[] {
+  const merged = mergeEvents(raw, categories);
+  const generic = genericImages(merged);
+  const hadGeneric = new Set(merged.filter((e) => generic.has(e.image_url)).map((e) => e.id));
+  // Mutated in place: `categories` is keyed by these objects.
+  for (const e of raw) if (generic.has(e.image_url)) e.image_url = "";
+  const remerged = generic.size ? mergeEvents(raw, categories) : merged;
+  const placeholders = remerged.filter((e) => hadGeneric.has(e.id) && !e.image_url).length;
+  console.log(
+    `Generic images: ${generic.size} dropped (shared by ${MIN_GENERIC_IMAGE_TITLES}+ titles), ` +
+      `${placeholders} events left with the placeholder`,
+  );
+  return remerged;
 }

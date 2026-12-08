@@ -89,6 +89,67 @@ describe("runPipeline", () => {
     expect(byTitle.get("Concert 1")?.image_id).toBe("");
   });
 
+  it("drops images shared by three titles before copying them, and logs it", async () => {
+    const stock = "https://x/stock.webp";
+    const copier = vi.fn(fakeCopier());
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { file } = await runPipeline([sourceWithImages([stock, stock, stock, "https://x/a.jpg"])], null, copier, NOW);
+    const lines = log.mock.calls.map((args) => args.join(" "));
+    log.mockRestore();
+
+    expect(copier).toHaveBeenCalledWith(["https://x/a.jpg"]);
+    const byTitle = new Map(file.events.map((e) => [e.title, e]));
+    expect(["Concert 0", "Concert 1", "Concert 2"].map((t) => byTitle.get(t)?.image_id)).toEqual(["", "", ""]);
+    expect(byTitle.get("Concert 3")?.image_id).toBe("local:https://x/a.jpg");
+    expect(lines).toContain("Generic images: 1 dropped (shared by 3+ titles), 3 events left with the placeholder");
+  });
+
+  it("gives an event with a generic image the image of another of its sources", async () => {
+    const stock = "https://x/stock.webp";
+    const openagenda: Source = {
+      name: "openagenda",
+      enabled: true,
+      scrape: async () => [
+        rawEvent({ title: "Concert 1", source: "openagenda", raw_category: "Concerts à Rouen", image_url: "https://oa/1.jpg" }),
+      ],
+    };
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { file } = await runPipeline([sourceWithImages([stock, stock, stock]), openagenda], null, fakeCopier(), NOW);
+    const lines = log.mock.calls.map((args) => args.join(" "));
+    log.mockRestore();
+
+    const byTitle = new Map(file.events.map((e) => [e.title, e]));
+    expect(byTitle.get("Concert 1")?.sources).toEqual(["jds", "openagenda"]);
+    expect(["Concert 0", "Concert 1", "Concert 2"].map((t) => byTitle.get(t)?.image_id)).toEqual([
+      "",
+      "local:https://oa/1.jpg",
+      "",
+    ]);
+    expect(lines).toContain("Generic images: 1 dropped (shared by 3+ titles), 2 events left with the placeholder");
+  });
+
+  it("keeps an image shared by the dates of one event", async () => {
+    const poster = "https://x/poster.webp";
+    const dates: Source = {
+      name: "jds",
+      enabled: true,
+      scrape: async () => [
+        ...["2026-12-10", "2026-12-11", "2026-12-12"].map((date_start) =>
+          rawEvent({ title: "Atelier tricot", date_start, location: "Bibliothèque Parment", raw_category: "Concerts à Rouen", image_url: poster }),
+        ),
+        rawEvent({ title: "Atelier tricot 2026", location: "Bibliothèque Parment", raw_category: "Concerts à Rouen", image_url: poster }),
+        ...Array.from({ length: MIN_EVENTS }, (_, i) => rawEvent({ title: `Concert ${i}`, raw_category: "Concerts à Rouen" })),
+      ],
+    };
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { file } = await runPipeline([dates], null, fakeCopier(), NOW);
+    log.mockRestore();
+
+    const tricot = file.events.filter((e) => e.title.startsWith("Atelier tricot"));
+    expect(tricot.length).toBeGreaterThan(0);
+    expect(tricot.every((e) => e.image_id === `local:${poster}`)).toBe(true);
+  });
+
   it("fails when more than half of the images cannot be copied", async () => {
     const urls = ["https://x/a.jpg", "https://x/b.jpg", "https://x/c.jpg"];
     await expect(
