@@ -166,7 +166,7 @@ async function withPlaces(merged: MergedEvent[], geocode: Geocoder): Promise<Mer
   return withGeocodedPlaces(merged, places, venues);
 }
 
-/** Source URL → local copy; an event whose image could not be copied gets no image_id, so the UI shows its placeholder. */
+/** Source URL → local copy; an event whose image could not be copied gets image_id "", so the UI shows its placeholder. */
 async function localImages(merged: MergedEvent[], copyImages: ImageCopier): Promise<Map<string, CopiedImage>> {
   const urls = [...new Set(merged.map((e) => e.image_url).filter(Boolean))];
   const { images, failures } = await copyImages(urls);

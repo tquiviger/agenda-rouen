@@ -67,7 +67,7 @@ export function localImageCopier({ publicDir, cacheDir, fetch = fetchOnce }: Ima
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
     const copied = outcomes.filter((o): o is Copied => "id" in o);
-    const images = new Map(copied.map(({ url, id, ratio }) => [url, { id, ...(ratio && { ratio }) }]));
+    const images = new Map(copied.map(({ url, id, ratio }) => [url, { id, ratio }]));
     const failures = outcomes.filter((o): o is Failed => "error" in o).map((o) => `${o.url}: ${o.error}`);
     await prune(new Set(copied.map((o) => o.id)));
 
