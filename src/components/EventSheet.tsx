@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import EventImage from "@/components/EventImage";
 import { starClass } from "@/components/SaveButton";
 import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
-import { priceLabel, telHref } from "@/lib/booking";
+import { phoneLink, priceLabel } from "@/lib/booking";
 import { downloadIcs, slugify } from "@/lib/download";
 import { eventPath } from "@/lib/event-page";
 import { clockInstant, googleCalendarUrl } from "@/lib/google-calendar";
@@ -42,7 +42,7 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
   useEffect(() => () => clearTimeout(shareReset.current), []);
   const mainUrl = event.urls[0];
   const { url: bookingUrl, phone, email } = event.booking ?? {};
-  const tel = phone ? telHref(phone) : "";
+  const tel = phone ? phoneLink(phone) : null;
   const price = priceLabel(event);
   const status = formatTodayStatus(event, today);
   const nextDates = formatNextDates(event, today);
@@ -145,10 +145,16 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
               {(tel || email) && (
                 <span className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
                   {tel && (
-                    <a href={tel} className={CONTACT_CLASS}>
+                    <span className="inline-flex items-center gap-1.5">
                       <Phone className="size-3.5 shrink-0" aria-hidden />
-                      {phone}
-                    </a>
+                      <span>
+                        {tel.before}
+                        <a href={tel.href} className={LINK_CLASS}>
+                          {tel.number}
+                        </a>
+                        {tel.after}
+                      </span>
+                    </span>
                   )}
                   {email && (
                     <a href={`mailto:${email}`} className={`${CONTACT_CLASS} break-all`}>
@@ -250,8 +256,9 @@ const MAIN_BUTTON_CLASS =
 const SECONDARY_BUTTON_CLASS =
   "flex h-11 w-full items-center justify-center gap-2 rounded-full bg-surface-2 text-sm font-semibold text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
-const CONTACT_CLASS =
-  "inline-flex items-center gap-1.5 underline underline-offset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+const LINK_CLASS = "underline underline-offset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+
+const CONTACT_CLASS = `inline-flex items-center gap-1.5 ${LINK_CLASS}`;
 
 const ACTION_CLASS =
   "flex flex-col items-center justify-center gap-1 rounded-2xl bg-surface-2 px-1 py-3 text-center text-xs font-medium text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";

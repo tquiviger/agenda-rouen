@@ -3,7 +3,7 @@ import type { Booking } from "../lib/types";
 import { webUrl } from "../lib/web-url";
 
 // No "?", "&", "/" or ":": the fiche puts the address in a mailto: link, whose parameters it must not carry.
-const EMAIL = /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/;
+const EMAIL = /^[\p{L}\p{N}_.+'-]+@[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+$/u;
 
 const VALID: Record<keyof Booking, (value: string) => string> = {
   url: webUrl,

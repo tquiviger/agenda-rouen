@@ -30,6 +30,16 @@ describe("booking", () => {
     expect(booking({ phone: ["123456", "1234567890", "02 35 98 74 78"] })).toEqual({ phone: "02 35 98 74 78" });
   });
 
+  it("keeps an address with accented letters", () => {
+    expect(booking({ email: ["contact@théâtre-rouen.fr", "élise.dupré@exemple.fr"] })).toEqual({ email: "contact@théâtre-rouen.fr" });
+    expect(booking({ email: ["élise.dupré@exemple.fr"] })).toEqual({ email: "élise.dupré@exemple.fr" });
+  });
+
+  it("keeps an apostrophe, a plus or a dash in the local part", () => {
+    expect(booking({ email: ["o'neil@asso.fr"] })).toEqual({ email: "o'neil@asso.fr" });
+    expect(booking({ email: ["jean-paul+agenda@asso.fr"] })).toEqual({ email: "jean-paul+agenda@asso.fr" });
+  });
+
   it("strips a leading mailto: and rejects an address carrying mailto parameters", () => {
     expect(booking({ email: ["mailto:billetterie@oonr.fr"] })).toEqual({ email: "billetterie@oonr.fr" });
     expect(booking({ email: ["a@b.fr?subject=x", "a@b.fr&cc=c@d.fr", "a/b@c.fr", "x:y@z.fr"] })).toBeUndefined();
