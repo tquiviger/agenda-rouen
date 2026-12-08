@@ -64,6 +64,14 @@ _Avoid_ : fil, newsletter
 La phrase de 15 mots au plus, tirée de la description, que le site affiche sous le titre d'un événement mis en avant (en tête d'onglet ou dans le carrousel). Dans le code : *hook*.
 _Avoid_ : résumé, teaser, chapeau
 
+**Tarif** :
+Le texte que la source donne sur le prix d'un événement (« De 7€ à 38€ », « Gratuit, sur inscription »), affiché tel quel dans la fiche. Le site n'en lit pas les montants. Dans le code : *price*.
+_Avoid_ : prix (comme champ), conditions
+
+**Réservation** :
+Le moyen de réserver ou de s'inscrire que donne la source : un lien, un téléphone, un e-mail. Dans le code : *booking*.
+_Avoid_ : billetterie (seule), inscription (comme champ)
+
 **Lieu** :
 L'endroit où se tient un événement ou une de ses séances : un nom, une adresse et, quand on la connaît, une position sur la carte.
 _Avoid_ : salle, venue, location
