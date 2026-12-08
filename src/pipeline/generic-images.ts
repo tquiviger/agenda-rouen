@@ -1,4 +1,4 @@
-import { normalize } from "./merge";
+import { isSubtitled, normalize } from "./merge";
 import type { RawEvent } from "./types";
 
 /** Under this, two or so cards sharing an image are likely one show under different names. */
@@ -24,7 +24,7 @@ export function withoutGenericImages(raw: RawEvent[]): GenericImagesResult {
   for (const e of raw) {
     if (e.source !== "jds" || !e.image_url) continue;
     const key = mediaKey(e.image_url);
-    titles.set(key, [...(titles.get(key) ?? []), normalize(e.title)]);
+    titles.set(key, [...(titles.get(key) ?? []), e.title]);
   }
   const generic = new Set([...titles].filter(([, t]) => titleBases(t) >= MIN_GENERIC_IMAGE_TITLES).map(([key]) => key));
   const isGeneric = (e: RawEvent) => e.source === "jds" && !!e.image_url && generic.has(mediaKey(e.image_url));
@@ -41,11 +41,15 @@ export function withoutGenericImages(raw: RawEvent[]): GenericImagesResult {
  */
 const mediaKey = (url: string) => url.replace(/-\d+-\d+(\.\w+)$/, "$1");
 
-/** "Casse-Noisette" and "Casse-Noisette : ballet" are one show: a title extending another on a word boundary joins it. */
-function titleBases(normalized: string[]): number {
+/**
+ * Titles count once when they normalize alike, or when one adds a subtitle to another as merge reads it
+ * ("Casse-Noisette : ballet"); "Marché de Noël" and "Marché de Noël de Butot" are two markets.
+ */
+function titleBases(titles: string[]): number {
+  const byKey = new Map(titles.map((t) => [normalize(t), t]));
   const bases: string[] = [];
-  for (const t of [...new Set(normalized)].sort((a, b) => a.length - b.length)) {
-    if (!bases.some((b) => t.startsWith(`${b} `))) bases.push(t);
+  for (const t of [...byKey.values()].sort((a, b) => normalize(a).length - normalize(b).length)) {
+    if (!bases.some((b) => isSubtitled(t, b))) bases.push(t);
   }
   return bases.length;
 }

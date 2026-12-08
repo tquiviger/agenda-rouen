@@ -46,17 +46,27 @@ describe("withoutGenericImages", () => {
     expect(dropped).toBe(0);
   });
 
-  it("counts once titles that extend another on word boundaries, or differ by accents, case or year", () => {
+  it("counts once titles that add a subtitle to another, or differ by accents, case or year", () => {
     const poster = "https://www.jds.fr/medias/image/casse-noisette-1175000-1200-630.webp";
     const { raw, images: dropped } = withoutGenericImages([
       jds("Casse-Noisette", poster),
       jds("Casse-Noisette : ballet", poster),
       jds("CASSE-NOISETTE 2026", poster),
-      jds("Casse-Noisette Ballet de Kiev", poster),
+      jds("Casse-Noisette - Ballet de Kiev", poster),
+      jds("Casse-Noisette (Tchaïkovski)", poster),
       jds("Concert de Noël", poster),
     ]);
-    expect(images(raw)).toEqual([poster, poster, poster, poster, poster]);
+    expect(images(raw)).toEqual([poster, poster, poster, poster, poster, poster]);
     expect(dropped).toBe(0);
+  });
+
+  it("counts apart titles that extend another without a subtitle separator", () => {
+    const { images: dropped } = withoutGenericImages([
+      jds("Marché de Noël Bracquetuit", STOCK),
+      jds("Marché de Noël de Bois-Guillaume", STOCK),
+      jds("Marché de Noël", STOCK),
+    ]);
+    expect(dropped).toBe(1);
   });
 
   it("does not take a word prefix inside a word for the same title", () => {

@@ -257,7 +257,7 @@ const MIN_TITLE_WORDS = 2;
  * "Title : subtitle", "Title - subtitle" or "Title (subtitle)". The title needs two words of 3+ characters, so a
  * generic "Concert" never absorbs "Concert : Trio Esquisse".
  */
-function isSubtitled(long: string, short: string): boolean {
+export function isSubtitled(long: string, short: string): boolean {
   const title = normalize(short);
   if (title.split(" ").filter((w) => w.length >= 3).length < MIN_TITLE_WORDS) return false;
   return [...long.matchAll(SUBTITLE_SEPARATOR)].some(
