@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventPath, findEventBySlug, pageDescription } from "./event-page";
+import { eventPath, findEventBySlug, pageDescription, pathSearchWords } from "./event-page";
 import type { Event } from "./types";
 
 // 2026-12-08 is a Tuesday.
@@ -135,5 +135,29 @@ describe("pageDescription", () => {
   it("falls back to the address without a venue, and leaves the place out without either", () => {
     expect(pageDescription(event({ address: "76100 Rouen" }), BUILD_DAY)).toBe("Mardi 8 décembre, 76100 Rouen.");
     expect(pageDescription(event(), BUILD_DAY)).toBe("Mardi 8 décembre.");
+  });
+});
+
+describe("pathSearchWords", () => {
+  it("reads the title words of an event page path, without the id", () => {
+    expect(pathSearchWords("/evenements/l-aitre-saint-maclou-un-joyau-rouennais-72e9cfea738918fd")).toBe(
+      "l aitre saint maclou un joyau rouennais",
+    );
+  });
+
+  it("keeps every word when the path does not end with an id", () => {
+    expect(pathSearchWords("/evenements/concert-de-jazz/")).toBe("concert de jazz");
+  });
+
+  it("decodes an encoded path", () => {
+    expect(pathSearchWords("/evenements/caf%C3%A9-th%C3%A9%C3%A2tre-a09cff87898c95c6")).toBe("café théâtre");
+  });
+
+  it("gives nothing for a path with the id alone, outside event pages, or below one", () => {
+    expect(pathSearchWords("/evenements/0123456789abcdef")).toBeNull();
+    expect(pathSearchWords("/evenements/")).toBeNull();
+    expect(pathSearchWords("/nimporte")).toBeNull();
+    expect(pathSearchWords("/evenements/concert/plan")).toBeNull();
+    expect(pathSearchWords("/evenements/%E0%A4%A")).toBeNull();
   });
 });
