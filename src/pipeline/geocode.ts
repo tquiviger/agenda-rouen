@@ -50,6 +50,7 @@ export interface GeocoderOptions {
 
 /** IGN Géoplateforme, which replaced api-adresse.data.gouv.fr (sunset January 2026). Free, no key, 50 requests/s. */
 const SEARCH_URL = "https://data.geopf.fr/geocodage/search";
+const REVERSE_URL = "https://data.geopf.fr/geocodage/reverse";
 
 /** Below this, the service guesses (a nearby street name, a homonym). */
 export const MIN_SCORE = 0.5;
@@ -66,7 +67,7 @@ const GEOCODE_RETRIES = 2;
 const GEOCODE_BUDGET_MS = 60_000;
 
 /** Bumped when what an entry means changes, so older entries are asked again. */
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4;
 
 /**
  * "76000 Rouen", "76 000 Rouen", "76037 Rouen Cedex 1", "Rouen": a town, maybe a postal code, no street. Also matches
@@ -85,7 +86,7 @@ type Feature = {
 /** The points of interest index answers lists: names, and every postal code and commune the point touches. */
 type PoiFeature = {
   geometry?: { coordinates?: [number, number] };
-  properties?: { score?: number; name?: string[]; toponym?: string; citycode?: string[]; postcode?: string[] };
+  properties?: { score?: number; name?: string[]; toponym?: string; citycode?: string[] };
 };
 
 /** Enough to see two points of the same name apart, and to look past the duplicates the index holds. */
@@ -220,8 +221,11 @@ export function geoplateformeGeocoder({
       const commune = places.get(query.address);
       if (!commune || commune.lat !== undefined) continue;
       const position = knownVenues.get(venueKey(commune.insee, query.location));
-      if (!position || !bankAgrees(position, commune)) continue;
-      const { lat, lng, postalCode = commune.postalCode } = position;
+      if (!position) continue;
+      // In Rouen, the address at the point tells its bank: it must be the written one, which sets the sector.
+      if (position.poi && commune.insee === ROUEN && position.postalCode !== commune.postalCode) continue;
+      const { lat, lng } = position;
+      const postalCode = (!position.poi && position.postalCode) || commune.postalCode;
       venues.set(placeKey(query), { lat, lng, insee: commune.insee, postalCode });
     }
     const notFound = [...notFoundKeys].map((key) => spelling.get(key)!);
@@ -273,14 +277,20 @@ export function geoplateformeGeocoder({
       const poiNames = [...(props.name ?? []), props.toponym ?? ""].map((n) => nameWords(n, town));
       if (!poiNames.some((n) => n && names.includes(n))) return [];
       const [lng, lat] = coordinates;
-      return [{ lat: roundCoordinate(lat), lng: roundCoordinate(lng), postcodes: props.postcode ?? [] }];
+      return [{ lat: roundCoordinate(lat), lng: roundCoordinate(lng) }];
     });
     const distinct = new Set(matches.map(({ lat, lng }) => `${lat},${lng}`));
-    return distinct.size === 1 ? matches[0] : null;
+    if (distinct.size !== 1) return null;
+    const { lat, lng } = matches[0];
+    if (insee !== ROUEN) return { lat, lng, poi: true };
+    // The index lists both of Rouen's postal codes for its points: the nearest address knows the bank.
+    const nearest = await ask({ lat: String(lat), lon: String(lng), index: "address", limit: "1" }, REVERSE_URL);
+    const postalCode = (nearest.features as Feature[] | undefined)?.[0]?.properties?.postcode;
+    return postalCode ? { lat, lng, postalCode, poi: true } : null;
   }
 
-  async function ask(params: Record<string, string>): Promise<{ features?: unknown[] }> {
-    const url = new URL(SEARCH_URL);
+  async function ask(params: Record<string, string>, endpoint = SEARCH_URL): Promise<{ features?: unknown[] }> {
+    const url = new URL(endpoint);
     for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
     const res = await fetch(url.toString());
     if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new Refused(`HTTP ${res.status}`);
@@ -290,14 +300,10 @@ export function geoplateformeGeocoder({
 }
 
 /**
- * A street's `postalCode` is the address index's, which knows Rouen's bank. A point of interest keeps the written one;
- * its `postcodes` are those it touches, often every one of the commune (Rouen: 76000 and 76100).
+ * `postalCode`: for a street, the address index's, which knows Rouen's bank; for a point of interest (`poi`) in Rouen,
+ * that of the address nearest its point, checked against the written one; none elsewhere, the written one applies.
  */
-type VenuePosition = { lat: number; lng: number; postalCode?: string; postcodes?: string[] };
-
-/** In Rouen, a point of interest must have the written postal code: otherwise its bank and the sector may disagree. */
-const bankAgrees = ({ postcodes }: VenuePosition, { insee, postalCode }: GeocodedPlace) =>
-  !postcodes || insee !== ROUEN || (!!postalCode && postcodes.includes(postalCode));
+type VenuePosition = { lat: number; lng: number; postalCode?: string; poi?: true };
 
 /** Words that do not tell two places apart ("Musée des Beaux-Arts" and "Musée Beaux Arts"). */
 const STOPWORDS = new Set(["le", "la", "les", "l", "de", "du", "des", "d", "a", "au", "aux", "et", "en", "sur"]);

@@ -29,18 +29,21 @@ const ANSWERS: Record<string, string> = {
   "Musée des Beaux-Arts de Rouen|poi": fixture("poi"),
   "Théâtre à l'Ouest|poi": fixture("poi-other-name"),
   "Quai Ferdinand de Lesseps, 76000 Rouen": fixture("street"),
+  /** The address nearest the Musée des Beaux-Arts: 76000. */
+  reverse: fixture("reverse"),
 };
 
 /**
  * Answers known queries with their captured body ("<q>|municipality" for a query restricted to communes, "<q>|poi" for
- * the points of interest index); records each request.
+ * the points of interest index, "reverse" for any reverse lookup); records each request.
  */
 function fakeService(answers: Record<string, string | number> = ANSWERS) {
   const requests: URL[] = [];
   const fetch = async (url: string) => {
     const parsed = new URL(url);
     requests.push(parsed);
-    const q = parsed.searchParams.get("q") ?? "";
+    // A reverse lookup has no text: "reverse" answers it.
+    const q = parsed.pathname.endsWith("/reverse") ? "reverse" : (parsed.searchParams.get("q") ?? "");
     const type = parsed.searchParams.get("type") ?? (parsed.searchParams.get("index") === "poi" ? "poi" : null);
     const answer = (type ? answers[`${q}|${type}`] : undefined) ?? answers[q];
     if (typeof answer === "number") return new Response("", { status: answer });
@@ -336,20 +339,36 @@ describe("geoplateformeGeocoder", () => {
       expect([...venues.keys()]).toEqual([placeKey(museum)]);
     });
 
-    it("in Rouen, keeps the commune only unless the point of interest has the written postal code", async () => {
-      const real = JSON.parse(fixture("poi"));
-      for (const f of real.features) f.properties.postcode = ["76000"];
+    it("in Rouen, keeps a point of interest only when the address at its point has the written postal code", async () => {
       const leftBank = { location: museum.location, address: "76100 Rouen" };
       const noPostalCode = { location: museum.location, address: "Rouen" };
-      const { fetch } = fakeService({
-        ...ANSWERS,
-        Rouen: fixture("municipality"),
-        "Musée des Beaux-Arts de Rouen|poi": JSON.stringify(real),
-      });
+      const { fetch, requests } = fakeService({ ...ANSWERS, Rouen: fixture("municipality") });
 
       const { venues } = await geoplateformeGeocoder({ cacheFile, fetch })([museum, leftBank, noPostalCode]);
 
       expect([...venues.keys()]).toEqual([placeKey(museum)]);
+      const reverse = requests.filter((r) => r.pathname.endsWith("/reverse"));
+      expect(reverse).toHaveLength(1);
+      expect([reverse[0].searchParams.get("lat"), reverse[0].searchParams.get("lon")]).toEqual(["49.4448", "1.09457"]);
+    });
+
+    it("in Rouen, keeps the commune only when the reverse lookup finds nothing or fails, without failing the build", async () => {
+      for (const reverse of [fixture("empty"), 503]) {
+        const { fetch } = fakeService({ ...ANSWERS, reverse });
+        const { venues, failures } = await geoplateformeGeocoder({ cacheFile: `${cacheFile}.${reverse}`, fetch })([museum]);
+        expect([venues.size, failures]).toEqual([0, []]);
+      }
+    });
+
+    it("gives the same venues whatever the order of the places sharing a venue", async () => {
+      const leftBank = { location: museum.location, address: "76100 Rouen" };
+      const run = async (places: PlaceToGeocode[]) => {
+        const { fetch } = fakeService();
+        const { venues } = await geoplateformeGeocoder({ cacheFile: `${cacheFile}.${places[0].address}`, fetch })(places);
+        return [...venues.keys()];
+      };
+      expect(await run([museum, leftBank])).toEqual([placeKey(museum)]);
+      expect(await run([leftBank, museum])).toEqual([placeKey(museum)]);
     });
 
     it("reads a venue's names on either side of a slash", async () => {
