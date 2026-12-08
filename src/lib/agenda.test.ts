@@ -1178,6 +1178,36 @@ describe("otherTabMatches", () => {
       { tab: "ongoing", count: 1 },
     ]);
   });
+
+  it("cites Aujourd'hui itself, whole, when Ce soir hides some of its matches", () => {
+    const afternoon = event({ title: "Concert de l'après-midi", time: "15:00" });
+    const night = event({ title: "Concert du soir", time: "21:00" });
+    const filters = { ...NO_FILTER, query: "concert" };
+    expect(otherTabMatches([afternoon, night], "today", filters, TODAY, "", { evening: true })).toEqual([
+      { tab: "today", count: 2 },
+    ]);
+  });
+
+  it("leaves Aujourd'hui out when Ce soir already shows all its matches", () => {
+    const night = event({ title: "Concert du soir", time: "21:00" });
+    const filters = { ...NO_FILTER, query: "concert" };
+    expect(otherTabMatches([night], "today", filters, TODAY, "", { evening: true })).toEqual([]);
+  });
+
+  it("cites À venir itself, whole, when the picked day hides some of its matches", () => {
+    const monday = event({ title: "Concert lundi", date_start: "2026-12-14" });
+    const tuesday = event({ title: "Concert mardi", date_start: "2026-12-15" });
+    const filters = { ...NO_FILTER, query: "concert" };
+    expect(otherTabMatches([monday, tuesday], "upcoming", filters, TODAY, "", { day: "2026-12-14" })).toEqual([
+      { tab: "upcoming", count: 2 },
+    ]);
+  });
+
+  it("counts the period tabs from Mes sorties, never Mes sorties itself", () => {
+    const tonight = event({ title: "Concert" });
+    const filters = { ...NO_FILTER, query: "concert" };
+    expect(otherTabMatches([tonight], "saved", filters, TODAY)).toEqual([{ tab: "today", count: 1 }]);
+  });
 });
 
 describe("a day picked in À venir", () => {

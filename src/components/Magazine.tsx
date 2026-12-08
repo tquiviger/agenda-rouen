@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, CalendarPlus, ChevronDown, LocateFixed, Map as MapIcon, Star } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
 import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
 import DayStrip from "@/components/DayStrip";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
@@ -279,8 +279,8 @@ export default function Magazine({ events, buildDay }: Props) {
   const searchTerm = searchText(deferredQuery) ? deferredQuery.trim() : "";
   const hasContent = content.featured.length > 0 || content.sections.length > 0;
   const elsewhere = useMemo(
-    () => (searchTerm && !hasContent && !savedTab ? otherTabMatches(events, tab, filters, today, time) : []),
-    [searchTerm, hasContent, savedTab, events, tab, filters, today, time],
+    () => (searchTerm ? otherTabMatches(events, tab, filters, today, time, contentOptions) : []),
+    [searchTerm, events, tab, filters, today, time, contentOptions],
   );
   const nearest = day && !hasContent ? nearestDays(strip, day) : null;
   const filtered = category !== null || free || evening || sector !== null || searchTerm !== "";
@@ -400,6 +400,24 @@ export default function Magazine({ events, buildDay }: Props) {
         {searchTerm && content.total > 0 && (
           <p className="mt-5 text-sm text-ink-3">
             {content.total} résultat{content.total > 1 ? "s" : ""} pour « {searchTerm} »
+          </p>
+        )}
+
+        {hasContent && elsewhere.length > 0 && (
+          <p className={`${content.total > 0 ? "mt-1" : "mt-5"} flex flex-wrap items-center gap-x-2 text-sm text-ink-3`}>
+            Aussi :
+            {elsewhere.map(({ tab: other, count }, i) => (
+              <Fragment key={other}>
+                {i > 0 && <span aria-hidden>·</span>}
+                <button
+                  type="button"
+                  onClick={() => changeTab(other)}
+                  className="inline-flex min-h-11 items-center font-bold text-ink-2 underline decoration-line underline-offset-4 hover:decoration-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  {TABS.find((t) => t.value === other)?.label} {count}
+                </button>
+              </Fragment>
+            ))}
           </p>
         )}
 

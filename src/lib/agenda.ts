@@ -743,15 +743,22 @@ export function formatWhen(e: Event, today: string): string {
   return `Du ${formatShortDate(e.date_start, today)} au ${formatShortDate(end, today)}`;
 }
 
-/** The other period tabs where `filters` find events, with their count: where to look when the current tab has none. */
+/**
+ * Where else `filters` find events, with their count: each period tab as a visitor lands on it (whole, as `changeTab`
+ * shows it), in tab order. The current tab is cited too when `options` narrow it (a picked day, Ce soir) and its whole
+ * holds more. Counts are not deduplicated across tabs that overlap.
+ */
 export function otherTabMatches(
   events: Event[],
   tab: Tab,
   filters: Filters,
   today: string,
   time = "",
+  options: TabOptions = {},
 ): { tab: Exclude<Tab, "saved">; count: number }[] {
-  return TABS.filter((t) => t.value !== tab)
+  const narrowed = (tab === "upcoming" && !!options.day) || (tab === "today" && !!options.evening);
+  const shown = narrowed ? buildTab(events, tab, filters, today, time, options).total : 0;
+  return TABS.filter((t) => t.value !== tab || narrowed)
     .map((t) => ({ tab: t.value, count: buildTab(events, t.value, filters, today, time).total }))
-    .filter((m) => m.count > 0);
+    .filter((m) => m.count > (m.tab === tab ? shown : 0));
 }
