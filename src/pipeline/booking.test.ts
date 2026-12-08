@@ -25,6 +25,16 @@ describe("booking", () => {
     ).toEqual({ url: "https://billet.fr/a", phone: "02 35 00 00 01" });
   });
 
+  it("keeps a phone text as written when it holds a French number, and drops it otherwise", () => {
+    expect(booking({ phone: ["02 35 98 74 78 (9h-12h)"] })).toEqual({ phone: "02 35 98 74 78 (9h-12h)" });
+    expect(booking({ phone: ["123456", "1234567890", "02 35 98 74 78"] })).toEqual({ phone: "02 35 98 74 78" });
+  });
+
+  it("strips a leading mailto: and rejects an address carrying mailto parameters", () => {
+    expect(booking({ email: ["mailto:billetterie@oonr.fr"] })).toEqual({ email: "billetterie@oonr.fr" });
+    expect(booking({ email: ["a@b.fr?subject=x", "a@b.fr&cc=c@d.fr", "a/b@c.fr", "x:y@z.fr"] })).toBeUndefined();
+  });
+
   it("is absent when nothing is valid", () => {
     expect(booking({})).toBeUndefined();
     expect(booking({ url: ["mailto:a@b.fr"], phone: ["12"], email: ["a@b"] })).toBeUndefined();

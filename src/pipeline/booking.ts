@@ -1,13 +1,18 @@
+import { telHref } from "../lib/booking";
 import type { Booking } from "../lib/types";
 import { webUrl } from "../lib/web-url";
 
-const MIN_PHONE_DIGITS = 6;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// No "?", "&", "/" or ":": the fiche puts the address in a mailto: link, whose parameters it must not carry.
+const EMAIL = /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/;
 
 const VALID: Record<keyof Booking, (value: string) => string> = {
   url: webUrl,
-  phone: (v) => ((v.match(/\d/g)?.length ?? 0) >= MIN_PHONE_DIGITS ? v : ""),
-  email: (v) => (EMAIL.test(v) ? v : ""),
+  // Kept as written ("02 35 98 74 78 (9h-12h)"): the fiche links only the number in it.
+  phone: (v) => (telHref(v) ? v : ""),
+  email: (v) => {
+    const address = v.replace(/^mailto:/i, "");
+    return EMAIL.test(address) ? address : "";
+  },
 };
 
 /**
