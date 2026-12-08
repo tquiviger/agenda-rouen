@@ -291,9 +291,7 @@ export default function Magazine({ events, buildDay }: Props) {
         : [],
     [searchTerm, events, tab, filters, today, time, narrowedIds],
   );
-  // The current tab is only cited when a picked day or Ce soir hides some of its matches: its link shows it whole.
-  const matchLabel = (other: Exclude<Tab, "saved">) =>
-    other !== tab ? TABS.find((t) => t.value === other)?.label : other === "today" ? "Toute la journée" : "Tout À venir";
+  const tabLabel = (other: Exclude<Tab, "saved">) => TABS.find((t) => t.value === other)?.label;
   const elsewhereLinks = elsewhere.length > 0 && (
     <div className="flex flex-wrap items-center gap-2">
       <p className="w-full text-ink-2">Ailleurs :</p>
@@ -304,7 +302,7 @@ export default function Magazine({ events, buildDay }: Props) {
           onClick={() => changeTab(other)}
           className="h-11 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
         >
-          {matchLabel(other)} <span className="font-normal text-ink-3">({count})</span>
+          {tabLabel(other)} <span className="font-normal text-ink-3">({count})</span>
         </button>
       ))}
     </div>
@@ -430,22 +428,6 @@ export default function Magazine({ events, buildDay }: Props) {
           </p>
         )}
 
-        {savedTab && allSaved.length > 0 && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-ink-3">
-              {allSaved.length} sortie{allSaved.length > 1 ? "s" : ""} gardée{allSaved.length > 1 ? "s" : ""} sur cet appareil
-            </p>
-            <button
-              type="button"
-              onClick={() => downloadIcs(buildCalendar(allSaved), "mes-sorties")}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              <CalendarPlus className="size-4" aria-hidden />
-              Tout ajouter à l&apos;agenda
-            </button>
-          </div>
-        )}
-
         {!hero && hasContent && !savedTab && (
           <p className="mt-6 text-ink-2">{emptyLabel}.</p>
         )}
@@ -461,11 +443,27 @@ export default function Magazine({ events, buildDay }: Props) {
                   onClick={() => changeTab(other)}
                   className="inline-flex min-h-11 items-center font-bold text-ink-2 underline decoration-line underline-offset-4 hover:decoration-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
                 >
-                  {matchLabel(other)} {count}
+                  {tabLabel(other)} {count}
                 </button>
               </Fragment>
             ))}
           </p>
+        )}
+
+        {savedTab && allSaved.length > 0 && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-ink-3">
+              {allSaved.length} sortie{allSaved.length > 1 ? "s" : ""} gardée{allSaved.length > 1 ? "s" : ""} sur cet appareil
+            </p>
+            <button
+              type="button"
+              onClick={() => downloadIcs(buildCalendar(allSaved), "mes-sorties")}
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <CalendarPlus className="size-4" aria-hidden />
+              Tout ajouter à l&apos;agenda
+            </button>
+          </div>
         )}
 
         {!hasContent && savedTab && allSaved.length === 0 && (
