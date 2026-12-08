@@ -4,7 +4,7 @@ import { CalendarPlus } from "lucide-react";
 import CopyLinkButton from "@/components/CopyLinkButton";
 import { loadEvents } from "@/lib/data";
 import { FEED_CATEGORIES, feedLinks, feedSlug } from "@/lib/feeds";
-import { productionHost } from "@/lib/site";
+import { productionOrigin } from "@/lib/site-url";
 import { CATEGORY_LABELS } from "@/lib/types";
 
 export const dynamic = "force-static";
@@ -19,7 +19,7 @@ const plural = (n: number) => `${n} événement${n > 1 ? "s" : ""}`;
 export default async function Calendars() {
   const { events } = await loadEvents();
   // Production even on previews: a subscription must outlive the deployment it was copied from.
-  const host = productionHost(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  const origin = productionOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4 sm:px-8">
@@ -38,17 +38,22 @@ export default async function Calendars() {
         <section aria-labelledby="how" className="mt-8 rounded-2xl bg-surface p-5 text-sm text-ink-2">
           <h2 id="how" className="label-caps mb-3 text-ink">Comment faire</h2>
           <p>
-            <strong className="text-ink">Apple Calendrier, Outlook :</strong> touchez «&nbsp;S’abonner&nbsp;», puis confirmez.
+            <strong className="text-ink">Apple Calendrier, Outlook sur ordinateur :</strong> choisissez «&nbsp;S’abonner&nbsp;»,
+            puis confirmez.
           </p>
           <p className="mt-2">
             <strong className="text-ink">Google Agenda :</strong> copiez l’adresse. Sur un ordinateur, ouvrez Google Agenda,
             puis «&nbsp;Autres agendas&nbsp;», «&nbsp;+&nbsp;» et «&nbsp;À partir de l’URL&nbsp;». Collez l’adresse.
           </p>
+          <p className="mt-2">
+            <strong className="text-ink">Outlook sur le web :</strong> copiez l’adresse. Ouvrez «&nbsp;Ajouter un
+            calendrier&nbsp;», puis «&nbsp;S’abonner à partir du web&nbsp;». Collez l’adresse.
+          </p>
         </section>
 
         <ul className="mt-8 divide-y divide-line-soft border-y border-line-soft">
           {FEED_CATEGORIES.map((category) => {
-            const { webcal, https } = feedLinks(host, category);
+            const { webcal, https } = feedLinks(origin, category);
             const label = CATEGORY_LABELS[category];
             const count = events.filter((e) => e.category === category).length;
             return (

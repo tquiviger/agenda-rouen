@@ -13,9 +13,9 @@ export const categoryOfSlug = (slug: string): Category | null =>
 export const feedPath = (category: Category): string => `/calendriers/${feedSlug(category)}.ics`;
 
 /** `webcal` opens the calendar app; Google Agenda only takes the https address ("À partir de l'URL"). */
-export const feedLinks = (host: string, category: Category): { webcal: string; https: string } => ({
-  webcal: `webcal://${host}${feedPath(category)}`,
-  https: `https://${host}${feedPath(category)}`,
+export const feedLinks = (origin: string, category: Category): { webcal: string; https: string } => ({
+  webcal: `${origin.replace(/^https?:/, "webcal:")}${feedPath(category)}`,
+  https: `${origin}${feedPath(category)}`,
 });
 
 export const feedName = (category: Category): string => `Rouen/Sorties · ${CATEGORY_LABELS[category]}`;

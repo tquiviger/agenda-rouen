@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { OG_COLORS } from "./og-art";
 
 /** "R/" mark in the site colors, shared by the favicon and the Apple touch icon. */
 export function iconResponse(size: number, radius: number): ImageResponse {
@@ -8,7 +9,7 @@ export function iconResponse(size: number, radius: number): ImageResponse {
         style={{
           width: size,
           height: size,
-          background: "#0d0d0f",
+          background: OG_COLORS.bg,
           borderRadius: radius,
           display: "flex",
           alignItems: "center",
@@ -16,10 +17,10 @@ export function iconResponse(size: number, radius: number): ImageResponse {
           fontSize: size * 0.56,
           fontWeight: 900,
           letterSpacing: "-0.04em",
-          color: "#f2f2f2",
+          color: OG_COLORS.ink,
         }}
       >
-        R<span style={{ color: "#d7ff3b" }}>/</span>
+        R<span style={{ color: OG_COLORS.accent }}>/</span>
       </div>
     ),
     { width: size, height: size },

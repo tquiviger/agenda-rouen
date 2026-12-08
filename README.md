@@ -40,7 +40,7 @@ Le build échoue si une source renvoie 0 événement, si une source plante, si u
 
 ## Calendriers
 
-Chaque catégorie, sauf "autre", a un calendrier auquel s'abonner : `/calendriers/<catégorie>.ics`, sans accent (`musique.ics`, `cinema.ics`). Il contient les événements du build, une entrée par séance pour les événements à séances, et il est remplacé à chaque build. La page `/calendriers`, liée depuis le pied de page, donne pour chacun un lien `webcal://` (Apple Calendrier, Outlook) et l'adresse `https://` à coller dans Google Agenda ("À partir de l'URL").
+Chaque catégorie, sauf "autre", a un calendrier auquel s'abonner : `/calendriers/<catégorie>.ics`, sans accent (`musique.ics`, `cinema.ics`). Il contient les événements du build, une entrée par séance pour les événements à séances, et il est remplacé à chaque build. La page `/calendriers`, liée depuis le pied de page, donne pour chacun un lien `webcal://` (Apple Calendrier, Outlook sur ordinateur) et l'adresse `https://` à coller dans Google Agenda ("À partir de l'URL") ou Outlook sur le web ("S'abonner à partir du web").
 
 ## Sources
 
@@ -83,7 +83,7 @@ Sans `GEMINI_API_KEY` en local, les événements sans catégorie connue sont cla
 | `GEMINI_MODEL` | optionnel | Modèle Gemini (défaut `gemini-3.5-flash-lite`) |
 | `CRON_SECRET` | Vercel | Secret envoyé par Vercel Cron, vérifié par `/api/cron/refresh` |
 | `DEPLOY_HOOK_URL` | Vercel | Deploy Hook de la branche de production |
-| `VERCEL_PROJECT_PRODUCTION_URL` | Vercel (fournie) | Domaine de production, d'où le build lit les compteurs de la veille, et domaine des liens d'abonnement (défaut `agenda-rouen.vercel.app`) |
+| `VERCEL_PROJECT_PRODUCTION_URL` | Vercel (fournie) | Domaine de production, d'où le build lit les compteurs de la veille et qui préfixe l'URL de l'image de partage et les liens d'abonnement aux calendriers, aussi sur les previews (défaut `agenda-rouen.vercel.app`) |
 | `ALLOW_SOURCE_DROP` | optionnel | `1` ou `true` publie malgré une baisse de plus de 50 % d'une source, à retirer après le build |
 
 ## Mise en place sur Vercel

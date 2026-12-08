@@ -59,7 +59,7 @@ describe("feed slugs", () => {
 
 describe("feedLinks", () => {
   it("gives a webcal link for calendar apps and the https address for Google Agenda", () => {
-    expect(feedLinks("agenda-rouen.vercel.app", "cinéma")).toEqual({
+    expect(feedLinks("https://agenda-rouen.vercel.app", "cinéma")).toEqual({
       webcal: "webcal://agenda-rouen.vercel.app/calendriers/cinema.ics",
       https: "https://agenda-rouen.vercel.app/calendriers/cinema.ics",
     });

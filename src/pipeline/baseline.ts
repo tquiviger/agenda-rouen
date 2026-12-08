@@ -1,5 +1,5 @@
 import { USER_AGENT } from "./http";
-import { productionHost } from "../lib/site";
+import { productionOrigin } from "../lib/site-url";
 import type { SourceCounts } from "../lib/types";
 import type { PublishedHooks } from "./hooks";
 import type { BaselineFetcher } from "./types";
@@ -8,7 +8,7 @@ import type { BaselineFetcher } from "./types";
 const TIMEOUT_MS = 5_000;
 
 export function productionEventsUrl(domain: string | undefined): string {
-  return `https://${productionHost(domain)}/events.json`;
+  return `${productionOrigin(domain)}/events.json`;
 }
 
 /**
