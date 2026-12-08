@@ -38,6 +38,7 @@ export function HeroCard({ event, today, from, onOpen, saved, onToggleSave, orig
             event={event}
             priority
             showLabel
+            allowWhole
             sizes="(min-width: 1024px) 640px, 100vw"
             className="size-full transition-transform duration-500 group-hover:scale-[1.02]"
           />

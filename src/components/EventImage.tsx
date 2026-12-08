@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
-import { IMAGE_WIDTHS, imagePath, imageSrcSet } from "@/lib/images";
+import { IMAGE_WIDTHS, imagePath, imageSrcSet, showsWhole } from "@/lib/images";
 import { placeholderArt } from "@/lib/placeholder";
 import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
@@ -17,6 +17,8 @@ interface Props {
   showLabel?: boolean;
   /** Shows the event's image credit under the image (the fiche only); never under the placeholder. */
   showCredit?: boolean;
+  /** Shows a square or portrait image whole on a blurred copy of itself (hero and fiche); otherwise it is cropped. */
+  allowWhole?: boolean;
 }
 
 /** Images were copied and encoded at build (src/pipeline/images.ts), so there is no optimizer in front of them. */
@@ -27,6 +29,7 @@ export default function EventImage({
   priority = false,
   showLabel = false,
   showCredit = false,
+  allowWhole = false,
 }: Props) {
   const [failed, setFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -74,23 +77,36 @@ export default function EventImage({
     });
   }
 
+  const picture = (imgClassName: string, foreground: boolean) => (
+    <picture className="contents">
+      <source type="image/avif" srcSet={avifSrcSet} sizes={sizes} />
+      <img
+        src={imagePath(id, IMAGE_WIDTHS[0], "webp")}
+        srcSet={imageSrcSet(id, "webp")}
+        sizes={sizes}
+        alt=""
+        aria-hidden={foreground ? undefined : true}
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
+        decoding="async"
+        onError={foreground ? () => setFailed(true) : undefined}
+        ref={foreground ? imgRef : undefined}
+        className={imgClassName}
+      />
+    </picture>
+  );
+
   return (
     <>
-      <picture className="contents">
-        <source type="image/avif" srcSet={avifSrcSet} sizes={sizes} />
-        <img
-          src={imagePath(id, IMAGE_WIDTHS[0], "webp")}
-          srcSet={imageSrcSet(id, "webp")}
-          sizes={sizes}
-          alt=""
-          loading={priority ? "eager" : "lazy"}
-          fetchPriority={priority ? "high" : "auto"}
-          decoding="async"
-          onError={() => setFailed(true)}
-          ref={imgRef}
-          className={`bg-surface-2 object-cover ${className}`}
-        />
-      </picture>
+      {allowWhole && showsWhole(event) ? (
+        // Same srcset and sizes as the image, so the blurred copy reuses its download.
+        <div className={`relative overflow-hidden bg-surface-2 ${className}`}>
+          {picture("absolute inset-0 size-full scale-110 object-cover blur-2xl", false)}
+          {picture("relative size-full object-contain", true)}
+        </div>
+      ) : (
+        picture(`bg-surface-2 object-cover ${className}`, true)
+      )}
       {showCredit && event.image_credit && (
         <p className="px-5 pt-2 text-right text-xs text-ink-3 sm:px-7">{`© ${event.image_credit}`}</p>
       )}
