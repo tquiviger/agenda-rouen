@@ -1,6 +1,7 @@
 import type { Event, EventsFile, SourceCounts } from "../lib/types";
 import { categorize, type Classifier } from "./classify";
 import { parisToday } from "../lib/dates";
+import { MIN_GENERIC_IMAGE_TITLES, withoutGenericImages } from "./generic-images";
 import { MAX_FAILED_GEOCODING_PERCENT, placesToGeocode, withGeocodedPlaces, type Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
 import { withHooks, type HookWriter } from "./hooks";
@@ -45,9 +46,9 @@ export interface PipelineResult {
 }
 
 /**
- * Scrape, classify, merge, geocode, copy images and write hooks. Throws PipelineError if any enabled source fails or yields
- * nothing, drops by more than MAX_SOURCE_DROP_PERCENT since production, if most images cannot be copied, or if
- * the geocoding service fails on more than MAX_FAILED_GEOCODING_PERCENT of the addresses. Hooks never fail it.
+ * Scrape, drop generic images, classify, merge, geocode, copy images and write hooks. Throws PipelineError if any
+ * enabled source fails or yields nothing, drops by more than MAX_SOURCE_DROP_PERCENT since production, if most
+ * images cannot be copied, or if the geocoding service fails on more than MAX_FAILED_GEOCODING_PERCENT of the addresses. Hooks never fail it.
  */
 export async function runPipeline(
   sources: Source[],
@@ -93,8 +94,14 @@ export async function runPipeline(
   }
   if (problems.length) throw new PipelineError(problems);
 
-  const categories = await categorize(raw, classifier);
-  const merged = mergeEvents(raw, categories);
+  // Before merge, so the event takes another entry's image; before hooks, which pick covers among events with an image.
+  const generic = withoutGenericImages(raw);
+  console.log(
+    `Generic images: ${generic.images} JDS image${generic.images === 1 ? "" : "s"} dropped ` +
+      `(shared by ${MIN_GENERIC_IMAGE_TITLES}+ titles), from ${generic.cards} cards`,
+  );
+  const categories = await categorize(generic.raw, classifier);
+  const merged = mergeEvents(generic.raw, categories);
   if (merged.length < MIN_EVENTS) {
     throw new PipelineError([`only ${merged.length} events after merge (minimum ${MIN_EVENTS})`]);
   }
