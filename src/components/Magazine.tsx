@@ -467,6 +467,7 @@ export default function Magazine({ events, buildDay }: Props) {
         event={shown}
         open={open}
         today={today}
+        time={time}
         onClose={() => setOpen(false)}
         saved={!!shown && shown.id in saved}
         onToggleSave={toggleSavedEvent}

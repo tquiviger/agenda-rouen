@@ -1,11 +1,12 @@
 "use client";
 
-import { CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, Star, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CalendarDays, CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, Star, X } from "lucide-react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import EventImage from "@/components/EventImage";
 import { starClass } from "@/components/SaveButton";
 import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
 import { downloadIcs, slugify } from "@/lib/download";
+import { clockInstant, googleCalendarUrl } from "@/lib/google-calendar";
 import { buildIcs } from "@/lib/ics";
 import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
@@ -13,6 +14,8 @@ interface Props {
   event: Event | null;
   open: boolean;
   today: string;
+  /** Paris "HH:MM" from `useNow`, "" before hydration. */
+  time: string;
   onClose: () => void;
   saved: boolean;
   onToggleSave: (event: Event) => void;
@@ -30,7 +33,7 @@ const hostname = (url: string) => {
  * Native <dialog>: focus trap, Escape and inert background come from the browser.
  * `event` stays set while closing so the exit transition still has content.
  */
-export default function EventModal({ event, open, today, onClose, saved, onToggleSave }: Props) {
+export default function EventModal({ event, open, today, time, onClose, saved, onToggleSave }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -49,13 +52,13 @@ export default function EventModal({ event, open, today, onClose, saved, onToggl
       className="event-dialog overflow-y-auto overscroll-contain bg-surface p-0 text-ink shadow-2xl backdrop:bg-transparent"
     >
       {event && (
-        <EventDetails key={event.id} event={event} today={today} onClose={onClose} saved={saved} onToggleSave={onToggleSave} />
+        <EventDetails key={event.id} event={event} today={today} time={time} onClose={onClose} saved={saved} onToggleSave={onToggleSave} />
       )}
     </dialog>
   );
 }
 
-function EventDetails({ event, today, onClose, saved, onToggleSave }: Omit<Props, "event" | "open"> & { event: Event }) {
+function EventDetails({ event, today, time, onClose, saved, onToggleSave }: Omit<Props, "event" | "open"> & { event: Event }) {
   const [shareState, setShareState] = useState<"idle" | "copied" | "failed">("idle");
   const mainUrl = event.urls[0];
   const status = formatTodayStatus(event, today);
@@ -65,6 +68,19 @@ function EventDetails({ event, today, onClose, saved, onToggleSave }: Omit<Props
   const mapsUrl = place
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.includes("Rouen") ? place : `${place}, Rouen`)}`
     : null;
+
+  const saveButton = (
+    <ActionButton onClick={() => onToggleSave(event)} pressed={saved} icon={<Star className={starClass(saved)} aria-hidden />}>
+      Garder
+    </ActionButton>
+  );
+  // Alone, "Garder" would stretch over a whole row: it joins the calendar row, which takes the icon-over-label style.
+  const saveAlone = !mapsUrl && !mainUrl;
+  const calendarClass = saveAlone ? ACTION_CLASS : CALENDAR_CLASS;
+
+  const refreshGoogleUrl = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.currentTarget.href = googleCalendarUrl(event);
+  };
 
   const share = async () => {
     if (!mainUrl) return;
@@ -151,34 +167,52 @@ function EventDetails({ event, today, onClose, saved, onToggleSave }: Omit<Props
               <ExternalLink className="size-4" aria-hidden />
             </a>
           )}
+          {!saveAlone && (
+            <div className="flex gap-2 *:flex-1">
+              {saveButton}
+              {mapsUrl ? (
+                <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className={ACTION_CLASS}>
+                  <Navigation className="size-5" aria-hidden />
+                  Itinéraire
+                </a>
+              ) : null}
+              {mainUrl && (
+                <ActionButton
+                  onClick={share}
+                  icon={shareState === "copied" ? <Check className="size-5" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
+                >
+                  {{ idle: "Partager", copied: "Lien copié", failed: "Copie impossible" }[shareState]}
+                </ActionButton>
+              )}
+            </div>
+          )}
           <div className="flex gap-2 *:flex-1">
-            <ActionButton
-              onClick={() => onToggleSave(event)}
-              pressed={saved}
-              icon={<Star className={starClass(saved)} aria-hidden />}
+            {saveAlone && saveButton}
+            {/* Render cannot read the device clock: the href follows useNow, then each click rebuilds it at the real
+                instant, the one the .ics download uses, so both pick the same session. */}
+            <a
+              href={googleCalendarUrl(event, clockInstant({ today, time }))}
+              onClick={refreshGoogleUrl}
+              onAuxClick={refreshGoogleUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={calendarClass}
             >
-              Garder
-            </ActionButton>
-            <ActionButton
+              <CalendarPlus className="size-5 shrink-0" aria-hidden />
+              <span className="inline-flex items-center gap-1 text-center">
+                Google Agenda
+                <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+              </span>
+              <span className="sr-only"> (nouvel onglet)</span>
+            </a>
+            <button
+              type="button"
               onClick={() => downloadIcs(buildIcs(event), slugify(event.title))}
-              icon={<CalendarPlus className="size-5" aria-hidden />}
+              className={calendarClass}
             >
-              Agenda
-            </ActionButton>
-            {mapsUrl ? (
-              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className={ACTION_CLASS}>
-                <Navigation className="size-5" aria-hidden />
-                Itinéraire
-              </a>
-            ) : null}
-            {mainUrl && (
-              <ActionButton
-                onClick={share}
-                icon={shareState === "copied" ? <Check className="size-5" aria-hidden /> : <Share2 className="size-5" aria-hidden />}
-              >
-                {{ idle: "Partager", copied: "Lien copié", failed: "Copie impossible" }[shareState]}
-              </ActionButton>
-            )}
+              <CalendarDays className="size-5 shrink-0" aria-hidden />
+              Autre agenda (.ics)
+            </button>
           </div>
           {event.urls.length > 1 && (
             <p className="text-center text-xs text-ink-3">
@@ -200,7 +234,10 @@ function EventDetails({ event, today, onClose, saved, onToggleSave }: Omit<Props
 }
 
 const ACTION_CLASS =
-  "flex flex-col items-center justify-center gap-1 rounded-2xl bg-surface-2 py-3 text-xs font-medium text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+  "flex flex-col items-center justify-center gap-1 rounded-2xl bg-surface-2 px-1 py-3 text-center text-xs font-medium text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+
+const CALENDAR_CLASS =
+  "flex items-center justify-center gap-2 rounded-2xl bg-surface-2 px-2 py-3 text-xs font-medium text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
 
 interface ActionProps {
   onClick: () => void;
