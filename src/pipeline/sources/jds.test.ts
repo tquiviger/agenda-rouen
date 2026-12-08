@@ -10,6 +10,8 @@ const expoDetail = read("jds-detail-expo.html");
 const cineclubDetail = read("jds-detail-cineclub.html");
 const freeDetail = read("jds-detail-gratuit.html");
 const pricedDetail = read("jds-detail-concert-prix.html");
+const freeUrl = "https://www.jds.fr/rouen/expos/exposition-le-silence-du-trait-1829376_A";
+const pricedUrl = "https://www.jds.fr/rouen/concerts/musique-classique/ca-pirouette-1647448_A";
 const cineclubUrl =
   "https://www.jds.fr/rouen/spectacles/cinema/cineclub-de-decembre-a-la-maison-pour-tous-de-sotteville-les-rouen-1849181_A";
 
@@ -109,6 +111,8 @@ describe("parseDetailPage", () => {
       image_url:
         "https://www.jds.fr/medias/image/d88acb5db3fc9718bcf7698d9f19083c2a1459026665dc83-1165866-1200-630.webp",
       free: false,
+      price:
+        "Gratuit pour les adhérents de la Maison Pour Tous (avec un.e invité.e par adhérent.es et par séance), 2€ pour les non adhérents",
     });
   });
 
@@ -187,6 +191,66 @@ describe("parseDetailPage", () => {
     expect(parseDetailPage(twoParagraphs)?.free).toBe(true);
     const listed = freeDetail.replace('<div class="tarifs"><p>Gratuit</p>', '<div class="tarifs"><ul><li>Entrée libre</li><li>Enfants : atelier sur inscription</li></ul>');
     expect(parseDetailPage(listed)?.free).toBe(true);
+  });
+
+  it("keeps the Tarifs text as the price, on one line, and no price for NC", () => {
+    expect(parseDetailPage(freeDetail)?.price).toBe("Gratuit");
+    expect(parseDetailPage(pricedDetail)?.price).toBe("De 7€ à 38€");
+    expect(parseDetailPage(cineclubDetail)?.price).toBe(
+      "Gratuit pour les adhérents de la Maison Pour Tous (avec un.e invité.e par adhérent.es et par séance), 2€ pour les non adhérents",
+    );
+    expect(parseDetailPage(expoDetail)).not.toHaveProperty("price");
+  });
+
+  it("reads the Billetterie link as the booking, and ignores the Contacts block", () => {
+    expect(parseDetailPage(pricedDetail)?.booking).toEqual({ url: "http://www.operaorchestrenormandierouen.fr/" });
+    expect(parseDetailPage(freeDetail)?.booking).toEqual({
+      url: "https://www.afnormandie.org/culture/saison-culturelle-grand-public/event-453-exposition-le-silence-du-trait.html",
+    });
+    // Contacts with a phone, an e-mail and a website, but no booking block.
+    expect(parseDetailPage(cineclubDetail)).not.toHaveProperty("booking");
+    expect(parseDetailPage(expoDetail)).not.toHaveProperty("booking");
+  });
+
+  it("prefers the Billetterie link of the booking block, else its first http(s) link", () => {
+    const billetterie =
+      '<a class="word-break-all" href="http://www.operaorchestrenormandierouen.fr" target="_blank" rel="nofollow">Billetterie</a>';
+    const withSiteFirst = pricedDetail.replace(billetterie, `<a href="https://www.site.fr/">Site</a>${billetterie}`);
+    expect(withSiteFirst).not.toBe(pricedDetail);
+    expect(parseDetailPage(withSiteFirst)?.booking).toEqual({ url: "http://www.operaorchestrenormandierouen.fr/" });
+    const renamed = pricedDetail.replace(billetterie, billetterie.replace(">Billetterie<", ">Réservation<"));
+    expect(parseDetailPage(renamed)?.booking).toEqual({ url: "http://www.operaorchestrenormandierouen.fr/" });
+  });
+
+  it("keeps only an http(s) booking link", () => {
+    const notWeb = pricedDetail.replace(
+      'href="http://www.operaorchestrenormandierouen.fr" target="_blank" rel="nofollow">Billetterie',
+      'href="mailto:billetterie@oonr.fr" target="_blank" rel="nofollow">Billetterie',
+    );
+    expect(notWeb).not.toBe(pricedDetail);
+    expect(parseDetailPage(notWeb)).not.toHaveProperty("booking");
+  });
+
+  it("reads the credit under the detail image, without its leading ©", () => {
+    expect(parseDetailPage(cineclubDetail, cineclubUrl)?.image_credit).toBe("Maison Pour Tous");
+    expect(parseDetailPage(freeDetail, freeUrl)?.image_credit).toBe("Alliance Française de Normandie");
+    // "&copy; ©Gilles-Brunet": JDS adds its own © to the one the organizer wrote.
+    expect(parseDetailPage(pricedDetail, pricedUrl)?.image_credit).toBe("Gilles-Brunet");
+    expect(parseDetailPage(expoDetail)).not.toHaveProperty("image_credit");
+  });
+
+  it("gives no credit with the image of another event's block", () => {
+    const other = `<script type="application/ld+json">{"@type":"Event","url":"https://www.jds.fr/autre_A","startDate":"2026-12-01","image":"https://www.jds.fr/medias/image/autre-1-1200-630.webp"}</script>`;
+    const withOther = cineclubDetail.replace("<head>", `<head>${other}`);
+    expect(parseDetailPage(withOther)).toMatchObject({ image_url: "https://www.jds.fr/medias/image/autre-1-1200-630.webp" });
+    expect(parseDetailPage(withOther)).not.toHaveProperty("image_credit");
+    expect(parseDetailPage(withOther, cineclubUrl)?.image_credit).toBe("Maison Pour Tous");
+  });
+
+  it("gives no credit when the page gives no image to replace the list one", () => {
+    const withoutLdImage = cineclubDetail.replace(/"image":\{[^}]*\}/, '"image":null');
+    expect(parseDetailPage(withoutLdImage, cineclubUrl)).not.toHaveProperty("image_url");
+    expect(parseDetailPage(withoutLdImage, cineclubUrl)).not.toHaveProperty("image_credit");
   });
 
   it("fails on a page without a readable Event block", () => {

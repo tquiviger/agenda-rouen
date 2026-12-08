@@ -1,14 +1,12 @@
 import type { Event, EventsFile, SourceCounts } from "../lib/types";
 import { categorize, type Classifier } from "./classify";
-import { parisToday } from "../lib/dates";
+import { parisToday, WINDOW_DAYS } from "../lib/dates";
 import { MIN_GENERIC_IMAGE_TITLES, withoutGenericImages } from "./generic-images";
 import { MAX_FAILED_GEOCODING_PERCENT, placesToGeocode, withGeocodedPlaces, type Geocoder } from "./geocode";
-import type { ImageCopier } from "./images";
+import type { CopiedImage, ImageCopier } from "./images";
 import { withHooks, type HookWriter } from "./hooks";
 import { mergeEvents } from "./merge";
 import type { BaselineFetcher, MergedEvent, RawEvent, Source } from "./types";
-
-const WINDOW_DAYS = 30;
 
 /** Below this, something is broken upstream: better to keep yesterday's deployment online. */
 export const MIN_EVENTS = 50;
@@ -106,8 +104,17 @@ export async function runPipeline(
     throw new PipelineError([`only ${merged.length} events after merge (minimum ${MIN_EVENTS})`]);
   }
   // Independent network steps: geocoding leaves image_url alone.
-  const [geocoded, imageIds] = await Promise.all([withPlaces(merged, geocode), localImageIds(merged, copyImages)]);
-  const located = geocoded.map(({ image_url, ...event }): Event => ({ ...event, image_id: imageIds.get(image_url) ?? "" }));
+  const [geocoded, images] = await Promise.all([withPlaces(merged, geocode), localImages(merged, copyImages)]);
+  const located = geocoded.map(({ image_url, image_credit, ...event }): Event => {
+    const { id: image_id = "", ratio: image_ratio } = images.get(image_url) ?? {};
+    // Without a copy the fiche shows the category placeholder, which credits no one.
+    return {
+      ...event,
+      image_id,
+      ...(image_ratio && { image_ratio }),
+      ...(image_id && image_credit ? { image_credit } : {}),
+    };
+  });
   // After images: whether an event can be the hero depends on its image.
   const events = await withHooks(located, hookWriter, previous?.hooks ?? new Map(), window.today);
   const withPosition = events.filter((e) => e.lat !== undefined).length;
@@ -159,13 +166,13 @@ async function withPlaces(merged: MergedEvent[], geocode: Geocoder): Promise<Mer
   return withGeocodedPlaces(merged, places, venues);
 }
 
-/** Source URL → local image id; an event whose image could not be copied gets "", so the UI shows its placeholder. */
-async function localImageIds(merged: MergedEvent[], copyImages: ImageCopier): Promise<Map<string, string>> {
+/** Source URL → local copy; an event whose image could not be copied gets image_id "", so the UI shows its placeholder. */
+async function localImages(merged: MergedEvent[], copyImages: ImageCopier): Promise<Map<string, CopiedImage>> {
   const urls = [...new Set(merged.map((e) => e.image_url).filter(Boolean))];
-  const { ids, failures } = await copyImages(urls);
+  const { images, failures } = await copyImages(urls);
   if (failures.length > urls.length * MAX_FAILED_IMAGE_RATIO) {
     throw new PipelineError([`${failures.length}/${urls.length} images could not be copied, first: ${failures[0]}`]);
   }
   if (failures.length) console.warn(`Images: ${failures.length} not copied (placeholder shown):`, failures);
-  return ids;
+  return images;
 }

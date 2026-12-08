@@ -1,5 +1,5 @@
 import type { SourceName } from "../lib/sources";
-import type { Event, Located, Session, SourceCounts } from "../lib/types";
+import type { Booking, Event, Located, Session, SourceCounts } from "../lib/types";
 import type { PublishedHooks } from "./hooks";
 
 /** Event as scraped from a source, before classification. Dates are YYYY-MM-DD. `Located` fields: its place's. */
@@ -20,6 +20,8 @@ export interface RawEvent extends Located {
   url: string;
   /** Largest image the source offers; the build makes its own smaller variants. */
   image_url: string;
+  /** Who the source credits `image_url` to, cleaned by `imageCredit`; absent when it names no one. */
+  image_credit?: string;
   source: string;
   /** Category as labeled by the source site, "" when the source has none. */
   raw_category: string;
@@ -28,6 +30,10 @@ export interface RawEvent extends Located {
   continuous?: boolean;
   /** Absent when the source does not say (see `detectFree`). */
   free?: boolean;
+  /** Cleaned by `priceText`; absent when the source gives none. */
+  price?: string;
+  /** Cleaned by `booking`; absent when the source gives nothing to link to. */
+  booking?: Booking;
   /**
    * Place and last day the id is built from, when not `location` and the end: JDS keeps those of its
    * day list, so a detail page answering or failing does not change the id (ICS UID).
@@ -36,7 +42,7 @@ export interface RawEvent extends Located {
 }
 
 /** Event after merge, still pointing at the source's image. */
-export type MergedEvent = Omit<Event, "image_id"> & { image_url: string };
+export type MergedEvent = Omit<Event, "image_id" | "image_ratio"> & { image_url: string };
 
 /** What the build reuses or checks against from the deployment in production. */
 export interface Baseline {

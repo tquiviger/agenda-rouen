@@ -1,7 +1,10 @@
 import * as cheerio from "cheerio";
 import { addDays, parseFrDate } from "../../lib/dates";
+import { booking } from "../booking";
+import { imageCredit } from "../credits";
 import { detectFree } from "../free";
 import { discard, fetchWithRetry } from "../http";
+import { priceText } from "../price";
 import type { DateWindow, LabeledSource, RawEvent } from "../types";
 
 const BASE_DAY_URL = "https://www.jds.fr/rouen/agenda/agenda-du-jour";
@@ -241,7 +244,7 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
 }
 
 /** Fields a detail page gives; an absent one keeps the day-list value. */
-export type JdsDetail = Partial<Pick<RawEvent, "date_start" | "date_end" | "time" | "location" | "address" | "image_url" | "free">> & {
+export type JdsDetail = Partial<Pick<RawEvent, "date_start" | "date_end" | "time" | "location" | "address" | "image_url" | "image_credit" | "free" | "price" | "booking">> & {
   /** schema.org `eventStatus` as a bare name ("EventCancelled"), only from the Event of the card's URL. */
   status?: string;
 };
@@ -277,9 +280,9 @@ const normalizeUrl = (url: string) =>
   url.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
 
 /**
- * Reads the schema.org `Event` of a detail page (its JSON-LD), preferring the one of `url`, and the
- * "Tarifs" block (JSON-LD has `offers` only for ticketed events). Null when the page has no readable
- * `Event` block.
+ * Reads the schema.org `Event` of a detail page (its JSON-LD), preferring the one of `url`, the
+ * "Tarifs" block (JSON-LD has `offers` only for ticketed events) and the booking link. Null when the page
+ * has no readable `Event` block.
  */
 export function parseDetailPage(html: string, url?: string): JdsDetail | null {
   const $ = cheerio.load(html);
@@ -319,6 +322,11 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
 
   const image = typeof ld.image === "string" ? ld.image : ld.image?.url;
   if (image) detail.image_url = image;
+  // The JSON-LD image is another file of the visual the credit sits under, not always the same media id
+  // (1149800 for 1149801). Without it the card keeps its list image, which the credit may not be about.
+  const credit = imageCredit($(".image.detail .copyright").first().text());
+  // The credit is about the page's own visual: never with another event's image.
+  if (image && credit && ld === own) detail.image_credit = credit;
   // Another event's status must not drop or move the card.
   const status = own && parseEventStatus(own.eventStatus);
   if (status) detail.status = status;
@@ -329,7 +337,23 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
   tarifs.find("p, li, div").append("\n");
   const free = detectFree(tarifs.text());
   if (free !== null) detail.free = free;
+  const price = priceText(tarifs.text());
+  if (price) detail.price = price;
+  const bookingFields = booking({ url: bookingLinks($) });
+  if (bookingFields) detail.booking = bookingFields;
   return detail;
+}
+
+/** Links of the "Inscription, billetterie ou réservation" block, its "Billetterie" ones first. */
+function bookingLinks($: cheerio.CheerioAPI): string[] {
+  const links = $("h3")
+    .filter((_, h) => /^\s*inscription, billetterie ou r[ée]servation/i.test($(h).text()))
+    .first()
+    .next()
+    .find("a[href]")
+    .toArray()
+    .map((a) => ({ href: $(a).attr("href") ?? "", ticketing: /^\s*billetterie\s*$/i.test($(a).text()) }));
+  return [...links.filter((l) => l.ticketing), ...links.filter((l) => !l.ticketing)].map((l) => l.href);
 }
 
 /** schema.org `Event` or one of its subtypes (`ComedyEvent`, `MusicEvent`, `Festival`…), which JDS uses for shows. */

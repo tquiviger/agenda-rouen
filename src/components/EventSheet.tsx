@@ -1,10 +1,11 @@
 "use client";
 
-import { CalendarDays, CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, Star, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, Check, Clock, ExternalLink, Mail, MapPin, Navigation, Phone, Share2, Star, Ticket, X } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import EventImage from "@/components/EventImage";
 import { starClass } from "@/components/SaveButton";
 import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
+import { phoneLink, priceLabel } from "@/lib/booking";
 import { downloadIcs, slugify } from "@/lib/download";
 import { eventPath } from "@/lib/event-page";
 import { clockInstant, googleCalendarUrl } from "@/lib/google-calendar";
@@ -40,6 +41,9 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
   const shareReset = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(shareReset.current), []);
   const mainUrl = event.urls[0];
+  const { url: bookingUrl, phone, email } = event.booking ?? {};
+  const tel = phone ? phoneLink(phone) : null;
+  const price = priceLabel(event);
   const status = formatTodayStatus(event, today);
   const nextDates = formatNextDates(event, today);
   const { location, address } = placeOn(event, effectiveDay(event, today));
@@ -81,6 +85,8 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
         <EventImage
           event={event}
           showLabel
+          showCredit
+          allowWhole
           priority={priority}
           sizes="(min-width: 640px) 34rem, 100vw"
           className="aspect-[16/10] w-full"
@@ -134,17 +140,51 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
               {address && address !== location && <span className="block text-ink-3">{address}</span>}
             </DetailRow>
           )}
+          {(price || tel || email) && (
+            <DetailRow icon={<Ticket className="size-[1.125rem]" aria-hidden />} label={price ? "Tarif" : "Réservation"}>
+              {price && <span className="font-medium text-ink">{price}</span>}
+              {(tel || email) && (
+                <span className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
+                  {tel && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Phone className="size-3.5 shrink-0" aria-hidden />
+                      <span>
+                        {tel.before}
+                        <a href={tel.href} className={LINK_CLASS}>
+                          {tel.number}
+                        </a>
+                        {tel.after}
+                      </span>
+                    </span>
+                  )}
+                  {email && (
+                    <a href={`mailto:${email}`} className={`${CONTACT_CLASS} break-all`}>
+                      <Mail className="size-3.5 shrink-0" aria-hidden />
+                      {email}
+                    </a>
+                  )}
+                </span>
+              )}
+            </DetailRow>
+          )}
         </dl>
 
         {event.description && <p className="leading-relaxed whitespace-pre-line text-ink-2">{event.description}</p>}
 
         <div className="space-y-3 border-t border-line pt-5">
-          {mainUrl && (
+          {bookingUrl && (
+            <a href={bookingUrl} target="_blank" rel="noopener noreferrer" className={MAIN_BUTTON_CLASS}>
+              Réserver
+              <ExternalLink className="size-4" aria-hidden />
+              <span className="sr-only"> sur {hostname(bookingUrl)} (nouvel onglet)</span>
+            </a>
+          )}
+          {mainUrl && mainUrl !== bookingUrl && (
             <a
               href={mainUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-13 w-full items-center justify-center gap-2 rounded-full bg-accent font-extrabold text-accent-ink transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className={bookingUrl ? SECONDARY_BUTTON_CLASS : MAIN_BUTTON_CLASS}
             >
               Voir sur {hostname(mainUrl)}
               <ExternalLink className="size-4" aria-hidden />
@@ -210,6 +250,16 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
     </article>
   );
 }
+
+const MAIN_BUTTON_CLASS =
+  "flex h-13 w-full items-center justify-center gap-2 rounded-full bg-accent font-extrabold text-accent-ink transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+const SECONDARY_BUTTON_CLASS =
+  "flex h-11 w-full items-center justify-center gap-2 rounded-full bg-surface-2 text-sm font-semibold text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+const LINK_CLASS = "underline underline-offset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+
+const CONTACT_CLASS = `inline-flex items-center gap-1.5 ${LINK_CLASS}`;
 
 const ACTION_CLASS =
   "flex flex-col items-center justify-center gap-1 rounded-2xl bg-surface-2 px-1 py-3 text-center text-xs font-medium text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";

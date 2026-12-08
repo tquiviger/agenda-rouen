@@ -152,6 +152,7 @@ Faits établis pendant le grill :
 - Un bouton "Près de moi" dans la barre de filtres. La géolocalisation n'est demandée qu'au clic : une seule lecture, précision normale, délai de 10 s, position de moins de 5 minutes acceptée.
 - La position reste en mémoire dans la page. Elle n'est ni stockée, ni dans l'URL, ni envoyée.
 - Actif, le tri classe chaque section par distance à vol d'oiseau, du plus proche au plus loin. Les sections, le héros et le carrousel ne changent pas. Chaque ligne affiche la distance ("350 m", "1,2 km", "18 km"). Les événements sans position viennent en fin de section, dans leur ordre habituel.
+- Une section de plusieurs jours, Mes sorties comprise, est triée par distance dans chaque jour, sous l'intertitre du jour (#105). Ce soir ne se mélange donc jamais avec samedi. Les événements sans position viennent en fin de leur jour.
 - Sur la carte, la position du visiteur est marquée.
 - Refus ou échec : un message court près du bouton, le bouton redevient inactif, la liste garde son ordre.
 - L'en-tête `Permissions-Policy` passe à `geolocation=(self)`.

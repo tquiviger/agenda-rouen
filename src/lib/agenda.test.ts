@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   buildTab,
+  dayGroups,
+  dayStrip,
   effectiveDay,
   eventAt,
   FEATURED_COUNT,
+  formatDayHeading,
+  formatDayLong,
   formatKicker,
   formatDistance,
   formatNextDates,
@@ -11,20 +15,23 @@ import {
   formatTodayStatus,
   formatUntil,
   formatWhen,
+  interestScore,
+  isFeaturable,
   isEventOver,
   limitSections,
   mapPoints,
   mondayOf,
+  nearestDays,
   otherTabMatches,
   savedEvents,
   sortByDistance,
   placeOn,
   rowDistance,
+  rowWhen,
   tabSectors,
   sundayOf,
   upcomingEvents,
   upcomingSummary,
-  withHeroFirst,
   visibleEvents,
   weekendRange,
   type Filters,
@@ -264,17 +271,17 @@ describe("Mes sorties", () => {
 
   it("is a tab with a single list and no cover", () => {
     const kept = event({ id: "kept", title: "Gardé", image_id: "img" });
-    const content = buildTab([kept, event()], "saved", NO_FILTER, TODAY, "", new Set(["kept"]));
+    const content = buildTab([kept, event()], "saved", NO_FILTER, TODAY, "", { savedIds: new Set(["kept"]) });
     expect(content.featured).toEqual([]);
     expect(content.total).toBe(1);
-    expect(content.sections).toEqual([{ id: "saved", title: "Mes sorties", events: [kept], from: TODAY }]);
+    expect(content.sections).toEqual([{ id: "saved", title: "Mes sorties", events: [kept], from: TODAY, byDay: true }]);
     expect(buildTab([kept], "saved", NO_FILTER, TODAY).sections).toEqual([]);
   });
 
   it("ignores listed ids that are past or no longer published", () => {
     const kept = event({ id: "kept", title: "Gardé" });
     const past = event({ id: "past", title: "Passé", date_start: "2026-12-01" });
-    const content = buildTab([kept, past], "saved", NO_FILTER, TODAY, "", new Set(["kept", "past", "gone"]));
+    const content = buildTab([kept, past], "saved", NO_FILTER, TODAY, "", { savedIds: new Set(["kept", "past", "gone"]) });
     expect(content.sections.flatMap((s) => s.events)).toEqual([kept]);
   });
 });
@@ -291,32 +298,179 @@ describe("JDS events completed by their detail page", () => {
   });
 });
 
-describe("withHeroFirst", () => {
-  it("puts the first event with an image and a headline category first, keeping the others in order", () => {
-    const atelier = event({ title: "Atelier", category: "ateliers", image_id: "a" });
-    const noImage = event({ title: "Sans image" });
-    const concert = event({ title: "Concert", image_id: "c" });
-    expect(titles(withHeroFirst([atelier, noImage, concert]))).toEqual(["Concert", "Atelier", "Sans image"]);
+describe("interestScore", () => {
+  const score = (overrides: Partial<Event>) => interestScore(event({ category: "cinéma", ...overrides }), TODAY);
+  const longDescription = "Une soirée de chansons françaises reprises par un quatuor à cordes. ".repeat(6);
+
+  it("prefers an evening start, on the day the event is shown", () => {
+    expect(score({ time: "20:00" })).toBeGreaterThan(score({ time: "14:00" }));
+    expect(score({ time: "18:00" })).toBeGreaterThan(score({}));
+    const sessions = [{ date: TODAY, start: "20:30", end: "" }, { date: "2026-12-10", start: "10:00", end: "" }];
+    const series = event({ category: "cinéma", date_end: "2026-12-10", continuous: false, sessions });
+    expect(interestScore(series, TODAY)).toBeGreaterThan(interestScore(series, "2026-12-10"));
   });
 
-  it("never picks a sold-out or cancelled event", () => {
-    const soldOut = event({ title: "COMPLET | Créations de Noël", image_id: "a" });
-    const cancelled = event({ title: "Concert annulé", image_id: "b" });
+  it("prefers lively categories and puts ateliers and autre last", () => {
+    for (const lively of ["musique", "spectacles", "festival", "vie-nocturne"] as const) {
+      expect(score({ category: lively }), lively).toBeGreaterThan(score({}));
+    }
+    expect(score({ category: "ateliers" })).toBeLessThan(score({}));
+    expect(score({ category: "autre" })).toBeLessThan(score({}));
+  });
+
+  it("prefers an image or a long description", () => {
+    expect(score({ image_id: "a" })).toBeGreaterThan(score({}));
+    expect(score({ description: longDescription })).toBeGreaterThan(score({ description: "Concert de Noël." }));
+  });
+
+  it("ignores how many sources list the event", () => {
+    expect(score({ sources: ["openagenda_rouen", "openagenda_metropole", "openagenda_bibliotheques"] })).toBe(score({}));
+  });
+
+  // The build picks the events to write a hook for before any is attached: the page must pick the same ones.
+  it("ignores the hook", () => {
+    expect(score({ hook: "Un quatuor revisite la chanson française" })).toBe(score({}));
+  });
+});
+
+describe("isFeaturable", () => {
+  it("keeps individual help and drop-in services out of the hero and the carousel", () => {
+    const excluded = [
+      { title: "Déclics : rendez-vous numériques individuels novembre-décembre" },
+      { title: "Tu me lis ça ?", description: "Un rendez-vous de lecture individuelle dès le plus jeune âge ! Il n’est jamais trop tôt." },
+      { title: "Séance d’accompagnement aux révisions" },
+      { title: "Aide aux devoirs" },
+      { title: "Permanence juridique" },
+      { title: "Écrivain public" },
+      { title: "Rendez-vous numérique : votre smartphone" },
+    ];
+    for (const overrides of excluded) expect(isFeaturable(event(overrides)), overrides.title).toBe(false);
+  });
+
+  it("keeps guided visits and concerts that mention an accompaniment, and patterns past the first sentence", () => {
+    const kept = [
+      { title: "Visite accompagnée de la cathédrale" },
+      { title: "Concert", description: "Chant accompagné au piano." },
+      { title: "Festival", description: "Trois jours de concerts. Une permanence billetterie est assurée sur place." },
+      { title: "Indivisibles", category: "spectacles" as const },
+      { title: "Concert de Noël", description: "Chorale et orgue\nPermanence billetterie sur place" },
+      { title: "Exposition individuelle de Sylvia Sikken", category: "expositions" as const },
+      { title: "Peintures", description: "Une exposition individuelle de l'artiste." },
+    ];
+    for (const overrides of kept) expect(isFeaturable(event(overrides)), overrides.title).toBe(true);
+  });
+});
+
+describe("hero and carousel", () => {
+  const featured = (events: Event[], tab: Tab = "today") => titles(buildTab(events, tab, NO_FILTER, TODAY).featured);
+
+  it("leads with the best scored event with an image, the carousel after it by time", () => {
+    const atelier = event({ title: "Atelier", category: "ateliers", image_id: "a", time: "10:00" });
+    const noImage = event({ title: "Sans image", time: "11:00" });
+    const concert = event({ title: "Concert", image_id: "c", time: "20:00" });
+    const film = event({ title: "Film", category: "cinéma", image_id: "f", time: "14:00" });
+    expect(featured([atelier, noImage, concert, film])).toEqual(["Concert", "Atelier", "Sans image", "Film"]);
+  });
+
+  it("takes the earliest of equal scores as the hero", () => {
+    const late = event({ title: "Tard", image_id: "a", time: "21:00" });
+    const early = event({ title: "Tôt", image_id: "b", time: "20:00" });
+    expect(featured([late, early])).toEqual(["Tôt", "Tard"]);
+  });
+
+  it("leads with the best scored landscape image, a poster only when there is none", () => {
+    const poster = event({ title: "Affiche", image_id: "p", image_ratio: 0.71, time: "20:00" });
+    const square = event({ title: "Carré", image_id: "s", image_ratio: 1, time: "20:30" });
+    const landscape = event({ title: "Paysage", category: "ateliers", image_id: "l", image_ratio: 1.5, time: "10:00" });
+    const unknown = event({ title: "Ratio inconnu", category: "ateliers", image_id: "u", time: "11:00" });
+    expect(featured([poster, square, landscape])[0]).toBe("Paysage");
+    expect(featured([poster, square, unknown])[0]).toBe("Ratio inconnu");
+    expect(featured([square, poster])[0]).toBe("Affiche");
+  });
+
+  it("in En cours, prefers an event open today, then a landscape image", () => {
+    const expo = (title: string, image_ratio: number, sessions: Session[]) =>
+      event({
+        title,
+        category: "expositions",
+        image_id: title,
+        image_ratio,
+        date_start: "2026-11-01",
+        date_end: "2026-12-31",
+        continuous: true,
+        sessions,
+        sessions_until: "2027-01-07",
+      });
+    const closedLandscape = expo("Fermée, paysage", 1.5, [{ date: "2026-12-10", start: "10:00", end: "18:00" }]);
+    const openPoster = expo("Ouverte, affiche", 0.7, [{ date: TODAY, start: "10:00", end: "18:00" }]);
+    const openLandscape = expo("Ouverte, paysage", 1.5, [{ date: TODAY, start: "10:00", end: "18:00" }]);
+    expect(featured([closedLandscape, openPoster], "ongoing")[0]).toBe("Ouverte, affiche");
+    expect(featured([closedLandscape, openPoster, openLandscape], "ongoing")[0]).toBe("Ouverte, paysage");
+  });
+
+  it("never picks a sold-out or cancelled event as the hero", () => {
+    const soldOut = event({ title: "COMPLET | Concert de Noël", image_id: "a", time: "20:00" });
+    const cancelled = event({ title: "Concert annulé", image_id: "b", time: "20:00" });
     const ok = event({ title: "Spectacle", category: "spectacles", image_id: "c" });
-    expect(titles(withHeroFirst([soldOut, cancelled, ok]))[0]).toBe("Spectacle");
+    expect(featured([soldOut, cancelled, ok])[0]).toBe("Spectacle");
   });
 
   it("matches availability flags as whole words only", () => {
     const show = event({ title: "Complètement à l'Ouest", category: "spectacles", image_id: "a" });
     const postponed = event({ title: "REPORTÉ - Concert X", image_id: "b" });
-    expect(titles(withHeroFirst([postponed, show]))[0]).toBe("Complètement à l'Ouest");
+    expect(featured([postponed, show])[0]).toBe("Complètement à l'Ouest");
   });
 
-  it("falls back to any event with an image, then keeps the order", () => {
-    const noImage = event({ title: "Sans image" });
-    const atelier = event({ title: "Atelier", category: "ateliers", image_id: "a" });
-    expect(titles(withHeroFirst([noImage, atelier]))).toEqual(["Atelier", "Sans image"]);
-    expect(titles(withHeroFirst([noImage]))).toEqual(["Sans image"]);
+  it("without any image, keeps the order", () => {
+    const morning = event({ title: "Matin", category: "ateliers", time: "10:00" });
+    const evening = event({ title: "Soir", time: "20:00" });
+    expect(featured([evening, morning])).toEqual(["Matin", "Soir"]);
+  });
+
+  it("keeps individual help out of the hero and the carousel, but lists it", () => {
+    const declics = event({ title: "Déclics : rendez-vous numériques individuels", image_id: "d", time: "20:00" });
+    const atelier = event({ title: "Atelier", category: "ateliers", time: "10:00" });
+    const tab = buildTab([declics, atelier], "today", NO_FILTER, TODAY);
+    expect(titles(tab.featured)).toEqual(["Atelier"]);
+    expect(tab.sections.map((s) => [s.title, titles(s.events)])).toEqual([["Aussi aujourd'hui", [declics.title]]]);
+    expect(tab.total).toBe(2);
+  });
+
+  it("features the best scored events and lists the others by time", () => {
+    const ateliers = Array.from({ length: FEATURED_COUNT }, (_, i) =>
+      event({ title: `Atelier ${String(i).padStart(2, "0")}`, category: "ateliers", time: "09:00" }),
+    );
+    const concert = event({ title: "Concert", image_id: "c", time: "20:30" });
+    const show = event({ title: "Spectacle", category: "spectacles", time: "18:00" });
+    const tab = buildTab([concert, ...ateliers, show], "today", NO_FILTER, TODAY);
+    const [hero, ...carousel] = titles(tab.featured);
+    expect(hero).toBe("Concert");
+    expect(carousel.at(-1)).toBe("Spectacle");
+    expect(carousel).not.toContain("Atelier 11");
+    expect(titles(tab.sections[0].events)).toEqual(["Atelier 11", "Atelier 12"]);
+  });
+
+  it("picks the hero of À venir by score", () => {
+    const monday = event({ title: "Atelier lundi", category: "ateliers", image_id: "a", date_start: "2026-12-14", time: "10:00" });
+    const friday = event({ title: "Concert vendredi", image_id: "b", date_start: "2026-12-18", time: "20:00" });
+    expect(featured([monday, friday], "upcoming")).toEqual(["Concert vendredi"]);
+  });
+
+  it("in En cours, leads with an event open today", () => {
+    const expo = (title: string, sessions: Session[]) =>
+      event({
+        title,
+        category: "expositions",
+        image_id: title,
+        date_start: "2026-11-01",
+        date_end: "2026-12-31",
+        continuous: true,
+        sessions,
+        sessions_until: "2027-01-07",
+      });
+    const closedToday = expo("Fermée aujourd'hui", [{ date: "2026-12-10", start: "20:00", end: "23:00" }]);
+    const openToday = expo("Ouverte aujourd'hui", [{ date: TODAY, start: "10:00", end: "18:00" }]);
+    expect(featured([closedToday, openToday], "ongoing")).toEqual(["Ouverte aujourd'hui", "Fermée aujourd'hui"]);
   });
 });
 
@@ -691,7 +845,7 @@ describe("sector filter", () => {
 
   it("applies to Mes sorties", () => {
     const ids = new Set([droite.id, gauche.id]);
-    expect(listed(buildTab(all, "saved", { ...NO_FILTER, sector: "rive-droite" }, TODAY, "", ids))).toEqual(["Rive droite"]);
+    expect(listed(buildTab(all, "saved", { ...NO_FILTER, sector: "rive-droite" }, TODAY, "", { savedIds: ids }))).toEqual(["Rive droite"]);
   });
 
   it("offers the sectors that have events in the tab, with the other filters", () => {
@@ -1021,16 +1175,146 @@ describe("today's status of continuous events with sessions", () => {
   });
 });
 
+describe("day groups", () => {
+  const headings = (content: ReturnType<typeof buildTab>) =>
+    content.sections.map((s) => [s.title, dayGroups(s, TODAY).map((g) => [g.title, titles(g.events)])]);
+
+  it("splits the rest of the week into one group per day, under its day's name", () => {
+    const events = [
+      event({ title: "Jeudi soir", date_start: "2026-12-10", time: "20:30" }),
+      event({ title: "Jeudi matin", date_start: "2026-12-10", time: "10:00" }),
+      event({ title: "Samedi", date_start: "2026-12-12" }),
+    ];
+    expect(headings(buildTab(events, "today", NO_FILTER, TODAY))).toEqual([
+      ["Plus tard cette semaine", [["Jeudi 10", ["Jeudi matin", "Jeudi soir"]], ["Samedi 12", ["Samedi"]]]],
+    ]);
+  });
+
+  it("leaves a single-day section in one group without heading: its title gives the day", () => {
+    const many = Array.from({ length: FEATURED_COUNT + 1 }, (_, i) => event({ title: `E${String(i).padStart(2, "0")}` }));
+    expect(headings(buildTab(many, "today", NO_FILTER, TODAY))).toEqual([["Aussi aujourd'hui", [["", ["E13"]]]]]);
+  });
+
+  it("splits the weekend overflow into Saturday and Sunday, but not on Sunday", () => {
+    const weekend = [
+      ...Array.from({ length: FEATURED_COUNT }, (_, i) => event({ title: `Une ${i}`, date_start: "2026-12-12", time: "08:00" })),
+      event({ title: "Samedi soir", category: "ateliers", date_start: "2026-12-12", time: "21:00" }),
+      event({ title: "Dimanche", category: "ateliers", date_start: "2026-12-13", time: "15:00" }),
+    ];
+    expect(headings(buildTab(weekend, "weekend", NO_FILTER, TODAY))).toEqual([
+      ["Aussi ce week-end", [["Samedi 12", ["Samedi soir"]], ["Dimanche 13", ["Dimanche"]]]],
+    ]);
+    const sundays = Array.from({ length: FEATURED_COUNT + 1 }, (_, i) => event({ title: `D${i}`, date_start: "2026-12-13" }));
+    const sunday = buildTab(sundays, "weekend", NO_FILTER, "2026-12-13");
+    expect(sunday.sections.map((s) => dayGroups(s, "2026-12-13").map((g) => g.title))).toEqual([[""]]);
+  });
+
+  it("splits the weeks of À venir and Mes sorties by day, naming the month outside the current one", () => {
+    const events = [
+      event({ id: "a", title: "Lundi prochain", date_start: "2026-12-14" }),
+      event({ id: "b", title: "Mardi 29", date_start: "2026-12-29", image_id: "img" }),
+      event({ id: "c", title: "Vendredi 1er", date_start: "2027-01-01" }),
+    ];
+    expect(headings(buildTab(events, "upcoming", NO_FILTER, TODAY))).toEqual([
+      ["Semaine du 14 déc.", [["Lundi 14", ["Lundi prochain"]]]],
+      ["Semaine du 28 déc.", [["Vendredi 1er janv. 2027", ["Vendredi 1er"]]]],
+    ]);
+    const saved = buildTab(events, "saved", NO_FILTER, TODAY, "", { savedIds: new Set(["a", "b"]) });
+    expect(headings(saved)).toEqual([["Mes sorties", [["Lundi 14", ["Lundi prochain"]], ["Mardi 29", ["Mardi 29"]]]]]);
+  });
+
+  it("groups an event under the day its row shows: today for one already open, its next session for a series", () => {
+    const expo = event({ id: "expo", title: "Expo", date_start: "2026-11-01", date_end: "2027-01-04" });
+    const series = event({
+      id: "series",
+      title: "Atelier",
+      date_start: "2026-12-01",
+      date_end: "2026-12-16",
+      continuous: false,
+      sessions: [{ date: "2026-12-11", start: "10:00", end: "12:00" }, { date: "2026-12-16", start: "10:00", end: "12:00" }],
+    });
+    const saved = buildTab([expo, series], "saved", NO_FILTER, TODAY, "", { savedIds: new Set(["expo", "series"]) });
+    expect(headings(saved)).toEqual([["Mes sorties", [["Mercredi 9", ["Expo"]], ["Vendredi 11", ["Atelier"]]]]]);
+  });
+});
+
+describe("row column", () => {
+  const sessions = (...days: [string, string][]) => days.map(([date, start]) => ({ date, start, end: "" }));
+
+  it("shows the start time, or Journée without one", () => {
+    expect(rowWhen(event({ time: "20:30" }), TODAY, TODAY)).toEqual({ lead: "", main: "20h30", status: "" });
+    expect(rowWhen(event(), TODAY, TODAY)).toEqual({ lead: "", main: "Journée", status: "" });
+  });
+
+  it("shows the time of the session on the row's day, the other days in the status", () => {
+    const series = event({ date_end: "2026-12-16", continuous: false, sessions: sessions(["2026-12-11", "10:00"], ["2026-12-16", ""]) });
+    expect(rowWhen(series, TODAY, "2026-12-11")).toEqual({ lead: "", main: "10h00", status: "+1 date" });
+    expect(rowWhen(series, TODAY, "2026-12-16")).toEqual({ lead: "", main: "Journée", status: "+1 date" });
+  });
+
+  it("shows the end date of an event running past the row's day, without its year", () => {
+    const expo = event({ date_start: "2026-12-12", date_end: "2027-02-01", time: "10:00" });
+    expect(rowWhen(expo, TODAY, "2026-12-12")).toEqual({ lead: "jusqu'au", main: "1er févr.", status: "" });
+  });
+
+  it("names the year of an end date in this month next year or later, which would read as past", () => {
+    const yearLong = event({ date_start: "2026-12-10", date_end: "2027-12-04" });
+    expect(rowWhen(yearLong, TODAY, "2026-12-10").main).toBe("4 déc. 2027");
+    expect(rowWhen(event({ date_start: "2026-12-10", date_end: "2027-11-30" }), TODAY, "2026-12-10").main).toBe("30 nov.");
+  });
+
+  it("writes the first of the month 1er", () => {
+    expect(rowWhen(event({ date_start: "2026-12-10", date_end: "2027-01-01" }), TODAY, "2026-12-10").main).toBe("1er janv.");
+    expect(formatDayHeading("2027-01-01", "2027-01-01")).toBe("Vendredi 1er");
+    expect(formatDayHeading("2027-01-11", "2027-01-01")).toBe("Lundi 11");
+  });
+
+  it("keeps the jusqu'au column for an open event, today's opening or its last days in the status", () => {
+    expect(rowWhen(event({ date_start: "2026-11-01", date_end: "2027-01-04" }), TODAY, TODAY)).toEqual({
+      lead: "jusqu'au",
+      main: "4 janv.",
+      status: "",
+    });
+    expect(rowWhen(event({ date_start: "2026-11-01", date_end: TODAY }), TODAY, TODAY)).toEqual({
+      lead: "jusqu'au",
+      main: "9 déc.",
+      status: "Derniers jours",
+    });
+    const open = event({
+      date_start: "2026-11-01",
+      date_end: "2026-12-31",
+      continuous: true,
+      sessions_until: "2026-12-31",
+      sessions: [{ date: TODAY, start: "10:00", end: "18:00" }],
+    });
+    expect(rowWhen(open, TODAY, TODAY)).toEqual({ lead: "jusqu'au", main: "31 déc.", status: "Ouvert aujourd'hui de 10h à 18h" });
+  });
+});
+
 describe("limitSections", () => {
   it("cuts after the limit and reports hidden events", () => {
     const sections = [
-      { id: "a", title: "A", events: [event(), event()], from: TODAY },
-      { id: "b", title: "B", events: [event(), event()], from: TODAY },
-      { id: "c", title: "C", events: [event()], from: TODAY },
+      { id: "a", title: "A", events: [event(), event()], from: TODAY, byDay: false },
+      { id: "b", title: "B", events: [event(), event()], from: TODAY, byDay: false },
+      { id: "c", title: "C", events: [event()], from: TODAY, byDay: false },
     ];
     const { sections: shown, hidden } = limitSections(sections, 3);
     expect(shown.map((s) => [s.id, s.events.length])).toEqual([["a", 2], ["b", 1]]);
     expect(hidden).toBe(2);
+  });
+
+  it("cuts by event count, so a day heading always keeps a row under it", () => {
+    const events = [
+      event({ title: "Jeudi A", date_start: "2026-12-10", time: "10:00" }),
+      event({ title: "Jeudi B", date_start: "2026-12-10", time: "11:00" }),
+      event({ title: "Vendredi A", date_start: "2026-12-11", time: "10:00" }),
+      event({ title: "Vendredi B", date_start: "2026-12-11", time: "11:00" }),
+    ];
+    const { sections } = buildTab(events, "today", NO_FILTER, TODAY);
+    const groups = (limit: number) =>
+      limitSections(sections, limit).sections.map((s) => dayGroups(s, TODAY).map((g) => [g.title, titles(g.events)]));
+    expect(groups(1)).toEqual([[["Jeudi 10", ["Jeudi A"]]]]);
+    expect(groups(3)).toEqual([[["Jeudi 10", ["Jeudi A", "Jeudi B"]], ["Vendredi 11", ["Vendredi A"]]]]);
   });
 });
 
@@ -1052,6 +1336,11 @@ describe("formatting", () => {
 
   it("flags last days of long-running events", () => {
     expect(formatUntil(event({ date_start: "2026-11-01", date_end: "2026-12-11" }), TODAY)).toBe("Derniers jours");
+  });
+
+  it("names a day in full, with its year when it is not this year's", () => {
+    expect(formatDayLong("2026-12-20", TODAY)).toBe("dimanche 20 décembre");
+    expect(formatDayLong("2027-01-02", TODAY)).toBe("samedi 2 janvier 2027");
   });
 });
 
@@ -1094,15 +1383,15 @@ describe("près de moi", () => {
     const featured = Array.from({ length: FEATURED_COUNT }, (_, i) => event({ title: `Une ${i}`, time: "08:00", ...at(20) }));
     const events = [
       ...featured,
-      event({ title: "Loin", time: "18:00", ...at(5) }),
-      event({ title: "Sans lieu A", time: "19:00" }),
-      event({ title: "Près", time: "20:00", ...at(0.3) }),
-      event({ title: "Sans lieu B", time: "21:00" }),
+      event({ title: "Loin", category: "ateliers", time: "18:00", ...at(5) }),
+      event({ title: "Sans lieu A", category: "ateliers", time: "19:00" }),
+      event({ title: "Près", category: "ateliers", time: "20:00", ...at(0.3) }),
+      event({ title: "Sans lieu B", category: "ateliers", time: "21:00" }),
       event({ title: "Demain loin", date_start: "2026-12-10", ...at(3) }),
       event({ title: "Demain près", date_start: "2026-12-10", ...at(1) }),
     ];
     const content = buildTab(events, "today", NO_FILTER, TODAY);
-    const sorted = sortByDistance(content, "today", ORIGIN);
+    const sorted = sortByDistance(content, ORIGIN);
     expect(sorted.featured).toEqual(content.featured);
     expect(sorted.sections.map((s) => titles(s.events))).toEqual([
       ["Près", "Loin", "Sans lieu A", "Sans lieu B"],
@@ -1110,10 +1399,34 @@ describe("près de moi", () => {
     ]);
   });
 
-  it("keeps Mes sorties in date order", () => {
-    const events = [event({ id: "a", title: "Ce soir loin", time: "20:00", ...at(5) }), event({ id: "b", title: "Demain près", date_start: "2026-12-10", ...at(1) })];
-    const content = buildTab(events, "saved", NO_FILTER, TODAY, "", new Set(["a", "b"]));
-    expect(titles(sortByDistance(content, "saved", ORIGIN).sections[0].events)).toEqual(["Ce soir loin", "Demain près"]);
+  it("sorts a section of several days within each day, never mixing days", () => {
+    const events = [
+      event({ title: "Jeudi loin", date_start: "2026-12-10", time: "10:00", ...at(5) }),
+      event({ title: "Jeudi sans lieu", date_start: "2026-12-10", time: "11:00" }),
+      event({ title: "Jeudi près", date_start: "2026-12-10", time: "20:00", ...at(1) }),
+      event({ title: "Samedi tout près", date_start: "2026-12-12", ...at(0.1) }),
+    ];
+    const sorted = sortByDistance(buildTab(events, "today", NO_FILTER, TODAY), ORIGIN);
+    expect(sorted.sections.map((s) => dayGroups(s, TODAY).map((g) => [g.title, titles(g.events)]))).toEqual([
+      [
+        ["Jeudi 10", ["Jeudi près", "Jeudi loin", "Jeudi sans lieu"]],
+        ["Samedi 12", ["Samedi tout près"]],
+      ],
+    ]);
+  });
+
+  it("sorts Mes sorties within each day too", () => {
+    const events = [
+      event({ id: "a", title: "Ce soir loin", time: "20:00", ...at(5) }),
+      event({ id: "b", title: "Ce soir près", time: "21:00", ...at(2) }),
+      event({ id: "c", title: "Demain tout près", date_start: "2026-12-10", ...at(1) }),
+    ];
+    const content = buildTab(events, "saved", NO_FILTER, TODAY, "", { savedIds: new Set(["a", "b", "c"]) });
+    expect(titles(sortByDistance(content, ORIGIN).sections[0].events)).toEqual([
+      "Ce soir près",
+      "Ce soir loin",
+      "Demain tout près",
+    ]);
   });
 });
 
@@ -1169,5 +1482,183 @@ describe("otherTabMatches", () => {
       { tab: "upcoming", count: 1 },
       { tab: "ongoing", count: 1 },
     ]);
+  });
+
+  // What a narrowed view (Ce soir, a picked day) lists, as Magazine passes it.
+  const shownIn = (events: Event[], tab: Tab, filters: Filters, options: { day?: string; evening?: boolean }) => {
+    const content = buildTab(events, tab, filters, TODAY, "", options);
+    return new Set([...content.featured, ...content.sections.flatMap((s) => s.events)].map((e) => e.id));
+  };
+
+  it("cites Aujourd'hui itself, whole, when Ce soir hides some of its matches", () => {
+    const all = [event({ title: "Concert de l'après-midi", time: "15:00" }), event({ title: "Concert du soir", time: "21:00" })];
+    const filters = { ...NO_FILTER, query: "concert" };
+    const shown = shownIn(all, "today", filters, { evening: true });
+    expect(otherTabMatches(all, "today", filters, TODAY, "", shown)).toEqual([{ tab: "today", count: 2 }]);
+  });
+
+  it("leaves Aujourd'hui out when Ce soir already shows all its matches", () => {
+    const all = [event({ title: "Concert du soir", time: "21:00" })];
+    const filters = { ...NO_FILTER, query: "concert" };
+    const shown = shownIn(all, "today", filters, { evening: true });
+    expect(otherTabMatches(all, "today", filters, TODAY, "", shown)).toEqual([]);
+  });
+
+  it("cites À venir itself, whole, when the picked day hides some of its matches", () => {
+    const all = [event({ title: "Concert lundi", date_start: "2026-12-14" }), event({ title: "Concert mardi", date_start: "2026-12-15" })];
+    const filters = { ...NO_FILTER, query: "concert" };
+    const shown = shownIn(all, "upcoming", filters, { day: "2026-12-14" });
+    expect(otherTabMatches(all, "upcoming", filters, TODAY, "", shown)).toEqual([{ tab: "upcoming", count: 2 }]);
+  });
+
+  it("cites À venir itself when a day picked before its weeks shows as many matches as it holds", () => {
+    // The strip starts tomorrow, whole À venir next Monday: the picked day is not a part of it.
+    const all = [event({ title: "Concert jeudi", date_start: "2026-12-10" }), event({ title: "Concert mardi", date_start: "2026-12-15" })];
+    const filters = { ...NO_FILTER, query: "concert" };
+    const shown = shownIn(all, "upcoming", filters, { day: "2026-12-10" });
+    expect(otherTabMatches(all, "upcoming", filters, TODAY, "", shown)).toEqual([{ tab: "upcoming", count: 1 }]);
+  });
+
+  it("counts the period tabs from Mes sorties, never Mes sorties itself", () => {
+    const tonight = event({ title: "Concert" });
+    const filters = { ...NO_FILTER, query: "concert" };
+    expect(otherTabMatches([tonight], "saved", filters, TODAY)).toEqual([{ tab: "today", count: 1 }]);
+  });
+});
+
+describe("a day picked in À venir", () => {
+  const SATURDAY = "2026-12-12";
+  const evening = event({ title: "Concert samedi", date_start: SATURDAY, time: "20:00" });
+  const morning = event({ title: "Marché", date_start: SATURDAY, time: "10:00" });
+  const festival = event({ title: "Festival", date_start: "2026-12-11", date_end: "2026-12-13" });
+  const opening = event({ title: "Expo samedi", date_start: SATURDAY, date_end: "2027-02-01" });
+  const alreadyOpen = event({ title: "Expo ouverte", date_start: "2026-11-01", date_end: "2027-03-01" });
+  const sunday = event({ title: "Dimanche", date_start: "2026-12-13" });
+  const atelier = event({
+    title: "Atelier",
+    date_start: "2026-12-10",
+    date_end: SATURDAY,
+    continuous: false,
+    sessions: [
+      { date: "2026-12-10", start: "15:00", end: "16:00" },
+      { date: SATURDAY, start: "15:00", end: "16:00" },
+    ],
+  });
+  const all = [evening, morning, festival, opening, alreadyOpen, sunday, atelier];
+
+  it("lists that day as Aujourd'hui would, without the rest of the week", () => {
+    const content = buildTab(all, "upcoming", NO_FILTER, TODAY, "", { day: SATURDAY });
+    expect(titles(content.featured)).toEqual(["Marché", "Atelier", "Concert samedi", "Expo samedi", "Festival"]);
+    expect(content.featuredFrom).toBe(SATURDAY);
+    expect(content.sections).toEqual([]);
+    expect(content.total).toBe(5);
+  });
+
+  it("judges what is over from now, not from the day picked", () => {
+    const tomorrow = "2026-12-10";
+    const late = "23:00";
+    const content = buildTab(all, "upcoming", NO_FILTER, TODAY, late, { day: tomorrow });
+    expect(titles(content.featured)).toEqual(["Atelier"]);
+    expect(formatKicker(content.featured[0], TODAY, content.featuredFrom)).toBe("Demain · 15h00 · +1 date");
+    const saturday = buildTab(all, "upcoming", NO_FILTER, TODAY, late, { day: SATURDAY });
+    expect(formatKicker(saturday.featured[0], TODAY, saturday.featuredFrom)).toBe("Sam 12 · 10h00");
+  });
+
+  it("moves the events beyond the featured ones to « Aussi ce jour-là »", () => {
+    const many = Array.from({ length: FEATURED_COUNT + 1 }, (_, i) => event({ title: `E${i}`, date_start: SATURDAY }));
+    const content = buildTab(many, "upcoming", NO_FILTER, TODAY, "", { day: SATURDAY });
+    expect(content.sections.map((s) => [s.title, s.events.length, s.from])).toEqual([["Aussi ce jour-là", 1, SATURDAY]]);
+  });
+
+  it("offers the sectors of that day's sessions", () => {
+    const series = event({
+      title: "Lectures",
+      date_start: SATURDAY,
+      date_end: "2026-12-16",
+      continuous: false,
+      sessions: [
+        { date: SATURDAY, start: "10:00", end: "11:00", location: "Bibliothèque Simone de Beauvoir", address: "", sector: "rive-gauche" },
+        { date: "2026-12-16", start: "10:00", end: "11:00", location: "Bibliothèque Villon", address: "", sector: "rive-droite" },
+      ],
+    });
+    expect(tabSectors([series], "upcoming", NO_FILTER, TODAY, "", { day: SATURDAY })).toEqual(["rive-gauche"]);
+    expect(tabSectors([series], "upcoming", NO_FILTER, TODAY, "", { day: "2026-12-16" })).toEqual(["rive-droite"]);
+  });
+
+  it("is picked in a strip from tomorrow to the window's last day, counting what each day lists with the filters", () => {
+    expect(dayStrip(all, NO_FILTER, TODAY, "", "2026-12-14")).toEqual([
+      { day: "2026-12-10", count: 1 },
+      { day: "2026-12-11", count: 1 },
+      { day: SATURDAY, count: 5 },
+      { day: "2026-12-13", count: 2 },
+      { day: "2026-12-14", count: 0 },
+    ]);
+    const expo = dayStrip(all, { ...NO_FILTER, query: "expo" }, TODAY, "", "2026-12-14");
+    expect(expo.map((d) => d.count)).toEqual([0, 0, 1, 0, 0]);
+  });
+
+  it("points an empty day to the nearest days before and after it that list something", () => {
+    const strip = [
+      { day: "2026-12-10", count: 2 },
+      { day: "2026-12-11", count: 0 },
+      { day: "2026-12-12", count: 0 },
+      { day: "2026-12-13", count: 0 },
+      { day: "2026-12-14", count: 3 },
+      { day: "2026-12-15", count: 0 },
+    ];
+    expect(nearestDays(strip, "2026-12-12")).toEqual({
+      before: { day: "2026-12-10", count: 2 },
+      after: { day: "2026-12-14", count: 3 },
+    });
+    expect(nearestDays(strip, "2026-12-15")).toEqual({ before: { day: "2026-12-14", count: 3 }, after: null });
+    expect(nearestDays(strip.map((d) => ({ ...d, count: 0 })), "2026-12-12")).toEqual({ before: null, after: null });
+  });
+});
+
+describe("Ce soir in Aujourd'hui", () => {
+  const concert = event({ title: "Concert", time: "20:30" });
+  const atSix = event({ title: "Apéro", time: "18:00" });
+  const workshop = event({ title: "Atelier", time: "17:30" });
+  const untimed = event({ title: "Sans heure" });
+  const expo = event({ title: "Expo", date_start: "2026-12-01", date_end: "2027-02-01", continuous: true, time: "19:00" });
+  const friday = event({ title: "Vendredi soir", date_start: "2026-12-11", time: "20:00" });
+  const all = [concert, atSix, workshop, untimed, expo, friday];
+
+  it("lists only today's events starting at 18:00 or later, without the rest of the week", () => {
+    const content = buildTab(all, "today", NO_FILTER, TODAY, "", { evening: true });
+    expect(titles(content.featured)).toEqual(["Apéro", "Concert"]);
+    expect(content.sections).toEqual([]);
+    expect(content.total).toBe(2);
+  });
+
+  it("shows an event with sessions at its first evening session, at that session's place", () => {
+    const series = event({
+      title: "Lectures",
+      date_start: TODAY,
+      date_end: "2026-12-16",
+      continuous: false,
+      sessions: [
+        { date: TODAY, start: "15:00", end: "16:00", location: "Bibliothèque Villon", address: "", sector: "rive-droite" },
+        { date: TODAY, start: "19:00", end: "20:00", location: "Bibliothèque Simone de Beauvoir", address: "", sector: "rive-gauche" },
+        { date: "2026-12-11", start: "20:00", end: "21:00", location: "Bibliothèque Parment", address: "", sector: "rive-droite" },
+      ],
+    });
+    const content = buildTab([series], "today", NO_FILTER, TODAY, "", { evening: true });
+    expect(formatKicker(content.featured[0], TODAY, content.featuredFrom)).toBe("Aujourd'hui · 19h00 · +1 date");
+    expect(placeOn(content.featured[0], TODAY).location).toBe("Bibliothèque Simone de Beauvoir");
+    expect(tabSectors([series], "today", NO_FILTER, TODAY, "", { evening: true })).toEqual(["rive-gauche"]);
+  });
+
+  it("judges an event with a single session (no continuity flag) on that session, as for what is over", () => {
+    const merged = event({ title: "Fusionné", time: "17:00", sessions: [{ date: TODAY, start: "20:00", end: "" }] });
+    const afternoon = event({ title: "Après-midi", time: "20:00", sessions: [{ date: TODAY, start: "15:00", end: "" }] });
+    const content = buildTab([merged, afternoon], "today", NO_FILTER, TODAY, "", { evening: true });
+    expect(titles(content.featured)).toEqual(["Fusionné"]);
+  });
+
+  it("is ignored outside Aujourd'hui", () => {
+    for (const tab of ["weekend", "upcoming", "ongoing"] as const) {
+      expect(buildTab(all, tab, NO_FILTER, TODAY, "", { evening: true })).toEqual(buildTab(all, tab, NO_FILTER, TODAY));
+    }
   });
 });

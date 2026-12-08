@@ -4,10 +4,13 @@ import { sentences } from "../../lib/hook";
 import type { SourceName } from "../../lib/sources";
 import type { Located, Session } from "../../lib/types";
 import { webUrl } from "../../lib/web-url";
+import { booking } from "../booking";
+import { imageCredit } from "../credits";
 import { detectFree } from "../free";
 import { hasEnoughWords } from "../hooks";
 import { fetchJson } from "../http";
 import { markdownToText } from "../markdown";
+import { priceText } from "../price";
 import { locatedFields, roundCoordinate, sectorOf } from "../places";
 import type { DateWindow, LabeledSource, RawEvent } from "../types";
 
@@ -43,6 +46,7 @@ export interface OaEvent {
     insee?: string | null;
   } | null;
   image?: { base?: string; filename?: string } | null;
+  imageCredits?: Multilingual;
   registration?: { type?: string; value?: string }[];
   links?: { link?: string }[];
   canonicalUrl?: string;
@@ -101,9 +105,14 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
   // `base` alone is a directory prefix ("https://img.openagenda.com/main/"), not an image.
   const image = raw.image;
   const imageUrl = image?.base && image.filename ? image.base + image.filename : "";
+  const credit = imageUrl ? imageCredit(fr(raw.imageCredits)) : "";
 
   const dateEnd = lastDay(raw.lastTiming);
   const free = detectFree(fr(raw.conditions));
+  const price = priceText(fr(raw.conditions));
+  const registration = raw.registration ?? [];
+  const ofType = (type: string) => registration.filter((r) => r.type === type).map((r) => r.value);
+  const bookingFields = booking({ url: ofType("link"), phone: ofType("phone"), email: ofType("email") });
   const summary = fr(raw.description).trim();
   const description = descriptionFrom(summary, fr(raw.longDescription));
 
@@ -118,9 +127,12 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
     address,
     url: eventUrl(raw),
     image_url: imageUrl,
+    ...(credit ? { image_credit: credit } : {}),
     source,
     raw_category: "",
     ...(free === null ? {} : { free }),
+    ...(price ? { price } : {}),
+    ...(bookingFields ? { booking: bookingFields } : {}),
     ...positionAndSector(loc),
     ...sessionFields(raw.timings ?? [], { start: dateStart, end: dateEnd ?? dateStart }, window),
   };

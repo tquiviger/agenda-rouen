@@ -26,10 +26,10 @@ function sourceWithImages(imageUrls: string[]): Source {
   return { name: "jds", enabled: true, scrape: async () => events };
 }
 
-/** Copies every image to "local:<url>", except the failing ones. */
+/** Copies every image to "local:<url>" with ratio 1.5, except the failing ones. */
 function fakeCopier(failing: string[] = []): ImageCopier {
   return async (urls) => ({
-    ids: new Map(urls.filter((u) => !failing.includes(u)).map((u) => [u, `local:${u}`])),
+    images: new Map(urls.filter((u) => !failing.includes(u)).map((u) => [u, { id: `local:${u}`, ratio: 1.5 }])),
     failures: failing.filter((u) => urls.includes(u)).map((u) => `${u}: HTTP 404`),
   });
 }
@@ -87,6 +87,21 @@ describe("runPipeline", () => {
     const byTitle = new Map(file.events.map((e) => [e.title, e]));
     expect(byTitle.get("Concert 0")?.image_id).toBe("local:https://x/a.jpg");
     expect(byTitle.get("Concert 1")?.image_id).toBe("");
+  });
+
+  it("publishes an image credit only with the copy of its image", async () => {
+    const stock = "https://x/stock.webp";
+    const urls = [stock, stock, stock, "https://x/a.jpg", "https://x/b.jpg"];
+    const events = Array.from({ length: MIN_EVENTS }, (_, i) =>
+      rawEvent({ title: `Concert ${i}`, raw_category: "Concerts à Rouen", image_url: urls[i] ?? "", image_credit: "Studio" }),
+    );
+    const jds: Source = { name: "jds", enabled: true, scrape: async () => events };
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const { file } = await runPipeline([jds], null, fakeCopier(["https://x/b.jpg"]), NOW);
+    vi.mocked(console.log).mockRestore();
+
+    const credited = file.events.filter((e) => "image_credit" in e);
+    expect(credited.map((e) => [e.title, e.image_credit])).toEqual([["Concert 3", "Studio"]]);
   });
 
   it("drops images shared by three titles before copying them, and logs it", async () => {
@@ -217,8 +232,22 @@ describe("runPipeline", () => {
       const { file } = await runPipeline([withImage], null, copier, NOW, { geocode });
 
       const first = file.events.find((e) => e.title === "Concert 0");
-      expect(first).toMatchObject({ lat: 49.44, image_id: "local:https://img/0" });
+      expect(first).toMatchObject({ lat: 49.44, image_id: "local:https://img/0", image_ratio: 1.5 });
       expect(first).not.toHaveProperty("image_url");
+    });
+
+    it("leaves the ratio out when the copier could not read it", async () => {
+      const withImage: Source = {
+        ...placedSource,
+        scrape: async (window) => (await placedSource.scrape(window)).map((e, i) => ({ ...e, image_url: `https://img/${i}` })),
+      };
+      const unread: ImageCopier = async (urls) => ({ images: new Map(urls.map((u) => [u, { id: `local:${u}` }])), failures: [] });
+
+      const { file } = await runPipeline([withImage], null, unread, NOW, { geocode: fakeGeocoder() });
+
+      const first = file.events.find((e) => e.title === "Concert 0");
+      expect(first).toMatchObject({ image_id: "local:https://img/0" });
+      expect(first).not.toHaveProperty("image_ratio");
     });
 
     it("tolerates service failures on up to 10% of the addresses", async () => {

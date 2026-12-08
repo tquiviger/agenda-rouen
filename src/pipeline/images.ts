@@ -5,9 +5,16 @@ import sharp from "sharp";
 import { IMAGE_DIR, IMAGE_FORMATS, IMAGE_WIDTHS, imagePath, type ImageFormat, type ImageWidth } from "../lib/images";
 import { discard, USER_AGENT } from "./http";
 
+export interface CopiedImage {
+  /** Local image id (src/lib/images.ts). */
+  id: string;
+  /** Width / height of the published image, to 2 decimals; absent when it could not be read. */
+  ratio?: number;
+}
+
 export interface ImageCopyResult {
-  /** Source URL → local image id (src/lib/images.ts), for each image copied. */
-  ids: Map<string, string>;
+  /** Source URL → its copy, for each image copied. */
+  images: Map<string, CopiedImage>;
   /** "url: reason" for each image that could not be copied. */
   failures: string[];
 }
@@ -39,7 +46,7 @@ const IMAGE_TIMEOUT_MS = 20_000;
 const fetchOnce = (url: string) =>
   fetch(url, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) });
 
-type Copied = { url: string; id: string; downloaded: boolean; bytes: number };
+type Copied = CopiedImage & { url: string; downloaded: boolean; bytes: number };
 type Failed = { url: string; error: string };
 
 export function localImageCopier({ publicDir, cacheDir, fetch = fetchOnce }: ImageCopierOptions): ImageCopier {
@@ -60,17 +67,17 @@ export function localImageCopier({ publicDir, cacheDir, fetch = fetchOnce }: Ima
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
     const copied = outcomes.filter((o): o is Copied => "id" in o);
-    const ids = new Map(copied.map((o) => [o.url, o.id]));
+    const images = new Map(copied.map(({ url, id, ratio }) => [url, { id, ratio }]));
     const failures = outcomes.filter((o): o is Failed => "error" in o).map((o) => `${o.url}: ${o.error}`);
-    await prune(new Set(ids.values()));
+    await prune(new Set(copied.map((o) => o.id)));
 
     const downloaded = copied.filter((o) => o.downloaded).length;
     const megabytes = copied.reduce((sum, o) => sum + o.bytes, 0) / 1e6;
     console.log(
-      `Images: ${ids.size} copied (${downloaded} downloaded, ${ids.size - downloaded} from cache), ` +
+      `Images: ${images.size} copied (${downloaded} downloaded, ${images.size - downloaded} from cache), ` +
         `${failures.length} failed, ${megabytes.toFixed(1)} MB in ${Date.now() - started} ms`,
     );
-    return { ids, failures };
+    return { images, failures };
   };
 
   async function copy(url: string): Promise<Copied | Failed> {
@@ -78,7 +85,8 @@ export function localImageCopier({ publicDir, cacheDir, fetch = fetchOnce }: Ima
     try {
       const cached = await exists(join(cacheDir, id));
       if (!cached) await encode(await download(url), id);
-      return { url, id, downloaded: !cached, bytes: await publish(id) };
+      const ratio = await ratioOf(id);
+      return { url, id, ...(ratio && { ratio }), downloaded: !cached, bytes: await publish(id) };
     } catch (err) {
       return { url, error: err instanceof Error ? err.message : String(err) };
     }
@@ -118,6 +126,20 @@ export function localImageCopier({ publicDir, cacheDir, fetch = fetchOnce }: Ima
       await rename(tmp, join(cacheDir, id));
     } finally {
       await rm(tmp, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Read from the encoded file, so cache hits get it too. A failed read only costs the ratio: the UI then crops the
+   * image, as it did before ratios existed.
+   */
+  async function ratioOf(id: string): Promise<number | undefined> {
+    try {
+      const { width, height } = await sharp(join(cacheDir, id, basename(imagePath(id, 1200, "webp")))).metadata();
+      return width && height ? Math.round((width / height) * 100) / 100 : undefined;
+    } catch (err) {
+      console.warn(`Images: no ratio for ${id}:`, err instanceof Error ? err.message : err);
+      return undefined;
     }
   }
 

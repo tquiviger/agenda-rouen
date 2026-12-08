@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { EVENT_ID_LENGTH, type Category, type Located, type Session } from "../lib/types";
+import { EVENT_ID_LENGTH, type Booking, type Category, type Located, type Session } from "../lib/types";
 import { searchText } from "../lib/text";
 import { webUrl } from "../lib/web-url";
 import { SOURCE_CATEGORY_OVERRIDES } from "./classify";
@@ -109,9 +109,10 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category, describe
     ...positionAt(place.location, [place, ...group]),
     category,
     urls: unique([kept, ...group].map((e) => webUrl(e.url)).filter(Boolean)),
-    image_url: withImage?.image_url ?? "",
+    ...imageOf(withImage),
     sources: unique([kept, ...group].map((e) => e.source)),
     ...freeField(group),
+    ...priceAndBooking([kept, ...group]),
     ...(withSessions
       ? { sessions: withSessions.sessions, sessions_until: withSessions.sessions_until, continuous: withSessions.continuous }
       : {}),
@@ -178,9 +179,10 @@ function toSeries(key: string, members: Keyed[]): MergedEvent {
     ...positionAt(first.location, byDate),
     category: lead.category,
     urls: first.urls,
-    image_url: [lead, ...byDate].find((e) => e.image_url)?.image_url ?? "",
+    ...imageOf([lead, ...byDate].find((e) => e.image_url)),
     sources: unique(byDate.flatMap((e) => e.sources)),
     ...freeField(byDate),
+    ...priceAndBooking([lead, ...byDate]),
     sessions,
     ...(sessionsUntil ? { sessions_until: sessionsUntil } : {}),
     // A source publishing one announcement per date describes separate dates, whatever their number.
@@ -238,6 +240,25 @@ function uniqueSessions(sessions: Session[], eventLocation: string): Session[] {
       .map((s) => [`${s.date} ${s.start} ${normalize(s.location ?? eventLocation)}`, s]),
   );
   return [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+}
+
+/** The image of `e` with its own credit: a credit never comes with another entry's image. */
+function imageOf(e: Pick<RawEvent, "image_url" | "image_credit"> | undefined): Pick<RawEvent, "image_url" | "image_credit"> {
+  return { image_url: e?.image_url ?? "", ...(e?.image_credit ? { image_credit: e.image_credit } : {}) };
+}
+
+/**
+ * The price, and each part of the booking, from the first entry that gives it, like the image: entries come kept (or
+ * lead) first. Parts apart, so a kept entry with only a phone still gets another source's booking link.
+ */
+function priceAndBooking(entries: Pick<RawEvent, "price" | "booking">[]): Pick<RawEvent, "price" | "booking"> {
+  const price = entries.find((e) => e.price)?.price;
+  const booking: Booking = {};
+  for (const key of ["url", "phone", "email"] as const) {
+    const value = entries.find((e) => e.booking?.[key])?.booking?.[key];
+    if (value) booking[key] = value;
+  }
+  return { ...(price ? { price } : {}), ...(Object.keys(booking).length ? { booking } : {}) };
 }
 
 /** What the entries that say it agree on; absent when they disagree or none says it. */

@@ -1,5 +1,7 @@
 import { isSpreadOut } from "./continuity";
 import { addDays, daysBetween } from "./dates";
+import { comparable, sentences, squash } from "./hook";
+import { showsWhole } from "./images";
 import { isOverAt } from "./over";
 import { searchText } from "./text";
 import { SECTORS, type Category, type Event, type Place, type Sector, type Session } from "./types";
@@ -35,6 +37,8 @@ export interface Section {
   events: Event[];
   /** Events that started earlier are shown under this day (see `effectiveDay`). */
   from: string;
+  /** Lists several days: its rows go under a heading per day (see `dayGroups`). */
+  byDay: boolean;
 }
 
 export interface TabContent {
@@ -247,7 +251,7 @@ export function formatMoreDates(e: Event, today: string, day: string): string {
   return otherDays === 1 ? "+1 date" : `+${otherDays} dates`;
 }
 
-/** "15h00 · +2 dates" for a card or row shown under `day`; "" when there is neither. */
+/** "15h00 · +2 dates" for a card shown under `day`; "" when there is neither. */
 export function formatTimeAndMoreDates(e: Event, today: string, day: string): string {
   const time = timeOn(e, day);
   return [time && formatTime(time), formatMoreDates(e, today, day)].filter(Boolean).join(" · ");
@@ -311,22 +315,89 @@ function listedIn(e: Event, from: string, to: string): boolean {
 
 /** Categories that make a weak cover (recurring classes, misc). */
 const LOW_KEY_CATEGORIES = new Set<Category>(["ateliers", "autre"]);
+/** Categories of a night out. */
+const LIVELY_CATEGORIES = new Set<Category>(["musique", "spectacles", "festival", "vie-nocturne"]);
+/** JDS descriptions stop at 200 characters; OpenAgenda's long ones go past this. */
+const LONG_DESCRIPTION_CHARS = 300;
+
+/** Each criterion of `interestScore` outweighs having something to read, which only breaks near-ties. */
+const STRONG = 2;
+const WEAK = 1;
+
+/**
+ * How much an event is worth featuring, shown under `day`; only comparisons between scores mean something. The number
+ * of sources is left out: it mostly flags library agendas. So is the hook: the build picks the events to write one for
+ * (`featuredIds`) before any is attached, and the page must pick the same ones.
+ */
+export function interestScore(e: Event, day: string): number {
+  let score = 0;
+  if (startOn(e, day) >= EVENING_START) score += STRONG;
+  if (LIVELY_CATEGORIES.has(e.category)) score += STRONG;
+  if (LOW_KEY_CATEGORIES.has(e.category)) score -= STRONG;
+  if (e.image_id) score += STRONG;
+  if (e.description.length >= LONG_DESCRIPTION_CHARS) score += WEAK;
+  return score;
+}
 
 /** Sources flag these in the title ("COMPLET | Atelier…", "ANNULÉ - Concert…", "Reporté"), as whole words. */
 const UNAVAILABLE = /(^|[^\p{L}])(complet|annul[ée]e?|report[ée]e?)(?![\p{L}])/iu;
 
 /**
- * Moves the best cover candidate first: available, with an image and a headline category;
- * else available with an image. Otherwise the order is kept.
- * With `preferred`, a strong candidate passing it comes before any other.
+ * Individual help and drop-in services, on `comparable` text. Not "accompagnement" alone: guided visits and concerts
+ * use it.
  */
-export function withHeroFirst(list: Event[], preferred?: (e: Event) => boolean): Event[] {
-  const candidate = (e: Event) => !!e.image_id && !UNAVAILABLE.test(e.title);
-  const strong = (e: Event) => candidate(e) && !LOW_KEY_CATEGORIES.has(e.category);
-  const tiers = preferred ? [(e: Event) => preferred(e) && strong(e), strong, candidate] : [strong, candidate];
-  const pick = tiers.map((tier) => list.findIndex(tier)).find((i) => i >= 0) ?? -1;
-  if (pick <= 0) return list;
-  return [list[pick], ...list.slice(0, pick), ...list.slice(pick + 1)];
+const NOT_FEATURED =
+  /\b((rendez vous|accompagnement|seances?|lecture|aide)( \w+){0,2} individuel(le)?s?|permanences?|rendez vous numeriques?|aux (devoirs|revisions)|ecrivains? publics?)\b/;
+
+/**
+ * Can be the hero or in the carousel; otherwise it is only listed. The title and the description's first sentence are
+ * read: further on, long descriptions mention a "permanence billetterie" or "places individuelles". A line break ends
+ * that sentence too: sources put a heading or a practical line without a full stop.
+ */
+export const isFeaturable = (e: Event): boolean => {
+  const firstLine = e.description.split("\n").find((line) => line.trim()) ?? "";
+  return !NOT_FEATURED.test(comparable(`${e.title} ${sentences(squash(firstLine))[0] ?? ""}`));
+};
+
+/** What the hero can show: its own image (the category placeholder never counts), and available. */
+const isCover = (e: Event) => !!e.image_id && !UNAVAILABLE.test(e.title);
+
+interface Featuring {
+  /** The hero, then the carousel in list order. */
+  featured: Event[];
+  /** The others, in list order. */
+  rest: Event[];
+}
+
+/**
+ * Splits `list`, in display order from `from`, into its featured events and the rest. Equal scores go to the first in
+ * list order (in En cours, the one ending first). The carousel and the rest keep list order. Without any cover, the
+ * best scored events are featured in list order.
+ */
+function featuring(
+  list: Event[],
+  from: string,
+  { count = FEATURED_COUNT, preferred }: { count?: number; preferred?: (e: Event) => boolean } = {},
+): Featuring {
+  const ranked = list
+    .map((e, index) => ({ e, index, score: interestScore(e, effectiveDay(e, from)) }))
+    .filter(({ e }) => isFeaturable(e))
+    .sort((a, b) => b.score - a.score || a.index - b.index);
+  // Tried in turn, the first one some event passes picks the hero. A low-key event open today stays behind a
+  // headline exhibition closed today: its score alone could not, as `preferred` wins over any score. Within each of
+  // those, a landscape image, which fills the hero frame, wins over a poster.
+  const coverTiers = preferred
+    ? [(e: Event) => preferred(e) && isCover(e) && !LOW_KEY_CATEGORIES.has(e.category), isCover]
+    : [isCover];
+  const heroTiers = coverTiers.flatMap((tier) => [(e: Event) => tier(e) && !showsWhole(e), tier]);
+  const hero = heroTiers.map((tier) => ranked.find(({ e }) => tier(e))).find(Boolean);
+  const carousel = ranked
+    .filter((r) => r !== hero)
+    .slice(0, hero ? count - 1 : count)
+    .sort((a, b) => a.index - b.index);
+  const featured = [...(hero ? [hero] : []), ...carousel].map(({ e }) => e);
+  const picked = new Set(featured);
+  return { featured, rest: list.filter((e) => !picked.has(e)) };
 }
 
 /** Saved events ("Mes sorties") not over yet, by date. Ids missing from `events` are ignored. */
@@ -341,29 +412,45 @@ export function tabSectors(
   filters: Filters,
   today: string,
   time = "",
-  savedIds: ReadonlySet<string> = new Set(),
+  options: TabOptions = {},
 ): Sector[] {
-  const content = buildTab(events, tab, { ...filters, sector: null }, today, time, savedIds);
-  // Days whose sessions list an event in the tab: Aujourd'hui and Week-end also list the rest of the week.
-  const [from, to] = tab === "upcoming" ? [upcomingFrom(today), MAX_DAY] : tab === "saved" ? ["", MAX_DAY] : [today, sundayOf(today)];
+  const content = buildTab(events, tab, { ...filters, sector: null }, today, time, options);
+  // Days whose sessions list an event in the tab: Aujourd'hui (except with Ce soir) and Week-end also list the rest of the week.
+  const day = (tab === "upcoming" && options.day) || (tab === "today" && options.evening && today);
+  const [from, to] = day
+    ? [day, day]
+    : tab === "upcoming"
+      ? [upcomingFrom(today), MAX_DAY]
+      : tab === "saved"
+        ? ["", MAX_DAY]
+        : [today, sundayOf(today)];
   const found = new Set(
     [...content.featured, ...content.sections.flatMap((s) => s.events)].flatMap((e) => [...eventSectors(e, from, to)]),
   );
   return SECTORS.filter((sector) => found.has(sector));
 }
 
-/** `time` is now in Paris ("HH:MM"): what is already over today is left out. `savedIds`: ids saved in "Mes sorties". */
+export interface TabOptions {
+  /** Ids saved in "Mes sorties". */
+  savedIds?: ReadonlySet<string>;
+  /** "À venir" only: the day picked in its strip (see `dayStrip`), shown instead of the weeks. */
+  day?: string | null;
+  /** Aujourd'hui only: "Ce soir", what starts from `EVENING_START` on (see `eveningEvents`). */
+  evening?: boolean;
+}
+
+/** `time` is now in Paris ("HH:MM"): what is already over today is left out. */
 export function buildTab(
   events: Event[],
   tab: Tab,
   filters: Filters,
   today: string,
   time = "",
-  savedIds: ReadonlySet<string> = new Set(),
+  { savedIds = new Set(), day = null, evening = false }: TabOptions = {},
 ): TabContent {
   if (tab === "saved") {
     const list = savedEvents(events, savedIds, filters, today, time);
-    const sections = list.length ? [{ id: "saved", title: "Mes sorties", events: list, from: today }] : [];
+    const sections = list.length ? [{ id: "saved", title: "Mes sorties", events: list, from: today, byDay: true }] : [];
     return { featured: [], featuredFrom: today, sections, total: list.length };
   }
 
@@ -371,17 +458,21 @@ export function buildTab(
   const sunday = sundayOf(today);
 
   if (tab === "ongoing") {
-    const list = withHeroFirst(
-      visible.filter((e) => isOngoing(e, today)).sort(byEndDate),
-      (e) => hasTodayStatus(e, today) && sessionsOn(e, today).length > 0,
-    );
-    return withOverflow(list, today, [], "Toutes les expositions et événements en cours");
+    const list = visible.filter((e) => isOngoing(e, today)).sort(byEndDate);
+    return withOverflow(list, today, [], "Toutes les expositions et événements en cours", {
+      preferred: (e) => hasTodayStatus(e, today) && sessionsOn(e, today).length > 0,
+    });
+  }
+
+  if (tab === "upcoming" && day) {
+    // Aujourd'hui's rules for that day; what is over is still judged at `today` and `time`.
+    return withOverflow(listedOn(visible, day).sort(byDate(day)), day, [], "Aussi ce jour-là");
   }
 
   if (tab === "upcoming") {
     const from = upcomingFrom(today);
     const list = upcomingEvents(events, filters, today, time);
-    const [first] = withHeroFirst(list);
+    const [first] = featuring(list, from, { count: 1 }).featured;
     const heroWeek = first && mondayOf(effectiveDay(first, from));
     const byWeek = new Map<string, Event[]>();
     for (const e of list) {
@@ -397,29 +488,106 @@ export function buildTab(
         title: `Semaine du ${formatShortDate(monday, today)}`,
         events: [...weekEvents].sort(byDate(monday)),
         from: monday,
+        byDay: true,
       }));
     return { featured: first ? [first] : [], featuredFrom: from, sections, total: list.length };
   }
 
+  if (tab === "today" && evening) {
+    return withOverflow(eveningEvents(visible, today).sort(byDate(today)), today, [], "Aussi ce soir");
+  }
+
   const { from, to } = tab === "today" ? { from: today, to: today } : weekendRange(today);
-  const list = withHeroFirst(visible.filter((e) => listedIn(e, from, to)).sort(byDate(from)));
+  const list = visible.filter((e) => listedIn(e, from, to)).sort(byDate(from));
   const inTab = new Set(list);
   const restOfWeek = visible.filter((e) => !inTab.has(e) && listedIn(e, today, sunday)).sort(byDate(today));
   const later = restOfWeek.length
-    ? [{ id: REST_OF_WEEK, title: tab === "today" ? "Plus tard cette semaine" : "Cette semaine", events: restOfWeek, from: today }]
+    ? [
+        {
+          id: REST_OF_WEEK,
+          title: tab === "today" ? "Plus tard cette semaine" : "Cette semaine",
+          events: restOfWeek,
+          from: today,
+          byDay: true,
+        },
+      ]
     : [];
-  return withOverflow(list, from, later, tab === "today" ? "Aussi aujourd'hui" : "Aussi ce week-end");
+  // The weekend overflow spans Saturday and Sunday, but only Sunday once it is Sunday.
+  return withOverflow(list, from, later, tab === "today" ? "Aussi aujourd'hui" : "Aussi ce week-end", { byDay: from !== to });
+}
+
+/** "HH:MM" of an event's first session on `day`, else its time when single-day; "" when unknown. */
+function startOn(e: Event, day: string): string {
+  // As in `remaining`: a merged event's own time may differ from its session's.
+  return e.sessions?.find((s) => s.date === day)?.start ?? timeOn(e, day);
+}
+
+/** "HH:MM" from which a session counts as "Ce soir". */
+const EVENING_START = "18:00";
+
+/**
+ * Today's events starting from `EVENING_START` on; untimed and continuous ones are left out, even when open late. An
+ * event with sessions keeps only today's evening ones, so its row shows the first of them (time, place).
+ */
+function eveningEvents(visible: Event[], today: string): Event[] {
+  return visible.flatMap((e) => {
+    if (isContinuous(e) || !listedIn(e, today, today)) return [];
+    if (!hasSessionDays(e)) return startOn(e, today) >= EVENING_START ? [e] : [];
+    const sessions = e.sessions.filter((s) => s.date !== today || s.start >= EVENING_START);
+    if (!sessions.some((s) => s.date === today)) return [];
+    return [sessions.length === e.sessions.length ? e : { ...e, sessions }];
+  });
 }
 
 /** Section of Aujourd'hui and Week-end listing the other days of the week. */
 const REST_OF_WEEK = "week";
 
-function withOverflow(list: Event[], from: string, sections: Section[], overflowTitle: string): TabContent {
-  const overflow = list.slice(FEATURED_COUNT);
+/** What the day view of `day` lists among `visible` events: the rules of Aujourd'hui. */
+const listedOn = (visible: Event[], day: string) => visible.filter((e) => listedIn(e, day, day));
+
+export interface StripDay {
+  day: string;
+  /** Events its day view lists with the filters: 0 dims the day. */
+  count: number;
+}
+
+/** The days "À venir" lets the visitor pick: after `today` (it has its tab) and up to `windowEnd`, the window's last day. */
+export interface StripBounds {
+  today: string;
+  windowEnd: string;
+}
+
+export const inStrip = (day: string, { today, windowEnd }: StripBounds) => day > today && day <= windowEnd;
+
+/** The days of the strip (see `StripBounds`), with what each lists. */
+export function dayStrip(events: Event[], filters: Filters, today: string, time: string, windowEnd: string): StripDay[] {
+  const visible = visibleEvents(events, filters, today, time);
+  const days: StripDay[] = [];
+  for (let day = addDays(today, 1); day <= windowEnd; day = addDays(day, 1)) {
+    days.push({ day, count: listedOn(visible, day).length });
+  }
+  return days;
+}
+
+/** Where to go from an empty `day`: the nearest strip days before and after it that list something. */
+export function nearestDays(strip: StripDay[], day: string): { before: StripDay | null; after: StripDay | null } {
+  const listing = strip.filter((d) => d.count > 0);
+  return { before: listing.findLast((d) => d.day < day) ?? null, after: listing.find((d) => d.day > day) ?? null };
+}
+
+/** `list` in display order from `from`: its featured events (see `featuring`), the others in a section before `sections`. */
+function withOverflow(
+  list: Event[],
+  from: string,
+  sections: Section[],
+  overflowTitle: string,
+  { byDay = false, preferred }: { byDay?: boolean; preferred?: (e: Event) => boolean } = {},
+): TabContent {
+  const { featured, rest } = featuring(list, from, { preferred });
   return {
-    featured: list.slice(0, FEATURED_COUNT),
+    featured,
     featuredFrom: from,
-    sections: overflow.length ? [{ id: "more", title: overflowTitle, events: overflow, from }, ...sections] : sections,
+    sections: rest.length ? [{ id: "more", title: overflowTitle, events: rest, from, byDay }, ...sections] : sections,
     total: list.length,
   };
 }
@@ -468,17 +636,43 @@ export function mapPoints(content: TabContent, tab: Tab, today: string): { point
 
 /**
  * "Près de moi": each section by distance to `origin`, nearest first, events without position last in their usual
- * order. The featured events are untouched. "Mes sorties" is one section over all dates: it keeps its date order.
+ * order. A section of several days, Mes sorties included, is sorted within each day (docs/specs/12-carte-secteurs.md,
+ * "Près de moi"). The featured events are untouched.
  */
-export function sortByDistance(content: TabContent, tab: Tab, origin: Position): TabContent {
-  if (tab === "saved") return content;
+export function sortByDistance(content: TabContent, origin: Position): TabContent {
   const sortSection = (section: Section): Section => {
-    const rows = section.events.map((event, index) => ({ event, index, km: rowDistance(event, section.from, origin) ?? Infinity }));
+    const rows = section.events.map((event, index) => ({
+      event,
+      index,
+      day: section.byDay ? effectiveDay(event, section.from) : "",
+      km: rowDistance(event, section.from, origin) ?? Infinity,
+    }));
     // Infinity - Infinity is NaN: the index breaks ties, including between events without position.
-    rows.sort((a, b) => (a.km === b.km ? 0 : a.km - b.km) || a.index - b.index);
+    rows.sort((a, b) => a.day.localeCompare(b.day) || (a.km === b.km ? 0 : a.km - b.km) || a.index - b.index);
     return { ...section, events: rows.map((row) => row.event) };
   };
   return { ...content, sections: content.sections.map(sortSection) };
+}
+
+export interface DayGroup {
+  /** Null in a section of a single day: its title gives the day. */
+  day: string | null;
+  /** "Mercredi 9", "" without `day`. */
+  title: string;
+  events: Event[];
+}
+
+/** A section's rows by the day they show (see `effectiveDay`), days in order, rows in the section's order within each. */
+export function dayGroups(section: Section, today: string): DayGroup[] {
+  if (!section.events.length) return [];
+  if (!section.byDay) return [{ day: null, title: "", events: section.events }];
+  // Not Map.groupBy: Safari before 17.4 lacks it.
+  const byDay = new Map<string, Event[]>();
+  for (const e of section.events) {
+    const day = effectiveDay(e, section.from);
+    byDay.set(day, [...(byDay.get(day) ?? []), e]);
+  }
+  return [...byDay.keys()].sort().map((day) => ({ day, title: formatDayHeading(day, today), events: byDay.get(day)! }));
 }
 
 /** Keeps whole sections until `limit` events are reached, cutting the last one if needed. */
@@ -502,8 +696,10 @@ const dateFormat = (options: Intl.DateTimeFormatOptions) =>
 const SHORT_DATE = dateFormat({ day: "numeric", month: "short" });
 const SHORT_DATE_YEAR = dateFormat({ day: "numeric", month: "short", year: "numeric" });
 const LONG_DATE = dateFormat({ weekday: "long", day: "numeric", month: "long" });
+const LONG_DATE_YEAR = dateFormat({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const DAY_SHORT = dateFormat({ weekday: "short", day: "numeric", month: "short" });
 const DAY_SHORT_YEAR = dateFormat({ weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const WEEKDAY = dateFormat({ weekday: "long" });
 const DOW = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 
 /** "15h00": the card and detail time format (see `formatHour` for opening hours). */
@@ -516,6 +712,20 @@ export function formatShortDate(day: string, today: string): string {
   return (sameYear(day, today) ? SHORT_DATE : SHORT_DATE_YEAR).format(toDate(day));
 }
 
+/** Intl writes "1 janv.", French "1er janv.". */
+const firstOfMonth = (date: string) => date.replace(/^1(?!\d)/, "1er");
+
+/** "Mercredi 9" in the current month, else "Lundi 4 janv." or "Vendredi 1er janv. 2027". */
+export function formatDayHeading(day: string, today: string): string {
+  const date = day.slice(0, 7) === today.slice(0, 7) ? dayOfMonth(day) : formatShortDate(day, today);
+  return `${capitalize(WEEKDAY.format(toDate(day)))} ${firstOfMonth(date)}`;
+}
+
+/** "dimanche 20 décembre" or "samedi 2 janvier 2027". */
+export function formatDayLong(day: string, today: string): string {
+  return (sameYear(day, today) ? LONG_DATE : LONG_DATE_YEAR).format(toDate(day));
+}
+
 /** "mer. 16 déc." or "sam. 2 janv. 2027". */
 const formatDayShort = (day: string, today: string) =>
   (sameYear(day, today) ? DAY_SHORT : DAY_SHORT_YEAR).format(toDate(day));
@@ -523,11 +733,12 @@ const formatDayShort = (day: string, today: string) =>
 export const dayOfWeek = (day: string) => DOW[weekday(day)];
 export const dayOfMonth = (day: string) => String(toDate(day).getUTCDate());
 
+const LAST_DAYS = "Derniers jours";
 const isEndingSoon = (e: Event, today: string) => daysBetween(today, endOf(e)) <= 3;
 
 /** "Derniers jours" when a long-running event ends within 3 days, else "Jusqu'au 31 déc.". */
 export function formatUntil(e: Event, today: string): string {
-  if (isEndingSoon(e, today)) return "Derniers jours";
+  if (isEndingSoon(e, today)) return LAST_DAYS;
   return `Jusqu'au ${formatShortDate(endOf(e), today)}`;
 }
 
@@ -552,7 +763,7 @@ function formatHour(time: string): string {
 export function formatTodayStatus(e: Event, today: string): string {
   if (!hasTodayStatus(e, today)) return "";
   const lastDays = isEndingSoon(e, today);
-  return [openingToday(e, today, lastDays), lastDays && "Derniers jours"].filter(Boolean).join(" · ");
+  return [openingToday(e, today, lastDays), lastDays && LAST_DAYS].filter(Boolean).join(" · ");
 }
 
 /** Same-day ranges: overlapping ones merged, repeats dropped. Overnight or open-ended sessions merge only with their exact repeats. */
@@ -626,8 +837,38 @@ export function formatNextDates(e: Event, today: string): { dates: string[]; mor
   return { dates, more };
 }
 
-/** Label of an event listed in "En cours": today's status when it has sessions, else "Jusqu'au…". */
-export const formatOngoing = (e: Event, today: string) => formatTodayStatus(e, today) || formatUntil(e, today);
+/** Kicker of an ongoing event's card: today's status when it has sessions, else "Jusqu'au…". */
+const formatOngoing = (e: Event, today: string) => formatTodayStatus(e, today) || formatUntil(e, today);
+
+/** "4 janv.", with the year from this month next year on, where "4 déc." would read as past. */
+function formatEndShort(end: string, today: string): string {
+  const nextYearSameMonth = `${Number(today.slice(0, 4)) + 1}${today.slice(4, 7)}`;
+  return firstOfMonth((end.slice(0, 7) >= nextYearSameMonth ? SHORT_DATE_YEAR : SHORT_DATE).format(toDate(end)));
+}
+
+/** Row column of an event without a start time. */
+export const ALL_DAY = "Journée";
+
+export interface RowWhen {
+  /** "jusqu'au" above `main` for an event running past the row's day, else "". */
+  lead: string;
+  /** Left column: "20h30", `ALL_DAY`, or the end date ("4 janv.", the year only when needed: the column is narrow). */
+  main: string;
+  /** Before the place: "+2 dates", "Ouvert aujourd'hui de 10h à 18h", "Derniers jours", or "". */
+  status: string;
+}
+
+/** What a list row shows of when an event happens, for the row under `day`. */
+export function rowWhen(e: Event, today: string, day: string): RowWhen {
+  const ongoing = isOngoing(e, today);
+  if (ongoing || (!hasSessionDays(e) && endOf(e) > day)) {
+    // The column gives the end date: of `formatOngoing`, only today's status or "Derniers jours" is left to say.
+    const status = ongoing ? formatTodayStatus(e, today) || (isEndingSoon(e, today) ? LAST_DAYS : "") : "";
+    return { lead: "jusqu'au", main: formatEndShort(endOf(e), today), status };
+  }
+  const time = timeOn(e, day);
+  return { lead: "", main: time ? formatTime(time) : ALL_DAY, status: formatMoreDates(e, today, day) };
+}
 
 /**
  * Short label above titles: "Aujourd'hui · 18h00", "Sam 12 · 20h00", "Mer 16 déc.", "Jusqu'au 30 déc.",
@@ -649,23 +890,34 @@ export function formatKicker(e: Event, today: string, from: string = today): str
 export function formatWhen(e: Event, today: string): string {
   const end = endOf(e);
   if (end === e.date_start) {
-    const day = capitalize(LONG_DATE.format(toDate(e.date_start)));
-    const withYear = sameYear(e.date_start, today) ? day : `${day} ${e.date_start.slice(0, 4)}`;
-    return e.time ? `${withYear} à ${formatTime(e.time)}` : withYear;
+    const day = capitalize(formatDayLong(e.date_start, today));
+    return e.time ? `${day} à ${formatTime(e.time)}` : day;
   }
   if (e.date_start < today) return `Jusqu'au ${formatShortDate(end, today)}`;
   return `Du ${formatShortDate(e.date_start, today)} au ${formatShortDate(end, today)}`;
 }
 
-/** The other period tabs where `filters` find events, with their count: where to look when the current tab has none. */
+/**
+ * Where else `filters` find events, with their count: each period tab as a visitor lands on it (whole, without a picked
+ * day or Ce soir), in tab order. Counts are not deduplicated across tabs that overlap. `shown`, the ids a narrowed
+ * current view lists, cites the current tab too when it holds matches missing from them: a picked day is no part of
+ * whole À venir (the strip starts tomorrow, the weeks next Monday), so comparing counts would not do.
+ */
 export function otherTabMatches(
   events: Event[],
   tab: Tab,
   filters: Filters,
   today: string,
   time = "",
+  shown: ReadonlySet<string> | null = null,
 ): { tab: Exclude<Tab, "saved">; count: number }[] {
-  return TABS.filter((t) => t.value !== tab)
-    .map((t) => ({ tab: t.value, count: buildTab(events, t.value, filters, today, time).total }))
-    .filter((m) => m.count > 0);
+  return TABS.flatMap((t) => {
+    if (t.value === tab && !shown) return [];
+    const content = buildTab(events, t.value, filters, today, time);
+    if (!content.total) return [];
+    // The rest of the week is not counted in Aujourd'hui (`total`), nor is it a match missing from Ce soir.
+    const own = [...content.featured, ...content.sections.filter((s) => s.id !== REST_OF_WEEK).flatMap((s) => s.events)];
+    if (t.value === tab && own.every((e) => shown?.has(e.id))) return [];
+    return [{ tab: t.value, count: content.total }];
+  });
 }

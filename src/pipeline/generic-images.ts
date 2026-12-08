@@ -29,10 +29,16 @@ export function withoutGenericImages(raw: RawEvent[]): GenericImagesResult {
   const generic = new Set([...titles].filter(([, t]) => titleBases(t) >= MIN_GENERIC_IMAGE_TITLES).map(([key]) => key));
   const isGeneric = (e: RawEvent) => e.source === "jds" && !!e.image_url && generic.has(mediaKey(e.image_url));
   return {
-    raw: raw.map((e) => (isGeneric(e) ? { ...e, image_url: "" } : e)),
+    raw: raw.map((e) => (isGeneric(e) ? withoutImage(e) : e)),
     images: generic.size,
     cards: raw.filter(isGeneric).length,
   };
+}
+
+function withoutImage(e: RawEvent): RawEvent {
+  const copy = { ...e, image_url: "" };
+  delete copy.image_credit;
+  return copy;
 }
 
 /**

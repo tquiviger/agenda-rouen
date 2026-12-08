@@ -325,3 +325,110 @@ describe("parseOpenAgendaEvent price conditions (real events captured on 2026-12
     expect(events[4]).not.toHaveProperty("free");
   });
 });
+
+describe("parseOpenAgendaEvent price text (real events captured on 2026-12-07)", () => {
+  const events = withConditions.events.map((raw) => parseOpenAgendaEvent(raw, "openagenda_metropole", WINDOW));
+
+  it("keeps the source's text, and no price when it gives none", () => {
+    expect(events.map((e) => e?.price)).toEqual([
+      "Gratuit, sur inscription",
+      "Entrée libre",
+      "15h | Durée : 1h | Tarif : 7.50€ – Gratuit moins de 12 ans",
+      "Sur inscription",
+      undefined,
+    ]);
+    expect(events[4]).not.toHaveProperty("price");
+  });
+});
+
+const withBooking = JSON.parse(
+  readFileSync(new URL("./__fixtures__/openagenda-booking.json", import.meta.url), "utf8"),
+) as { events: OaEvent[] };
+
+describe("parseOpenAgendaEvent booking (real events captured on 2026-12-08)", () => {
+  const events = withBooking.events.map((raw) => parseOpenAgendaEvent(raw, "openagenda_metropole", WINDOW));
+
+  it("keeps the registration link, phone and e-mail", () => {
+    expect(events.map((e) => [e?.title, e?.booking])).toEqual([
+      [
+        "Une nouvelle expérience au coeur du 13e siècle.",
+        { url: "https://www.donjonderouen.com/event/nouvelle-experience-au-coeur-du-13e-siecle-donjon-rouen/" },
+      ],
+      [
+        "Robinson Khoury",
+        { url: "http://www.operaorchestrenormandierouen.fr/", phone: "02 35 98 74 78", email: "billetterie@oonr.fr" },
+      ],
+      ["Robinson Khoury", { url: "https://letincelle-rouen.fr/" }],
+      ["Rencontre avec l'artiste Juliette George", { phone: "0600000000" }],
+      ["Ateliers créatifs Noël", { email: "bibliotheque@laneuvillechantdoisel.fr" }],
+    ]);
+  });
+
+  it("cuts a long price text", () => {
+    expect(events[0]?.price).toMatch(/^À partir du 23 juin \| .* \(2 adultes et 2…$/);
+  });
+
+  it("omits the booking when the registration has nothing to link to", () => {
+    const [donjon] = withBooking.events;
+    const parse = (registration: OaEvent["registration"]) =>
+      parseOpenAgendaEvent({ ...donjon, registration }, "openagenda_metropole", WINDOW);
+    expect(parse([])).not.toHaveProperty("booking");
+    expect(parse(undefined)).not.toHaveProperty("booking");
+    expect(parse([{ type: "link", value: "ftp://x.fr" }, { type: "phone", value: "" }])).not.toHaveProperty("booking");
+  });
+
+  it("takes the first valid value of each type", () => {
+    const [donjon] = withBooking.events;
+    const event = parseOpenAgendaEvent(
+      {
+        ...donjon,
+        registration: [
+          { type: "link", value: "mailto:a@b.fr" },
+          { type: "link", value: "https://billet.fr/a" },
+          { type: "link", value: "https://billet.fr/b" },
+          { type: "phone", value: "02 35 00 00 01" },
+          { type: "phone", value: "02 35 00 00 02" },
+        ],
+      },
+      "openagenda_metropole",
+      WINDOW,
+    );
+    expect(event?.booking).toEqual({ url: "https://billet.fr/a", phone: "02 35 00 00 01" });
+  });
+});
+
+const withCredits = JSON.parse(
+  readFileSync(new URL("./__fixtures__/openagenda-credits.json", import.meta.url), "utf8"),
+) as { events: OaEvent[] };
+
+describe("parseOpenAgendaEvent image credit (real events captured on 2026-12-08)", () => {
+  const events = withCredits.events.map((raw) => parseOpenAgendaEvent(raw, "openagenda_metropole", WINDOW));
+
+  it("keeps the credit the source gives with the image", () => {
+    expect(events.map((e) => [e?.title, e?.image_credit])).toEqual([
+      ["S'emparer du paysage", "Claire Lebreton"],
+      ["Plein les yeux !", "Studio Frank Horvat"],
+      ["Puzzle participatif", undefined],
+    ]);
+  });
+
+  it("omits the field when the source gives no credit", () => {
+    expect(events[2]?.image_url).not.toBe("");
+    expect(events[2]).not.toHaveProperty("image_credit");
+  });
+
+  it("reads a credit sent per language, and ignores one of another type", () => {
+    const [credited] = withCredits.events;
+    const parse = (imageCredits: unknown) =>
+      parseOpenAgendaEvent({ ...credited, imageCredits } as OaEvent, "openagenda_metropole", WINDOW);
+    expect(parse({ fr: "Claire Lebreton" })?.image_credit).toBe("Claire Lebreton");
+    expect(parse(42)).not.toHaveProperty("image_credit");
+  });
+
+  it("gives no credit without an image", () => {
+    const [credited] = withCredits.events;
+    expect(parseOpenAgendaEvent({ ...credited, image: null }, "openagenda_metropole", WINDOW)).not.toHaveProperty(
+      "image_credit",
+    );
+  });
+});
