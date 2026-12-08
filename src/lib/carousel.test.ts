@@ -15,6 +15,11 @@ describe("pageTarget", () => {
     expect(pageTarget(cards(12), { scrollLeft: 1952, viewport: 1000 }, "previous")).toBe(976);
   });
 
+  it("next stays put when no card is cut", () => {
+    // 12 cards end at 2908: from 1908, the last 1000px show them all.
+    expect(pageTarget(cards(12), { scrollLeft: 1908, viewport: 1000 }, "next")).toBe(1908);
+  });
+
   it("moves by one card when a card is wider than the viewport", () => {
     expect(pageTarget(cards(12), { scrollLeft: 244, viewport: 200 }, "next")).toBe(488);
     expect(pageTarget(cards(12), { scrollLeft: 244, viewport: 200 }, "previous")).toBe(0);

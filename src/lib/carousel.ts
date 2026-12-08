@@ -11,19 +11,20 @@ const TOLERANCE = 1;
 
 /** The scrollLeft one page away, on a card start so snap-x has nothing to correct. */
 export function pageTarget(cards: CardSpan[], { scrollLeft, viewport }: CarouselView, direction: Direction): number {
-  // A card wider than the viewport is its own page: the target must still move, by one card at least.
   if (direction === "previous") {
     const before = cards.filter((c) => c.start < scrollLeft - TOLERANCE);
+    // at(-1): a card wider than the viewport is its own page, the target still moves by one card.
     const first = before.find((c) => c.start >= scrollLeft - viewport - TOLERANCE) ?? before.at(-1);
     return first ? first.start : scrollLeft;
   }
   const right = scrollLeft + viewport;
+  // start > scrollLeft: the first card, when wider than the viewport, is cut but already at the start.
   const cut = cards.find((c) => c.end > right + TOLERANCE && c.start > scrollLeft + TOLERANCE);
   return cut ? cut.start : scrollLeft;
 }
 
 export type CarouselEdges = { atStart: boolean; atEnd: boolean };
 
-export function carouselEdges({ scrollLeft, scrollWidth, clientWidth }: { scrollLeft: number; scrollWidth: number; clientWidth: number }): CarouselEdges {
+export function carouselEdges({ scrollLeft, scrollWidth, clientWidth }: Pick<HTMLElement, "scrollLeft" | "scrollWidth" | "clientWidth">): CarouselEdges {
   return { atStart: scrollLeft <= TOLERANCE, atEnd: scrollLeft >= scrollWidth - clientWidth - TOLERANCE };
 }

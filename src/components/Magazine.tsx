@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
 import Carousel from "@/components/Carousel";
-import ChipGroup,{ chipClass, type ChipOption } from "@/components/ChipGroup";
+import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
 import DayStrip from "@/components/DayStrip";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { carouselEdges, pageTarget, type CarouselEdges, type Direction } from "@/lib/carousel";
 
 /** Both buttons disabled until measured: the server cannot know the width, a guess would mismatch on hydration. */
@@ -14,26 +14,28 @@ const BUTTONS: { direction: Direction; label: string; Icon: typeof ChevronLeft }
 
 /**
  * A titled horizontal row of cards. With a fine pointer (a mouse wheel scrolls vertically), buttons in the title row
- * scroll it by a page; touch screens and trackpads swipe it. Each child must be one card, the snap-start element.
+ * scroll it by a page; touch screens swipe it. Each child must be one card, the snap-start element.
  */
 export default function Carousel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState(UNMEASURED);
 
-  const measure = (el: HTMLElement) => {
+  const cardCount = Children.count(children);
+
+  const syncEdges = (el: HTMLElement) => {
     const next = carouselEdges(el);
     setEdges((prev) => (prev.atStart === next.atStart && prev.atEnd === next.atEnd ? prev : next));
   };
 
   // The observer's first callback, right after observe(), is the measure after mount; later ones follow the window.
-  // Re-run on new children: the cards change with the tab and filters while the row keeps its size.
+  // Cards have a fixed width, so the scroll width only changes with their count (tab and filters).
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => measure(el));
+    const observer = new ResizeObserver(() => syncEdges(el));
     observer.observe(el);
     return () => observer.disconnect();
-  }, [children]);
+  }, [cardCount]);
 
   const scroll = (direction: Direction) => {
     const el = scroller.current;
@@ -78,7 +80,7 @@ export default function Carousel({ id, title, children }: { id: string; title: s
       </div>
       <div
         ref={scroller}
-        onScroll={(e) => measure(e.currentTarget)}
+        onScroll={(e) => syncEdges(e.currentTarget)}
         className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-8 sm:scroll-px-8 sm:gap-5 sm:px-8"
       >
         {children}
