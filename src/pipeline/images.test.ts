@@ -37,10 +37,10 @@ describe("localImageCopier", () => {
     const { publicDir, cacheDir } = dirs();
     const copy = localImageCopier({ publicDir, cacheDir, fetch: fakeFetch({ [PHOTO]: await png(800, 500) }) });
 
-    const { ids, failures } = await copy([PHOTO]);
+    const { images, failures } = await copy([PHOTO]);
 
     expect(failures).toEqual([]);
-    const id = ids.get(PHOTO)!;
+    const id = images.get(PHOTO)!.id;
     expect(await published(publicDir, imagePath(id, 320, "avif"))).toMatchObject({ format: "heif", width: 320, height: 200 });
     expect(await published(publicDir, imagePath(id, 640, "avif"))).toMatchObject({ format: "heif", width: 640, height: 400 });
     expect(await published(publicDir, imagePath(id, 1200, "avif"))).toMatchObject({ format: "heif", width: 800 });
@@ -61,10 +61,24 @@ describe("localImageCopier", () => {
     const LOGO = "https://img.example.com/logo.png";
     const copy = localImageCopier({ publicDir, cacheDir, fetch: fakeFetch({ [PHOTO]: portrait, [LOGO]: transparent }) });
 
-    const { ids } = await copy([PHOTO, LOGO]);
+    const { images } = await copy([PHOTO, LOGO]);
 
-    expect(await published(publicDir, imagePath(ids.get(PHOTO)!, 320, "webp"))).toMatchObject({ width: 320, height: 512 });
-    expect(await published(publicDir, imagePath(ids.get(LOGO)!, 320, "webp"))).toMatchObject({ hasAlpha: true });
+    expect(await published(publicDir, imagePath(images.get(PHOTO)!.id, 320, "webp"))).toMatchObject({ width: 320, height: 512 });
+    expect(await published(publicDir, imagePath(images.get(LOGO)!.id, 320, "webp"))).toMatchObject({ hasAlpha: true });
+  });
+
+  it("gives each image its width / height ratio, rotation applied, to 2 decimals", async () => {
+    const PORTRAIT = "https://img.example.com/portrait.jpg";
+    const rotated = await sharp({ create: { width: 900, height: 600, channels: 3, background: "#c0ffee" } })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    const copy = localImageCopier({ ...dirs(), fetch: fakeFetch({ [PHOTO]: await png(800, 600), [PORTRAIT]: rotated }) });
+
+    const { images } = await copy([PHOTO, PORTRAIT]);
+
+    expect(images.get(PHOTO)?.ratio).toBe(1.33);
+    expect(images.get(PORTRAIT)?.ratio).toBe(0.67);
   });
 
   it("reports images it cannot fetch or decode, and still copies the others", async () => {
@@ -75,9 +89,9 @@ describe("localImageCopier", () => {
       fetch: fakeFetch({ [PHOTO]: await png(400, 300), [html]: "<html>Please log in</html>" }),
     });
 
-    const { ids, failures } = await copy([gone, html, PHOTO]);
+    const { images, failures } = await copy([gone, html, PHOTO]);
 
-    expect([...ids.keys()]).toEqual([PHOTO]);
+    expect([...images.keys()]).toEqual([PHOTO]);
     expect(failures).toHaveLength(2);
     expect(failures[0]).toMatch(/^https:\/\/img\.example\.com\/gone\.jpg: .*404/);
     expect(failures[1]).toMatch(/^https:\/\/img\.example\.com\/login\.jpg: /);
@@ -89,10 +103,11 @@ describe("localImageCopier", () => {
 
     const today = dirs("public-today");
     const offline = async (): Promise<Response> => Promise.reject(new Error("network down"));
-    const { ids, failures } = await localImageCopier({ ...today, fetch: offline })([PHOTO]);
+    const { images, failures } = await localImageCopier({ ...today, fetch: offline })([PHOTO]);
 
     expect(failures).toEqual([]);
-    expect(await published(today.publicDir, imagePath(ids.get(PHOTO)!, 1200, "avif"))).toMatchObject({ width: 800 });
+    expect(await published(today.publicDir, imagePath(images.get(PHOTO)!.id, 1200, "avif"))).toMatchObject({ width: 800 });
+    expect(images.get(PHOTO)?.ratio).toBe(1.6);
   });
 
   it("drops images that are no longer used, from the site and from the cache", async () => {
@@ -100,7 +115,7 @@ describe("localImageCopier", () => {
     const { publicDir, cacheDir } = dirs();
     const online = fakeFetch({ [PHOTO]: await png(400, 300), [past]: await png(400, 300) });
     const first = await localImageCopier({ publicDir, cacheDir, fetch: online })([PHOTO, past]);
-    const pastFile = join(publicDir, imagePath(first.ids.get(past)!, 320, "webp"));
+    const pastFile = join(publicDir, imagePath(first.images.get(past)!.id, 320, "webp"));
 
     await localImageCopier({ publicDir, cacheDir, fetch: online })([PHOTO]);
 

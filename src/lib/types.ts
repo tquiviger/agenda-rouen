@@ -80,6 +80,8 @@ export interface Event extends Located {
   urls: string[];
   /** Id of the image copied at build (src/lib/images.ts), "" when there is none or the copy failed. */
   image_id: string;
+  /** Width / height of that image, to 2 decimals (src/lib/images.ts says how it is shown); absent without image or when unread. */
+  image_ratio?: number;
   /** Who the source credits that image to, shown as "© …" under it on the fiche; absent when unknown or without image. */
   image_credit?: string;
   sources: string[];
