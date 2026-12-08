@@ -91,7 +91,9 @@ function unquoted(text: string): string {
  * Events that can be featured (hero or carousel) on one of the next FEATURED_DAYS days at one of FEATURED_TIMES,
  * in any period tab, without filter, with one category, and with or without "Gratuit": soonest first.
  * Sector and search are left out (they would take in most events); a card featured only then shows the
- * description fallback.
+ * description fallback. So does a card featured only by a day picked in "À venir" past FEATURED_DAYS (the strip runs
+ * to the window's last day): covering them would exceed MAX_HOOKS_PER_BUILD. Within FEATURED_DAYS, Aujourd'hui built
+ * for that day features the same events.
  */
 export function featuredIds(events: Event[], today: string): string[] {
   const firstDay = new Map<string, number>();
