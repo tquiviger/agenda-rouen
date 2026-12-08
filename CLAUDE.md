@@ -13,6 +13,8 @@ npm run build       # data + next build (what Vercel runs)
 npm test && npm run typecheck && npm run lint
 ```
 
+Worktree setup: `scripts/worktree-setup.sh` (run from a new worktree: links `.env`, copies the generated data, `npm ci`).
+
 `npm run data` and every Vercel build call Gemini (free tier, requests counted per day): run it only when needed.
 
 ## Architecture
