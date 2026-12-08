@@ -10,6 +10,8 @@ const expoDetail = read("jds-detail-expo.html");
 const cineclubDetail = read("jds-detail-cineclub.html");
 const freeDetail = read("jds-detail-gratuit.html");
 const pricedDetail = read("jds-detail-concert-prix.html");
+const freeUrl = "https://www.jds.fr/rouen/expos/exposition-le-silence-du-trait-1829376_A";
+const pricedUrl = "https://www.jds.fr/rouen/concerts/musique-classique/ca-pirouette-1647448_A";
 const cineclubUrl =
   "https://www.jds.fr/rouen/spectacles/cinema/cineclub-de-decembre-a-la-maison-pour-tous-de-sotteville-les-rouen-1849181_A";
 
@@ -108,7 +110,6 @@ describe("parseDetailPage", () => {
       address: "2 Rue du Sergent Major Tiremberg, 76300 Sotteville-lès-Rouen",
       image_url:
         "https://www.jds.fr/medias/image/d88acb5db3fc9718bcf7698d9f19083c2a1459026665dc83-1165866-1200-630.webp",
-      image_credit: "Maison Pour Tous",
       free: false,
     });
   });
@@ -191,16 +192,25 @@ describe("parseDetailPage", () => {
   });
 
   it("reads the credit under the detail image, without its leading ©", () => {
-    expect(parseDetailPage(freeDetail)?.image_credit).toBe("Alliance Française de Normandie");
+    expect(parseDetailPage(cineclubDetail, cineclubUrl)?.image_credit).toBe("Maison Pour Tous");
+    expect(parseDetailPage(freeDetail, freeUrl)?.image_credit).toBe("Alliance Française de Normandie");
     // "&copy; ©Gilles-Brunet": JDS adds its own © to the one the organizer wrote.
-    expect(parseDetailPage(pricedDetail)?.image_credit).toBe("Gilles-Brunet");
+    expect(parseDetailPage(pricedDetail, pricedUrl)?.image_credit).toBe("Gilles-Brunet");
     expect(parseDetailPage(expoDetail)).not.toHaveProperty("image_credit");
+  });
+
+  it("gives no credit with the image of another event's block", () => {
+    const other = `<script type="application/ld+json">{"@type":"Event","url":"https://www.jds.fr/autre_A","startDate":"2026-12-01","image":"https://www.jds.fr/medias/image/autre-1-1200-630.webp"}</script>`;
+    const withOther = cineclubDetail.replace("<head>", `<head>${other}`);
+    expect(parseDetailPage(withOther)).toMatchObject({ image_url: "https://www.jds.fr/medias/image/autre-1-1200-630.webp" });
+    expect(parseDetailPage(withOther)).not.toHaveProperty("image_credit");
+    expect(parseDetailPage(withOther, cineclubUrl)?.image_credit).toBe("Maison Pour Tous");
   });
 
   it("gives no credit when the page gives no image to replace the list one", () => {
     const withoutLdImage = cineclubDetail.replace(/"image":\{[^}]*\}/, '"image":null');
-    expect(parseDetailPage(withoutLdImage)).not.toHaveProperty("image_url");
-    expect(parseDetailPage(withoutLdImage)).not.toHaveProperty("image_credit");
+    expect(parseDetailPage(withoutLdImage, cineclubUrl)).not.toHaveProperty("image_url");
+    expect(parseDetailPage(withoutLdImage, cineclubUrl)).not.toHaveProperty("image_credit");
   });
 
   it("fails on a page without a readable Event block", () => {

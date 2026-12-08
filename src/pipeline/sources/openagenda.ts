@@ -44,7 +44,7 @@ export interface OaEvent {
     insee?: string | null;
   } | null;
   image?: { base?: string; filename?: string } | null;
-  imageCredits?: string | null;
+  imageCredits?: Multilingual;
   registration?: { type?: string; value?: string }[];
   links?: { link?: string }[];
   canonicalUrl?: string;
@@ -103,7 +103,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
   // `base` alone is a directory prefix ("https://img.openagenda.com/main/"), not an image.
   const image = raw.image;
   const imageUrl = image?.base && image.filename ? image.base + image.filename : "";
-  const credit = imageUrl ? imageCredit(raw.imageCredits) : "";
+  const credit = imageUrl ? imageCredit(fr(raw.imageCredits)) : "";
 
   const dateEnd = lastDay(raw.lastTiming);
   const free = detectFree(fr(raw.conditions));

@@ -346,6 +346,14 @@ describe("parseOpenAgendaEvent image credit (real events captured on 2026-12-08)
     expect(events[2]).not.toHaveProperty("image_credit");
   });
 
+  it("reads a credit sent per language, and ignores one of another type", () => {
+    const [credited] = withCredits.events;
+    const parse = (imageCredits: unknown) =>
+      parseOpenAgendaEvent({ ...credited, imageCredits } as OaEvent, "openagenda_metropole", WINDOW);
+    expect(parse({ fr: "Claire Lebreton" })?.image_credit).toBe("Claire Lebreton");
+    expect(parse(42)).not.toHaveProperty("image_credit");
+  });
+
   it("gives no credit without an image", () => {
     const [credited] = withCredits.events;
     expect(parseOpenAgendaEvent({ ...credited, image: null }, "openagenda_metropole", WINDOW)).not.toHaveProperty(

@@ -323,7 +323,8 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
   // The JSON-LD image is another file of the visual the credit sits under, not always the same media id
   // (1149800 for 1149801). Without it the card keeps its list image, which the credit may not be about.
   const credit = imageCredit($(".image.detail .copyright").first().text());
-  if (image && credit) detail.image_credit = credit;
+  // The credit is about the page's own visual: never with another event's image.
+  if (image && credit && ld === own) detail.image_credit = credit;
   // Another event's status must not drop or move the card.
   const status = own && parseEventStatus(own.eventStatus);
   if (status) detail.status = status;

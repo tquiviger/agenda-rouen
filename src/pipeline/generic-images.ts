@@ -35,9 +35,10 @@ export function withoutGenericImages(raw: RawEvent[]): GenericImagesResult {
   };
 }
 
-function withoutImage({ image_credit, ...rest }: RawEvent): RawEvent {
-  void image_credit;
-  return { ...rest, image_url: "" };
+function withoutImage(e: RawEvent): RawEvent {
+  const copy = { ...e, image_url: "" };
+  delete copy.image_credit;
+  return copy;
 }
 
 /**
