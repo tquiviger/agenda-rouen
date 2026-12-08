@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
           { key: "Access-Control-Allow-Origin", value: "*" },
         ],
       },
+      // Category calendars, replaced by each daily build; set here since a prerendered handler's own header may be lost.
+      {
+        source: "/calendriers/:file",
+        headers: [{ key: "Cache-Control", value: "public, max-age=3600" }],
+      },
       // Security headers on all routes
       {
         source: "/(.*)",
