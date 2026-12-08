@@ -249,7 +249,7 @@ export function formatMoreDates(e: Event, today: string, day: string): string {
   return otherDays === 1 ? "+1 date" : `+${otherDays} dates`;
 }
 
-/** "15h00 · +2 dates" for a card or row shown under `day`; "" when there is neither. */
+/** "15h00 · +2 dates" for a card shown under `day`; "" when there is neither. */
 export function formatTimeAndMoreDates(e: Event, today: string, day: string): string {
   const time = timeOn(e, day);
   return [time && formatTime(time), formatMoreDates(e, today, day)].filter(Boolean).join(" · ");
@@ -393,13 +393,13 @@ export function buildTab(
       visible.filter((e) => isOngoing(e, today)).sort(byEndDate),
       (e) => hasTodayStatus(e, today) && sessionsOn(e, today).length > 0,
     );
-    return withOverflow(list, today, [], "Toutes les expositions et événements en cours", false);
+    return withOverflow(list, today, [], "Toutes les expositions et événements en cours");
   }
 
   if (tab === "upcoming" && day) {
     // Aujourd'hui's rules for that day; what is over is still judged at `today` and `time`.
     const list = withHeroFirst(listedOn(visible, day).sort(byDate(day)));
-    return withOverflow(list, day, [], "Aussi ce jour-là", false);
+    return withOverflow(list, day, [], "Aussi ce jour-là");
   }
 
   if (tab === "upcoming") {
@@ -428,7 +428,7 @@ export function buildTab(
 
   if (tab === "today" && evening) {
     const list = withHeroFirst(eveningEvents(visible, today).sort(byDate(today)));
-    return withOverflow(list, today, [], "Aussi ce soir", false);
+    return withOverflow(list, today, [], "Aussi ce soir");
   }
 
   const { from, to } = tab === "today" ? { from: today, to: today } : weekendRange(today);
@@ -447,7 +447,7 @@ export function buildTab(
       ]
     : [];
   // The weekend overflow spans Saturday and Sunday, but only Sunday once it is Sunday.
-  return withOverflow(list, from, later, tab === "today" ? "Aussi aujourd'hui" : "Aussi ce week-end", from !== to);
+  return withOverflow(list, from, later, tab === "today" ? "Aussi aujourd'hui" : "Aussi ce week-end", { byDay: from !== to });
 }
 
 /** "HH:MM" from which a session counts as "Ce soir". */
@@ -507,7 +507,13 @@ export function nearestDays(strip: StripDay[], day: string): { before: StripDay 
   return { before: listing.findLast((d) => d.day < day) ?? null, after: listing.find((d) => d.day > day) ?? null };
 }
 
-function withOverflow(list: Event[], from: string, sections: Section[], overflowTitle: string, byDay: boolean): TabContent {
+function withOverflow(
+  list: Event[],
+  from: string,
+  sections: Section[],
+  overflowTitle: string,
+  { byDay = false }: { byDay?: boolean } = {},
+): TabContent {
   const overflow = list.slice(FEATURED_COUNT);
   return {
     featured: list.slice(0, FEATURED_COUNT),
@@ -587,18 +593,17 @@ export interface DayGroup {
   events: Event[];
 }
 
-/** A section's rows by the day they show (see `effectiveDay`), in its order, which is by day (near me too). */
+/** A section's rows by the day they show (see `effectiveDay`), days in order, rows in the section's order within each. */
 export function dayGroups(section: Section, today: string): DayGroup[] {
   if (!section.events.length) return [];
   if (!section.byDay) return [{ day: null, title: "", events: section.events }];
-  const groups: DayGroup[] = [];
+  // Not Map.groupBy: Safari before 17.4 lacks it.
+  const byDay = new Map<string, Event[]>();
   for (const e of section.events) {
     const day = effectiveDay(e, section.from);
-    const last = groups.at(-1);
-    if (last?.day === day) last.events.push(e);
-    else groups.push({ day, title: formatDayHeading(day, today), events: [e] });
+    byDay.set(day, [...(byDay.get(day) ?? []), e]);
   }
-  return groups;
+  return [...byDay.keys()].sort().map((day) => ({ day, title: formatDayHeading(day, today), events: byDay.get(day)! }));
 }
 
 /** Keeps whole sections until `limit` events are reached, cutting the last one if needed. */
@@ -656,11 +661,12 @@ const formatDayShort = (day: string, today: string) =>
 export const dayOfWeek = (day: string) => DOW[weekday(day)];
 export const dayOfMonth = (day: string) => String(toDate(day).getUTCDate());
 
+const LAST_DAYS = "Derniers jours";
 const isEndingSoon = (e: Event, today: string) => daysBetween(today, endOf(e)) <= 3;
 
 /** "Derniers jours" when a long-running event ends within 3 days, else "Jusqu'au 31 déc.". */
 export function formatUntil(e: Event, today: string): string {
-  if (isEndingSoon(e, today)) return "Derniers jours";
+  if (isEndingSoon(e, today)) return LAST_DAYS;
   return `Jusqu'au ${formatShortDate(endOf(e), today)}`;
 }
 
@@ -685,7 +691,7 @@ function formatHour(time: string): string {
 export function formatTodayStatus(e: Event, today: string): string {
   if (!hasTodayStatus(e, today)) return "";
   const lastDays = isEndingSoon(e, today);
-  return [openingToday(e, today, lastDays), lastDays && "Derniers jours"].filter(Boolean).join(" · ");
+  return [openingToday(e, today, lastDays), lastDays && LAST_DAYS].filter(Boolean).join(" · ");
 }
 
 /** Same-day ranges: overlapping ones merged, repeats dropped. Overnight or open-ended sessions merge only with their exact repeats. */
@@ -759,8 +765,14 @@ export function formatNextDates(e: Event, today: string): { dates: string[]; mor
   return { dates, more };
 }
 
-/** Label of an event listed in "En cours": today's status when it has sessions, else "Jusqu'au…". */
-export const formatOngoing = (e: Event, today: string) => formatTodayStatus(e, today) || formatUntil(e, today);
+/** Kicker of an ongoing event's card: today's status when it has sessions, else "Jusqu'au…". */
+const formatOngoing = (e: Event, today: string) => formatTodayStatus(e, today) || formatUntil(e, today);
+
+/** "4 janv.", with the year from this month next year on, where "4 déc." would read as past. */
+function formatEndShort(end: string, today: string): string {
+  const nextYearSameMonth = `${Number(today.slice(0, 4)) + 1}${today.slice(4, 7)}`;
+  return (end.slice(0, 7) >= nextYearSameMonth ? SHORT_DATE_YEAR : SHORT_DATE).format(toDate(end));
+}
 
 export interface RowWhen {
   /** "jusqu'au" above `main` for an event running past the row's day, else "". */
@@ -773,13 +785,11 @@ export interface RowWhen {
 
 /** What a list row shows of when an event happens, for the row under `day`. */
 export function rowWhen(e: Event, today: string, day: string): RowWhen {
-  if (isOngoing(e, today) || (!hasSessionDays(e) && endOf(e) > day)) {
-    const status = isOngoing(e, today) ? formatTodayStatus(e, today) || (isEndingSoon(e, today) ? "Derniers jours" : "") : "";
-    const end = endOf(e);
-    // From this month next year on, "4 déc." would read as past.
-    const nextYearSameMonth = `${Number(today.slice(0, 4)) + 1}${today.slice(4, 7)}`;
-    const main = (end.slice(0, 7) >= nextYearSameMonth ? SHORT_DATE_YEAR : SHORT_DATE).format(toDate(end));
-    return { lead: "jusqu'au", main, status };
+  const ongoing = isOngoing(e, today);
+  if (ongoing || (!hasSessionDays(e) && endOf(e) > day)) {
+    // The column gives the end date: of `formatOngoing`, only today's status or "Derniers jours" is left to say.
+    const status = ongoing ? formatTodayStatus(e, today) || (isEndingSoon(e, today) ? LAST_DAYS : "") : "";
+    return { lead: "jusqu'au", main: formatEndShort(endOf(e), today), status };
   }
   return { lead: "", main: timeOn(e, day) || "Journée", status: formatMoreDates(e, today, day) };
 }
