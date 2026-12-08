@@ -87,6 +87,8 @@ export default function Magazine({ events, buildDay }: Props) {
   }
   const [category, setCategory] = useState<Category | null>(null);
   const [free, setFree] = useState(false);
+  // "Ce soir", offered in Aujourd'hui only: leaving the tab turns it off.
+  const [evening, setEvening] = useState(false);
   const [sector, setSector] = useState<Sector | null>(null);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>("list");
@@ -107,6 +109,7 @@ export default function Magazine({ events, buildDay }: Props) {
     if (state.tab === "saved" && tab !== "saved") setHeldIds(currentSavedIds());
     setTab(state.tab);
     setPickedDay(state.day);
+    setEvening(state.evening);
     setCategory(state.category);
     setFree(state.free);
     setSector(state.sector);
@@ -146,12 +149,12 @@ export default function Magazine({ events, buildDay }: Props) {
   useEffect(() => {
     if (!urlRestored) return;
     const { pathname, search, hash } = window.location;
-    const update = historyUpdate(search, { tab, day, category, free, sector, query: urlQuery, view }, bounds);
+    const update = historyUpdate(search, { tab, day, evening, category, free, sector, query: urlQuery, view }, bounds);
     if (!update) return;
     const url = `${pathname}${update.search}${hash}`;
     if (update.mode === "push") window.history.pushState(null, "", url);
     else window.history.replaceState(null, "", url);
-  }, [urlRestored, tab, day, category, free, sector, urlQuery, view, bounds]);
+  }, [urlRestored, tab, day, evening, category, free, sector, urlQuery, view, bounds]);
 
   const saved = useSaved(events, today);
   const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
@@ -165,7 +168,7 @@ export default function Magazine({ events, buildDay }: Props) {
   const filters = useMemo(() => ({ category, query: deferredQuery, free, sector }), [category, deferredQuery, free, sector]);
   const { nearMe, toggle: toggleNearMe } = useNearMe();
   const origin = nearMe.status === "on" ? nearMe.origin : undefined;
-  const contentOptions = useMemo(() => ({ savedIds: listedIds, day }), [listedIds, day]);
+  const contentOptions = useMemo(() => ({ savedIds: listedIds, day, evening }), [listedIds, day, evening]);
   const content = useMemo(() => {
     const built = buildTab(events, tab, filters, today, time, contentOptions);
     return origin ? sortByDistance(built, tab, origin) : built;
@@ -187,7 +190,7 @@ export default function Magazine({ events, buildDay }: Props) {
     [events, tab, category, deferredQuery, free, today, time, contentOptions],
   );
 
-  const filterKey = `${tab}|${day}|${JSON.stringify(filters)}|${today}`;
+  const filterKey = `${tab}|${day}|${evening}|${JSON.stringify(filters)}|${today}`;
   const limit = paging.key === filterKey ? paging.limit : PAGE_SIZE;
   const visible = limitSections(content.sections, limit);
   const [hero, ...carousel] = content.featured;
@@ -231,6 +234,7 @@ export default function Magazine({ events, buildDay }: Props) {
     if (next === "saved") setHeldIds(savedIds);
     setTab(next);
     setPickedDay(null);
+    setEvening(false);
     setUrlQuery(query);
   };
 
@@ -259,6 +263,11 @@ export default function Magazine({ events, buildDay }: Props) {
     setUrlQuery(query);
   };
 
+  const toggleEvening = () => {
+    setEvening(!evening);
+    setUrlQuery(query);
+  };
+
   const openEvent = (event: Event) => {
     setSelected(event);
     setOpen(true);
@@ -274,8 +283,8 @@ export default function Magazine({ events, buildDay }: Props) {
     [searchTerm, hasContent, savedTab, events, tab, filters, today, time],
   );
   const nearest = day && !hasContent ? nearestDays(strip, day) : null;
-  const filtered = category !== null || free || sector !== null || searchTerm !== "";
-  const period = day ? `le ${formatDayLong(day, today)}` : PERIOD_LABELS[tab];
+  const filtered = category !== null || free || evening || sector !== null || searchTerm !== "";
+  const period = day ? `le ${formatDayLong(day, today)}` : evening ? "ce soir" : PERIOD_LABELS[tab];
   const emptyLabel = `Rien ${free ? "de gratuit " : ""}${sector ? `${SECTOR_PHRASES[sector]} ` : ""}${period}${
     searchTerm ? ` pour « ${searchTerm} »` : category ? ` en ${CATEGORY_LABELS[category]}` : ""
   }`;
@@ -318,6 +327,16 @@ export default function Magazine({ events, buildDay }: Props) {
           onChange={changeCategory}
           leading={
             <>
+              {tab === "today" && (
+                <button
+                  type="button"
+                  aria-pressed={evening}
+                  onClick={toggleEvening}
+                  className={`${chipClass(evening ? "border-accent bg-accent text-accent-ink" : "")} whitespace-nowrap`}
+                >
+                  Ce soir
+                </button>
+              )}
               <button
                 type="button"
                 aria-pressed={free}

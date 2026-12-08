@@ -1268,3 +1268,44 @@ describe("a day picked in À venir", () => {
     expect(nearestDays(strip.map((d) => ({ ...d, count: 0 })), "2026-12-12")).toEqual({ before: null, after: null });
   });
 });
+
+describe("Ce soir in Aujourd'hui", () => {
+  const concert = event({ title: "Concert", time: "20:30" });
+  const atSix = event({ title: "Apéro", time: "18:00" });
+  const workshop = event({ title: "Atelier", time: "17:30" });
+  const untimed = event({ title: "Sans heure" });
+  const expo = event({ title: "Expo", date_start: "2026-12-01", date_end: "2027-02-01", continuous: true, time: "19:00" });
+  const friday = event({ title: "Vendredi soir", date_start: "2026-12-11", time: "20:00" });
+  const all = [concert, atSix, workshop, untimed, expo, friday];
+
+  it("lists only today's events starting at 18:00 or later, without the rest of the week", () => {
+    const content = buildTab(all, "today", NO_FILTER, TODAY, "", { evening: true });
+    expect(titles(content.featured)).toEqual(["Apéro", "Concert"]);
+    expect(content.sections).toEqual([]);
+    expect(content.total).toBe(2);
+  });
+
+  it("shows an event with sessions at its first evening session, at that session's place", () => {
+    const series = event({
+      title: "Lectures",
+      date_start: TODAY,
+      date_end: "2026-12-16",
+      continuous: false,
+      sessions: [
+        { date: TODAY, start: "15:00", end: "16:00", location: "Bibliothèque Villon", address: "", sector: "rive-droite" },
+        { date: TODAY, start: "19:00", end: "20:00", location: "Bibliothèque Simone de Beauvoir", address: "", sector: "rive-gauche" },
+        { date: "2026-12-11", start: "20:00", end: "21:00", location: "Bibliothèque Parment", address: "", sector: "rive-droite" },
+      ],
+    });
+    const content = buildTab([series], "today", NO_FILTER, TODAY, "", { evening: true });
+    expect(formatKicker(content.featured[0], TODAY, content.featuredFrom)).toBe("Aujourd'hui · 19h00 · +1 date");
+    expect(placeOn(content.featured[0], TODAY).location).toBe("Bibliothèque Simone de Beauvoir");
+    expect(tabSectors([series], "today", NO_FILTER, TODAY, "", { evening: true })).toEqual(["rive-gauche"]);
+  });
+
+  it("is ignored outside Aujourd'hui", () => {
+    for (const tab of ["weekend", "upcoming", "ongoing"] as const) {
+      expect(buildTab(all, tab, NO_FILTER, TODAY, "", { evening: true })).toEqual(buildTab(all, tab, NO_FILTER, TODAY));
+    }
+  });
+});

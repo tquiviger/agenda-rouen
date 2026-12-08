@@ -54,6 +54,17 @@ describe("URL state", () => {
     expect(parseUrlState("?jour=2026-12-09", DAYS)).toEqual(DEFAULT_URL_STATE);
     expect(parseUrlState("?tab=weekend&jour=2026-12-2", DAYS)).toEqual({ ...DEFAULT_URL_STATE, tab: "weekend" });
   });
+
+  it("carries Ce soir with Aujourd'hui only", () => {
+    const tonight = { ...DEFAULT_URL_STATE, evening: true, free: true };
+    expect(urlSearch(tonight)).toBe("?free=1&soir=1");
+    expect(parseUrlState("?free=1&soir=1")).toEqual(tonight);
+    expect(parseUrlState("?jour=2026-12-09&soir=1", DAYS).evening).toBe(true);
+    expect(parseUrlState("?soir=oui").evening).toBe(false);
+    expect(parseUrlState("?tab=weekend&soir=1")).toEqual({ ...DEFAULT_URL_STATE, tab: "weekend" });
+    expect(parseUrlState("?jour=2026-12-20&soir=1", DAYS).evening).toBe(false);
+    expect(urlSearch({ ...DEFAULT_URL_STATE, tab: "weekend", evening: true })).toBe("?tab=weekend");
+  });
 });
 
 describe("historyUpdate", () => {

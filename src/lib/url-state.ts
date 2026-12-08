@@ -7,18 +7,21 @@ export type View = "list" | "map";
 
 /**
  * What the URL carries: the tab, the day picked in "À venir", the filters and the view
- * (`?tab=weekend&cat=musique&free=1&sector=rive-gauche&q=jazz&view=map`, `?jour=2026-12-20`).
+ * (`?tab=weekend&cat=musique&free=1&sector=rive-gauche&q=jazz&view=map`, `?jour=2026-12-20`, `?soir=1`).
  */
 export interface UrlState extends Filters {
   tab: Tab;
   /** Set only with the "upcoming" tab, which `jour` stands for in the URL. */
   day: string | null;
+  /** "Ce soir" (`soir=1`): read and written with the "today" tab only. */
+  evening: boolean;
   view: View;
 }
 
 export const DEFAULT_URL_STATE: UrlState = {
   tab: "today",
   day: null,
+  evening: false,
   category: null,
   free: false,
   sector: null,
@@ -55,8 +58,10 @@ export function parseUrlState(search: string, bounds?: StripBounds): UrlState {
   const jour = params.get("jour") ?? "";
   const category = params.get("cat") ?? "";
   const sector = params.get("sector") ?? "";
+  const place = isValidIsoDate(jour) ? dayLink(jour, bounds) : { tab: isTab(tab) ? tab : DEFAULT_URL_STATE.tab, day: null };
   return {
-    ...(isValidIsoDate(jour) ? dayLink(jour, bounds) : { tab: isTab(tab) ? tab : DEFAULT_URL_STATE.tab, day: null }),
+    ...place,
+    evening: place.tab === "today" && params.get("soir") === "1",
     category: isCategory(category) ? category : null,
     free: params.get("free") === "1",
     sector: isSector(sector) ? sector : null,
@@ -72,6 +77,7 @@ export function urlSearch(state: UrlState): string {
   else if (state.tab !== DEFAULT_URL_STATE.tab) params.set("tab", state.tab);
   if (state.category) params.set("cat", state.category);
   if (state.free) params.set("free", "1");
+  if (state.evening && state.tab === "today") params.set("soir", "1");
   if (state.sector) params.set("sector", state.sector);
   const query = state.query.trim();
   if (query) params.set("q", query);

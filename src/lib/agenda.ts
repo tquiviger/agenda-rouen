@@ -344,8 +344,8 @@ export function tabSectors(
   options: TabOptions = {},
 ): Sector[] {
   const content = buildTab(events, tab, { ...filters, sector: null }, today, time, options);
-  // Days whose sessions list an event in the tab: Aujourd'hui and Week-end also list the rest of the week.
-  const day = tab === "upcoming" && options.day;
+  // Days whose sessions list an event in the tab: Aujourd'hui (but Ce soir) and Week-end also list the rest of the week.
+  const day = (tab === "upcoming" && options.day) || (tab === "today" && options.evening && today);
   const [from, to] = day
     ? [day, day]
     : tab === "upcoming"
@@ -364,6 +364,8 @@ export interface TabOptions {
   savedIds?: ReadonlySet<string>;
   /** "À venir" only: the day picked in its strip (see `dayStrip`), shown instead of the weeks. */
   day?: string | null;
+  /** Aujourd'hui only: "Ce soir", what starts from `EVENING_START` on (see `tonight`). */
+  evening?: boolean;
 }
 
 /** `time` is now in Paris ("HH:MM"): what is already over today is left out. */
@@ -373,7 +375,7 @@ export function buildTab(
   filters: Filters,
   today: string,
   time = "",
-  { savedIds = new Set(), day = null }: TabOptions = {},
+  { savedIds = new Set(), day = null, evening = false }: TabOptions = {},
 ): TabContent {
   if (tab === "saved") {
     const list = savedEvents(events, savedIds, filters, today, time);
@@ -421,6 +423,11 @@ export function buildTab(
     return { featured: first ? [first] : [], featuredFrom: from, sections, total: list.length };
   }
 
+  if (tab === "today" && evening) {
+    const list = withHeroFirst(tonight(visible, today).sort(byDate(today)));
+    return withOverflow(list, today, [], "Aussi ce soir");
+  }
+
   const { from, to } = tab === "today" ? { from: today, to: today } : weekendRange(today);
   const list = withHeroFirst(visible.filter((e) => listedIn(e, from, to)).sort(byDate(from)));
   const inTab = new Set(list);
@@ -429,6 +436,23 @@ export function buildTab(
     ? [{ id: REST_OF_WEEK, title: tab === "today" ? "Plus tard cette semaine" : "Cette semaine", events: restOfWeek, from: today }]
     : [];
   return withOverflow(list, from, later, tab === "today" ? "Aussi aujourd'hui" : "Aussi ce week-end");
+}
+
+/** "HH:MM" from which a session counts as "Ce soir". */
+const EVENING_START = "18:00";
+
+/**
+ * Today's events starting from `EVENING_START` on; untimed and continuous ones are left out, even when open late. An
+ * event with sessions keeps only today's evening ones, so its row shows the first of them (time, place).
+ */
+function tonight(visible: Event[], today: string): Event[] {
+  return visible.flatMap((e) => {
+    if (isContinuous(e) || !listedIn(e, today, today)) return [];
+    if (!hasSessionDays(e)) return timeOn(e, today) >= EVENING_START ? [e] : [];
+    const sessions = e.sessions.filter((s) => s.date !== today || s.start >= EVENING_START);
+    if (!sessions.some((s) => s.date === today)) return [];
+    return [sessions.length === e.sessions.length ? e : { ...e, sessions }];
+  });
 }
 
 /** Section of Aujourd'hui and Week-end listing the other days of the week. */
