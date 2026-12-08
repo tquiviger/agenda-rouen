@@ -1,6 +1,6 @@
 import EventImage from "@/components/EventImage";
 import SaveButton from "@/components/SaveButton";
-import { effectiveDay, formatDistance, formatKicker, placeOn, rowDistance, rowWhen, type Position } from "@/lib/agenda";
+import { ALL_DAY, effectiveDay, formatDistance, formatKicker, placeOn, rowDistance, rowWhen, type Position } from "@/lib/agenda";
 import { cardHook } from "@/lib/hook";
 import type { Event } from "@/lib/types";
 
@@ -105,8 +105,12 @@ export function EventRow({ event, today, from, onOpen, saved, onToggleSave, orig
       >
         <span className="flex w-14 shrink-0 flex-col items-center text-center leading-tight">
           {lead && <span className="text-[11px] text-ink-3">{lead}</span>}
-          {/* An end date with its year ("4 déc. 2027") wraps; "30 janv." still fits on one line. */}
-          <span className={`font-bold tabular-nums ${lead ? "text-[13px] text-ink-2" : "whitespace-nowrap text-accent"}`}>
+          {/* Only a time fits the w-14 column at 16px: "Journée" and dates are 13px. A date with its year ("4 déc. 2027") wraps. */}
+          <span
+            className={`font-bold tabular-nums ${
+              lead ? "text-[13px] text-ink-2" : main === ALL_DAY ? "text-[13px] text-accent" : "whitespace-nowrap text-accent"
+            }`}
+          >
             {main}
           </span>
         </span>

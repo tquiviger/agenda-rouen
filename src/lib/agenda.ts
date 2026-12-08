@@ -567,8 +567,8 @@ export function mapPoints(content: TabContent, tab: Tab, today: string): { point
 
 /**
  * "Près de moi": each section by distance to `origin`, nearest first, events without position last in their usual
- * order. A section of several days is sorted within each day (spec 12: tonight never mixed with Saturday). The
- * featured events are untouched.
+ * order. A section of several days, Mes sorties included, is sorted within each day (docs/specs/12-carte-secteurs.md,
+ * "Près de moi"). The featured events are untouched.
  */
 export function sortByDistance(content: TabContent, origin: Position): TabContent {
   const sortSection = (section: Section): Section => {
@@ -777,10 +777,13 @@ function formatEndShort(end: string, today: string): string {
   return firstOfMonth((end.slice(0, 7) >= nextYearSameMonth ? SHORT_DATE_YEAR : SHORT_DATE).format(toDate(end)));
 }
 
+/** Row column of an event without a start time. */
+export const ALL_DAY = "Journée";
+
 export interface RowWhen {
   /** "jusqu'au" above `main` for an event running past the row's day, else "". */
   lead: string;
-  /** Left column: "20h30", "Journée", or the end date ("4 janv.", the year only when needed: the column is narrow). */
+  /** Left column: "20h30", `ALL_DAY`, or the end date ("4 janv.", the year only when needed: the column is narrow). */
   main: string;
   /** Before the place: "+2 dates", "Ouvert aujourd'hui de 10h à 18h", "Derniers jours", or "". */
   status: string;
@@ -795,7 +798,7 @@ export function rowWhen(e: Event, today: string, day: string): RowWhen {
     return { lead: "jusqu'au", main: formatEndShort(endOf(e), today), status };
   }
   const time = timeOn(e, day);
-  return { lead: "", main: time ? formatTime(time) : "Journée", status: formatMoreDates(e, today, day) };
+  return { lead: "", main: time ? formatTime(time) : ALL_DAY, status: formatMoreDates(e, today, day) };
 }
 
 /**
