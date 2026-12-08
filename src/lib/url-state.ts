@@ -1,16 +1,36 @@
 import { TABS, type Filters, type Tab } from "./agenda";
+import { isValidIsoDate } from "./dates";
 import { CATEGORIES, SECTORS, type Category, type Sector } from "./types";
 
 /** How the tab is shown: its list, or its events on a map. */
 export type View = "list" | "map";
 
-/** What the URL carries: the tab, the filters and the view (`?tab=weekend&cat=musique&free=1&sector=rive-gauche&q=jazz&view=map`). */
+/**
+ * What the URL carries: the tab, the day picked in "À venir", the filters and the view
+ * (`?tab=weekend&cat=musique&free=1&sector=rive-gauche&q=jazz&view=map`, `?jour=2026-12-20`).
+ */
 export interface UrlState extends Filters {
   tab: Tab;
+  /** Set only with the "upcoming" tab, which `jour` stands for in the URL. */
+  day: string | null;
   view: View;
 }
 
-export const DEFAULT_URL_STATE: UrlState = { tab: "today", category: null, free: false, sector: null, query: "", view: "list" };
+export const DEFAULT_URL_STATE: UrlState = {
+  tab: "today",
+  day: null,
+  category: null,
+  free: false,
+  sector: null,
+  query: "",
+  view: "list",
+};
+
+/** The days a `jour` link can open: those of the "À venir" strip, after `today` and up to `windowEnd`. */
+export interface DayBounds {
+  today: string;
+  windowEnd: string;
+}
 
 const TAB_VALUES: readonly string[] = [...TABS.map((t) => t.value), "saved" satisfies Tab];
 const CATEGORY_VALUES: readonly string[] = CATEGORIES;
@@ -19,14 +39,22 @@ const isTab = (value: string): value is Tab => TAB_VALUES.includes(value);
 const isCategory = (value: string): value is Category => CATEGORY_VALUES.includes(value);
 const isSector = (value: string): value is Sector => SECTOR_VALUES.includes(value);
 
-/** Unknown or invalid params fall back to the default. */
-export function parseUrlState(search: string): UrlState {
+/** The tab and day a `jour` link opens: a day out of the strip (an old link) opens the weeks, today its own tab. */
+function dayLink(jour: string, days?: DayBounds): { tab: Tab; day: string | null } {
+  if (days && jour === days.today) return { tab: "today", day: null };
+  const inStrip = days && jour > days.today && jour <= days.windowEnd;
+  return { tab: "upcoming", day: inStrip ? jour : null };
+}
+
+/** Unknown or invalid params fall back to the default. Without `days`, no day can be opened. */
+export function parseUrlState(search: string, days?: DayBounds): UrlState {
   const params = new URLSearchParams(search);
   const tab = params.get("tab") ?? "";
+  const jour = params.get("jour") ?? "";
   const category = params.get("cat") ?? "";
   const sector = params.get("sector") ?? "";
   return {
-    tab: isTab(tab) ? tab : DEFAULT_URL_STATE.tab,
+    ...(isValidIsoDate(jour) ? dayLink(jour, days) : { tab: isTab(tab) ? tab : DEFAULT_URL_STATE.tab, day: null }),
     category: isCategory(category) ? category : null,
     free: params.get("free") === "1",
     sector: isSector(sector) ? sector : null,
@@ -38,7 +66,8 @@ export function parseUrlState(search: string): UrlState {
 /** The query string for `state`, "" for the default state so the plain URL stays clean. */
 export function urlSearch(state: UrlState): string {
   const params = new URLSearchParams();
-  if (state.tab !== DEFAULT_URL_STATE.tab) params.set("tab", state.tab);
+  if (state.day) params.set("jour", state.day);
+  else if (state.tab !== DEFAULT_URL_STATE.tab) params.set("tab", state.tab);
   if (state.category) params.set("cat", state.category);
   if (state.free) params.set("free", "1");
   if (state.sector) params.set("sector", state.sector);
@@ -55,15 +84,17 @@ export interface HistoryUpdate {
 }
 
 /**
- * How to bring the URL (`current` search) to `next`: a new entry when the tab, a filter or the view changes, or a search starts
- * or is cleared, so Back returns to the previous filter; the same entry while the search text changes.
+ * How to bring the URL (`current` search) to `next`: a new entry when the tab, the day, a filter or the view changes, or a
+ * search starts or is cleared, so Back returns to the previous filter; the same entry while the search text changes.
+ * `days` are those `next` was read with, so a day out of them is cleaned from the URL without a new entry.
  */
-export function historyUpdate(current: string, next: UrlState): HistoryUpdate | null {
+export function historyUpdate(current: string, next: UrlState, days?: DayBounds): HistoryUpdate | null {
   const search = urlSearch(next);
   if (search === current) return null;
-  const inUrl = parseUrlState(current);
+  const inUrl = parseUrlState(current, days);
   const sameFilters =
     inUrl.tab === next.tab &&
+    inUrl.day === next.day &&
     inUrl.category === next.category &&
     inUrl.free === next.free &&
     inUrl.sector === next.sector &&

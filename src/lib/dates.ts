@@ -20,6 +20,9 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
+/** Days the window spans from the build day (see GLOSSARY.md). */
+export const WINDOW_DAYS = 30;
+
 /** Last day covered by a window that starts on `today` and spans `days` days. */
 export const windowLastDay = (window: { today: string; days: number }) => addDays(window.today, window.days - 1);
 
@@ -38,7 +41,7 @@ export function isoDatePart(value: string | null | undefined): string | null {
   return isValidIsoDate(iso) ? iso : null;
 }
 
-function isValidIsoDate(iso: string): boolean {
+export function isValidIsoDate(iso: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
   const d = new Date(`${iso}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;

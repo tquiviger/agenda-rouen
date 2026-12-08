@@ -1,19 +1,24 @@
 "use client";
 
-import { ArrowRight, CalendarPlus, ChevronDown, LocateFixed, Map as MapIcon, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarPlus, ChevronDown, LocateFixed, Map as MapIcon, Star } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
 import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
+import DayStrip from "@/components/DayStrip";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
 import SearchBar from "@/components/SearchBar";
 import {
   buildTab,
+  dayOfWeek,
+  dayStrip,
   eventAt,
+  formatDayLong,
   formatShortDate,
   limitSections,
   mapPoints,
+  nearestDays,
   otherTabMatches,
   savedEvents,
   sortByDistance,
@@ -23,6 +28,7 @@ import {
   NO_FILTERS,
   type Tab,
 } from "@/lib/agenda";
+import { WINDOW_DAYS, windowLastDay } from "@/lib/dates";
 import { downloadIcs } from "@/lib/download";
 import { buildCalendar } from "@/lib/ics";
 import { searchText } from "@/lib/text";
@@ -67,7 +73,11 @@ interface Props {
 
 export default function Magazine({ events, buildDay }: Props) {
   const { today, time } = useNow(buildDay);
+  const windowEnd = windowLastDay({ today: buildDay, days: WINDOW_DAYS });
   const [tab, setTab] = useState<Tab>("today");
+  // The day picked in the "À venir" strip; `day` drops it once out of the strip (past midnight, or read before the clock).
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const day = tab === "upcoming" && pickedDay && pickedDay > today && pickedDay <= windowEnd ? pickedDay : null;
   const [category, setCategory] = useState<Category | null>(null);
   const [free, setFree] = useState(false);
   const [sector, setSector] = useState<Sector | null>(null);
@@ -89,6 +99,7 @@ export default function Magazine({ events, buildDay }: Props) {
     // Storage is read directly: on the restore at hydration, `useSaved` is still empty.
     if (state.tab === "saved" && tab !== "saved") setHeldIds(currentSavedIds());
     setTab(state.tab);
+    setPickedDay(state.day);
     setCategory(state.category);
     setFree(state.free);
     setSector(state.sector);
@@ -104,7 +115,7 @@ export default function Magazine({ events, buildDay }: Props) {
   const showUrl = useEffectEvent(() => {
     // Back/Forward changes the filters: the detail opened over the previous ones is closed.
     setOpen(false);
-    applyUrlState(parseUrlState(window.location.search));
+    applyUrlState(parseUrlState(window.location.search, { today, windowEnd }));
   });
   useEffect(() => {
     const restore = () => {
@@ -125,12 +136,12 @@ export default function Magazine({ events, buildDay }: Props) {
   useEffect(() => {
     if (!urlRestored) return;
     const { pathname, search, hash } = window.location;
-    const update = historyUpdate(search, { tab, category, free, sector, query: urlQuery, view });
+    const update = historyUpdate(search, { tab, day, category, free, sector, query: urlQuery, view }, { today, windowEnd });
     if (!update) return;
     const url = `${pathname}${update.search}${hash}`;
     if (update.mode === "push") window.history.pushState(null, "", url);
     else window.history.replaceState(null, "", url);
-  }, [urlRestored, tab, category, free, sector, urlQuery, view]);
+  }, [urlRestored, tab, day, category, free, sector, urlQuery, view, today, windowEnd]);
 
   const saved = useSaved(events, today);
   const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
@@ -144,24 +155,29 @@ export default function Magazine({ events, buildDay }: Props) {
   const filters = useMemo(() => ({ category, query: deferredQuery, free, sector }), [category, deferredQuery, free, sector]);
   const { nearMe, toggle: toggleNearMe } = useNearMe();
   const origin = nearMe.status === "on" ? nearMe.origin : undefined;
+  const tabView = useMemo(() => ({ savedIds: listedIds, day }), [listedIds, day]);
   const content = useMemo(() => {
-    const built = buildTab(events, tab, filters, today, time, { savedIds: listedIds });
+    const built = buildTab(events, tab, filters, today, time, tabView);
     return origin ? sortByDistance(built, tab, origin) : built;
-  }, [events, tab, filters, today, time, listedIds, origin]);
+  }, [events, tab, filters, today, time, tabView, origin]);
   const showMap = view === "map";
   const mapData = useMemo(() => (showMap ? mapPoints(content, tab, today) : null), [showMap, content, tab, today]);
   const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
+  const strip = useMemo(
+    () => (tab === "upcoming" ? dayStrip(events, filters, today, time, windowEnd) : []),
+    [tab, events, filters, today, time, windowEnd],
+  );
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
-    const all = buildTab(events, tab, { ...filters, category: null }, today, time, { savedIds: listedIds });
+    const all = buildTab(events, tab, { ...filters, category: null }, today, time, tabView);
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
-  }, [events, tab, filters, today, time, listedIds]);
+  }, [events, tab, filters, today, time, tabView]);
   const presentSectors = useMemo(
-    () => new Set(tabSectors(events, tab, { category, query: deferredQuery, free, sector: null }, today, time, { savedIds: listedIds })),
-    [events, tab, category, deferredQuery, free, today, time, listedIds],
+    () => new Set(tabSectors(events, tab, { category, query: deferredQuery, free, sector: null }, today, time, tabView)),
+    [events, tab, category, deferredQuery, free, today, time, tabView],
   );
 
-  const filterKey = `${tab}|${JSON.stringify(filters)}|${today}`;
+  const filterKey = `${tab}|${day}|${JSON.stringify(filters)}|${today}`;
   const limit = paging.key === filterKey ? paging.limit : PAGE_SIZE;
   const visible = limitSections(content.sections, limit);
   const [hero, ...carousel] = content.featured;
@@ -200,9 +216,16 @@ export default function Magazine({ events, buildDay }: Props) {
   const shown = selected && (eventAt(events, selected.id, today, time, sector) ?? selected);
 
   // A filter change also writes the pending search, so typing then clicking makes one history entry, not two.
+  // Touching a tab, "À venir" included, shows it whole: a day picked there is left.
   const changeTab = (next: Tab) => {
     if (next === "saved") setHeldIds(savedIds);
     setTab(next);
+    setPickedDay(null);
+    setUrlQuery(query);
+  };
+
+  const pickDay = (next: string | null) => {
+    setPickedDay(next);
     setUrlQuery(query);
   };
 
@@ -240,8 +263,10 @@ export default function Magazine({ events, buildDay }: Props) {
     () => (searchTerm && !hasContent && !savedTab ? otherTabMatches(events, tab, filters, today, time) : []),
     [searchTerm, hasContent, savedTab, events, tab, filters, today, time],
   );
+  const nearest = day && !hasContent ? nearestDays(strip, day) : null;
   const filtered = category !== null || free || sector !== null || searchTerm !== "";
-  const emptyLabel = `Rien ${free ? "de gratuit " : ""}${sector ? `${SECTOR_PHRASES[sector]} ` : ""}${PERIOD_LABELS[tab]}${
+  const period = day ? `le ${formatDayLong(day, today)}` : PERIOD_LABELS[tab];
+  const emptyLabel = `Rien ${free ? "de gratuit " : ""}${sector ? `${SECTOR_PHRASES[sector]} ` : ""}${period}${
     searchTerm ? ` pour « ${searchTerm} »` : category ? ` en ${CATEGORY_LABELS[category]}` : ""
   }`;
 
@@ -337,6 +362,12 @@ export default function Magazine({ events, buildDay }: Props) {
           {searchTerm && ` pour « ${searchTerm} »`}
         </p>
 
+        {strip.length > 0 && (
+          <div className="mt-5">
+            <DayStrip days={strip} value={day} onChange={pickDay} today={today} />
+          </div>
+        )}
+
         {searchTerm && content.total > 0 && (
           <p className="mt-5 text-sm text-ink-3">
             {content.total} résultat{content.total > 1 ? "s" : ""} pour « {searchTerm} »
@@ -375,6 +406,27 @@ export default function Magazine({ events, buildDay }: Props) {
         {!hasContent && (!savedTab || allSaved.length > 0) && (
           <div className="flex flex-col items-start gap-4 py-14">
             <p className="headline max-w-md text-3xl">{emptyLabel}</p>
+            {nearest && (nearest.before || nearest.after) && (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="w-full text-ink-2">Les jours les plus proches :</p>
+                {[nearest.before, nearest.after].map(
+                  (other) =>
+                    other && (
+                      <button
+                        key={other.day}
+                        type="button"
+                        onClick={() => pickDay(other.day)}
+                        className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
+                      >
+                        {other === nearest.before && <ArrowLeft className="size-4" aria-hidden />}
+                        {dayOfWeek(other.day)} {formatShortDate(other.day, today)}
+                        <span className="font-normal text-ink-3">({other.count})</span>
+                        {other === nearest.after && <ArrowRight className="size-4" aria-hidden />}
+                      </button>
+                    ),
+                )}
+              </div>
+            )}
             {elsewhere.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
                 <p className="w-full text-ink-2">Dans les autres onglets :</p>
@@ -393,7 +445,7 @@ export default function Magazine({ events, buildDay }: Props) {
             {filtered && (
               <button
                 type="button"
-                onClick={() => applyUrlState({ ...DEFAULT_URL_STATE, tab, view })}
+                onClick={() => applyUrlState({ ...DEFAULT_URL_STATE, tab, day, view })}
                 className="h-11 rounded-full bg-accent px-5 text-sm font-extrabold text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Réinitialiser les filtres

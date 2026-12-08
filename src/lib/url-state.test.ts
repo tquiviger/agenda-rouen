@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, urlSearch } from "./url-state";
 
+// Wednesday 9 December; the window ends on 7 January.
+const DAYS = { today: "2026-12-09", windowEnd: "2027-01-07" };
+
 describe("URL state", () => {
   it("round-trips tab, category, free, sector and search", () => {
-    const state = { tab: "weekend", category: "musique", free: true, sector: "rive-gauche", query: "jazz", view: "list" } as const;
+    const state = { ...DEFAULT_URL_STATE, tab: "weekend", category: "musique", free: true, sector: "rive-gauche", query: "jazz" } as const;
     expect(urlSearch(state)).toBe("?tab=weekend&cat=musique&free=1&sector=rive-gauche&q=jazz");
     expect(parseUrlState("?tab=weekend&cat=musique&free=1&sector=rive-gauche&q=jazz")).toEqual(state);
   });
@@ -34,6 +37,22 @@ describe("URL state", () => {
     expect(parseUrlState("?tab=weekend&view=map")).toEqual({ ...DEFAULT_URL_STATE, tab: "weekend", view: "map" });
     expect(parseUrlState("?view=list").view).toBe("list");
     expect(parseUrlState("?view=carte").view).toBe("list");
+  });
+
+  it("opens a day picked in À venir from `jour`, which stands for the tab", () => {
+    const state = { ...DEFAULT_URL_STATE, tab: "upcoming", day: "2026-12-20", category: "musique" } as const;
+    expect(urlSearch(state)).toBe("?jour=2026-12-20&cat=musique");
+    expect(parseUrlState("?jour=2026-12-20&cat=musique", DAYS)).toEqual(state);
+    expect(parseUrlState("?jour=2027-01-07", DAYS).day).toBe("2027-01-07");
+  });
+
+  it("shows the weeks of À venir for a day out of the window, and Aujourd'hui for today", () => {
+    const weeks = { ...DEFAULT_URL_STATE, tab: "upcoming" };
+    expect(parseUrlState("?jour=2026-12-01", DAYS)).toEqual(weeks);
+    expect(parseUrlState("?jour=2027-01-08", DAYS)).toEqual(weeks);
+    expect(parseUrlState("?jour=2026-12-20")).toEqual(weeks);
+    expect(parseUrlState("?jour=2026-12-09", DAYS)).toEqual(DEFAULT_URL_STATE);
+    expect(parseUrlState("?tab=weekend&jour=2026-12-2", DAYS)).toEqual({ ...DEFAULT_URL_STATE, tab: "weekend" });
   });
 });
 
@@ -87,5 +106,13 @@ describe("historyUpdate", () => {
 
   it("replaces a URL with invalid params by its clean form", () => {
     expect(historyUpdate("?tab=demain&utm_source=x", DEFAULT_URL_STATE)).toEqual({ mode: "replace", search: "" });
+  });
+
+  it("adds an entry when a day is picked, changed or left, and replaces a day out of the window", () => {
+    const weeks = { ...DEFAULT_URL_STATE, tab: "upcoming" } as const;
+    expect(historyUpdate("?tab=upcoming", { ...weeks, day: "2026-12-20" }, DAYS)).toEqual({ mode: "push", search: "?jour=2026-12-20" });
+    expect(historyUpdate("?jour=2026-12-20", { ...weeks, day: "2026-12-21" }, DAYS)).toEqual({ mode: "push", search: "?jour=2026-12-21" });
+    expect(historyUpdate("?jour=2026-12-20", weeks, DAYS)).toEqual({ mode: "push", search: "?tab=upcoming" });
+    expect(historyUpdate("?jour=2026-12-01", weeks, DAYS)).toEqual({ mode: "replace", search: "?tab=upcoming" });
   });
 });

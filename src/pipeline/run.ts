@@ -1,14 +1,12 @@
 import type { Event, EventsFile, SourceCounts } from "../lib/types";
 import { categorize, type Classifier } from "./classify";
-import { parisToday } from "../lib/dates";
+import { parisToday, WINDOW_DAYS } from "../lib/dates";
 import { MIN_GENERIC_IMAGE_TITLES, withoutGenericImages } from "./generic-images";
 import { MAX_FAILED_GEOCODING_PERCENT, placesToGeocode, withGeocodedPlaces, type Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
 import { withHooks, type HookWriter } from "./hooks";
 import { mergeEvents } from "./merge";
 import type { BaselineFetcher, MergedEvent, RawEvent, Source } from "./types";
-
-const WINDOW_DAYS = 30;
 
 /** Below this, something is broken upstream: better to keep yesterday's deployment online. */
 export const MIN_EVENTS = 50;
