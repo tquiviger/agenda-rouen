@@ -168,7 +168,7 @@ export function visibleEvents(events: Event[], filters: Filters, today: string, 
   );
 }
 
-const overlaps = (e: Event, from: string, to: string) => e.date_start <= to && endOf(e) >= from;
+export const overlaps = (e: Event, from: string, to: string) => e.date_start <= to && endOf(e) >= from;
 
 /** The day an event shows up under in a list starting on `from`: its first session day from then on, else max(start, from). */
 export function effectiveDay(e: Event, from: string): string {

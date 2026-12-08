@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRssFeed } from "./rss";
+import { buildRss } from "./rss";
 import type { Event, EventsFile } from "./types";
 
 // 2026-12-08 is a Tuesday; 06:12 in Paris.
@@ -25,12 +25,12 @@ function event(overrides: Partial<Event> = {}): Event {
 }
 
 const feed = (events: Event[]): string =>
-  buildRssFeed({ generated_at: GENERATED_AT, sources: {}, events } as EventsFile, ORIGIN);
+  buildRss({ generated_at: GENERATED_AT, sources: {}, events } as EventsFile, ORIGIN);
 
 const itemTitles = (xml: string): string[] =>
   [...xml.matchAll(/<item>\s*<title>([^<]*)<\/title>/g)].map((m) => m[1]);
 
-describe("buildRssFeed", () => {
+describe("buildRss", () => {
   it("lists the events with a day in the 7 days from the build day, by next day", () => {
     const xml = feed([
       event({ id: "1", title: "Lundi prochain", date_start: "2026-12-14" }),
