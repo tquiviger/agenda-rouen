@@ -2,14 +2,21 @@ import { addDays, parisOffset, parisToday } from "./dates";
 import { hasSessionDays, sessionPlace } from "./agenda";
 import { OVER_AFTER_MINUTES } from "./over";
 import type { Event, Place, Session } from "./types";
+import { webUrl } from "./web-url";
 
 const DEFAULT_DURATION_HOURS = 2;
 
 export const compactDate = (iso: string) => iso.replaceAll("-", "");
 const compactUtc = (date: Date) => date.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
 
+/** A lone CR or another control character would let scraped text start a new property in some clients. */
 function escapeText(text: string): string {
-  return text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return text
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
 }
 
 /** RFC 5545 lines are limited to 75 octets; continuation lines start with a space. */
@@ -141,6 +148,7 @@ const icsDates = (dates: ExportDates) =>
 export const placeText = (place: Place) => [place.location, place.address].filter(Boolean).join(", ");
 
 function vevents(event: Event, now: Date, allSessions: boolean): string[] {
+  const url = webUrl(event.urls[0] ?? "");
   return eventExports(event, now, allSessions).flatMap(({ uid, dates, place }) => {
     const location = placeText(place);
     return [
@@ -151,7 +159,7 @@ function vevents(event: Event, now: Date, allSessions: boolean): string[] {
       `SUMMARY:${escapeText(event.title)}`,
       location && `LOCATION:${escapeText(location)}`,
       event.description && `DESCRIPTION:${escapeText(event.description)}`,
-      event.urls[0] && `URL:${event.urls[0]}`,
+      url && `URL:${url}`,
       "END:VEVENT",
     ].filter(Boolean) as string[];
   });

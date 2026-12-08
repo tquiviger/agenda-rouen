@@ -32,7 +32,7 @@ Les dates sont au format `YYYY-MM-DD`, les heures en heure de Paris.
 
 L'image d'un événement se trouve à `https://agenda-rouen.vercel.app/img/<image_id>-<largeur>.<format>`, avec une largeur de `320` ou `1200` et un format `avif` ou `webp`. Un `image_id` vide signifie que l'événement n'a pas d'image.
 
-Les images sont téléchargées au build et servies par le site, jamais par les sites sources. Chacune est encodée en AVIF et en WebP, en 320 et 1200 px de large. Les images déjà encodées sont conservées dans `.next/cache`, que Vercel restaure d'un build à l'autre : seules les nouvelles images sont téléchargées. Une image impossible à copier est remplacée par le visuel par défaut.
+Les images sont téléchargées au build et servies par le site, jamais par les sites sources. Chacune est encodée en AVIF et en WebP, en 320, 640 et 1200 px de large. Les images déjà encodées sont conservées dans `.next/cache`, que Vercel restaure d'un build à l'autre : seules les nouvelles images sont téléchargées. Une image impossible à copier est remplacée par le visuel par défaut.
 
 Les lieux JDS sont géocodés au build par le service de géocodage de la Géoplateforme IGN, à partir de leur adresse. Les réponses retenues sont conservées dans `.next/cache` : seules les nouvelles adresses sont demandées. Une adresse sans rue donne la commune, donc le secteur, sans position. Une adresse introuvable laisse le lieu sans position.
 

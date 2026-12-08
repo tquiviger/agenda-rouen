@@ -197,6 +197,30 @@ describe("runPipeline", () => {
       expect(byTitle.get("Concert 1")).not.toHaveProperty("sector");
     });
 
+    it("copies images while geocoding, and gives geocoded events their image", async () => {
+      const withImage: Source = {
+        ...placedSource,
+        scrape: async (window) => (await placedSource.scrape(window)).map((e, i) => ({ ...e, image_url: `https://img/${i}` })),
+      };
+      let copyStarted!: () => void;
+      const copying = new Promise<void>((resolve) => (copyStarted = resolve));
+      const copier: ImageCopier = (urls) => {
+        copyStarted();
+        return fakeCopier()(urls);
+      };
+      // Waits for the copy to start: deadlocks if the steps run one after the other.
+      const geocode: Geocoder = async (places) => {
+        await copying;
+        return fakeGeocoder()(places);
+      };
+
+      const { file } = await runPipeline([withImage], null, copier, NOW, { geocode });
+
+      const first = file.events.find((e) => e.title === "Concert 0");
+      expect(first).toMatchObject({ lat: 49.44, image_id: "local:https://img/0" });
+      expect(first).not.toHaveProperty("image_url");
+    });
+
     it("tolerates service failures on up to 10% of the addresses", async () => {
       const failing = Array.from({ length: (MIN_EVENTS * MAX_FAILED_GEOCODING_PERCENT) / 100 }, (_, i) => address(i));
       const { file } = await runPipeline([placedSource], null, fakeCopier(), NOW, { geocode: fakeGeocoder({ failing }) });

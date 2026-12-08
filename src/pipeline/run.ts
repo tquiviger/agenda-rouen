@@ -105,7 +105,9 @@ export async function runPipeline(
   if (merged.length < MIN_EVENTS) {
     throw new PipelineError([`only ${merged.length} events after merge (minimum ${MIN_EVENTS})`]);
   }
-  const located = await withLocalImages(await withPlaces(merged, geocode), copyImages);
+  // Independent network steps: geocoding leaves image_url alone.
+  const [geocoded, imageIds] = await Promise.all([withPlaces(merged, geocode), localImageIds(merged, copyImages)]);
+  const located = geocoded.map(({ image_url, ...event }): Event => ({ ...event, image_id: imageIds.get(image_url) ?? "" }));
   // After images: whether an event can be the hero depends on its image.
   const events = await withHooks(located, hookWriter, previous?.hooks ?? new Map(), window.today);
   const withPosition = events.filter((e) => e.lat !== undefined).length;
@@ -157,13 +159,13 @@ async function withPlaces(merged: MergedEvent[], geocode: Geocoder): Promise<Mer
   return withGeocodedPlaces(merged, places, venues);
 }
 
-/** Events whose image could not be copied get "", so the UI shows its placeholder. */
-async function withLocalImages(merged: MergedEvent[], copyImages: ImageCopier): Promise<Event[]> {
+/** Source URL → local image id; an event whose image could not be copied gets "", so the UI shows its placeholder. */
+async function localImageIds(merged: MergedEvent[], copyImages: ImageCopier): Promise<Map<string, string>> {
   const urls = [...new Set(merged.map((e) => e.image_url).filter(Boolean))];
   const { ids, failures } = await copyImages(urls);
   if (failures.length > urls.length * MAX_FAILED_IMAGE_RATIO) {
     throw new PipelineError([`${failures.length}/${urls.length} images could not be copied, first: ${failures[0]}`]);
   }
   if (failures.length) console.warn(`Images: ${failures.length} not copied (placeholder shown):`, failures);
-  return merged.map(({ image_url, ...event }) => ({ ...event, image_id: ids.get(image_url) ?? "" }));
+  return ids;
 }

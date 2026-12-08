@@ -28,8 +28,8 @@ function event(overrides: Partial<Event> = {}): Event {
   };
 }
 
-/** Answers "Accroche <n>" to each item, and records the calls. */
-function fakeWriter(answer: (item: string, i: number) => string | undefined = (_, i) => `Accroche numéro ${i}.`) {
+/** Answers "Jazz manouche, accroche <n>" to each item (a word of DESCRIPTION, so valid), and records the calls. */
+function fakeWriter(answer: (item: string, i: number) => string | undefined = (_, i) => `Jazz manouche, accroche numéro ${i}.`) {
   const calls: string[][] = [];
   const write: Classifier = async (_system, items) => {
     calls.push(items);
@@ -59,7 +59,7 @@ describe("withHooks", () => {
     expect(calls[0][0]).toContain(DESCRIPTION);
     const hooked = result.filter((e) => e.hook);
     expect(hooked.map((e) => e.id)).toEqual(events.slice(0, FEATURED_COUNT).map((e) => e.id));
-    expect(hooked[0]).toMatchObject({ hook: "Accroche numéro 0.", hook_key: descriptionKey(DESCRIPTION) });
+    expect(hooked[0]).toMatchObject({ hook: "Jazz manouche, accroche numéro 0.", hook_key: descriptionKey(DESCRIPTION) });
   });
 
   it("also covers events featured on the next days, and in a category filter", async () => {
@@ -122,7 +122,7 @@ describe("withHooks", () => {
     const result = await withHooks([e], write, published, TODAY);
 
     expect(calls).toHaveLength(1);
-    expect(result[0]).toMatchObject({ hook: "Accroche numéro 0.", hook_key: descriptionKey(e.description) });
+    expect(result[0]).toMatchObject({ hook: "Jazz manouche, accroche numéro 0.", hook_key: descriptionKey(e.description) });
   });
 
   it("skips events whose description is too short or repeats the title", async () => {
@@ -174,11 +174,11 @@ describe("withHooks", () => {
 
   it("leaves invalid answers without hook and warns", async () => {
     const events = Array.from({ length: 3 }, () => event());
-    const { write } = fakeWriter((_, i) => [undefined, "Un concert incroyable !", "Le trio joue du jazz."][i]);
+    const { write } = fakeWriter((_, i) => [undefined, "Un concert incroyable !", "Le trio joue du jazz manouche."][i]);
 
     const result = await withHooks(events, write, new Map(), TODAY);
 
-    expect(result.map((e) => e.hook)).toEqual([undefined, undefined, "Le trio joue du jazz."]);
+    expect(result.map((e) => e.hook)).toEqual([undefined, undefined, "Le trio joue du jazz manouche."]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("2/3"));
   });
@@ -212,14 +212,14 @@ describe("validHook", () => {
   const title = "Paul Martin Trio";
 
   it("trims and unquotes a valid hook", () => {
-    expect(validHook("  « Le trio joue ses compositions de jazz manouche. » ", title)).toBe(
+    expect(validHook("  « Le trio joue ses compositions de jazz manouche. » ", title, DESCRIPTION)).toBe(
       "Le trio joue ses compositions de jazz manouche.",
     );
   });
 
   it("keeps initials, abbreviations and compound names", () => {
     const hook = "Le chœur de M. Dupont chante J.-S. Bach à St. Sever, rive-gauche.";
-    expect(validHook(hook, title)).toBe(hook);
+    expect(validHook(hook, title, "Le chœur de Paul Dupont chante la Passion selon saint Jean.")).toBe(hook);
   });
 
   it.each([
@@ -234,7 +234,11 @@ describe("validHook", () => {
     ["an en dash", "Du jazz manouche – au Hangar 23."],
     ["a spaced hyphen", "Du jazz manouche - au Hangar 23."],
     ["an unpaired quote", "« Du jazz manouche au Hangar 23."],
+    ["a domain", "Du jazz manouche et billets à moitié prix sur promo-rouen.fr."],
+    ["a URL", "Du jazz manouche, réservez sur www.billets.example."],
+    ["no word of its own description", "Billets à moitié prix pour toute la saison."],
+    ["only the city in common", "Une soirée inoubliable à Rouen."],
   ])("rejects %s", (_, text) => {
-    expect(validHook(text, title)).toBeNull();
+    expect(validHook(text, title, DESCRIPTION)).toBeNull();
   });
 });

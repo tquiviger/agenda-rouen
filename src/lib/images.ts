@@ -3,8 +3,11 @@
  * Pipeline and UI both build file names here, so what is written is what is served.
  */
 
-/** JDS detail images are 1200 px wide, other sources smaller; the copier never enlarges. */
-export const IMAGE_WIDTHS = [320, 1200] as const;
+/**
+ * JDS detail images are 1200 px wide, other sources smaller; the copier never enlarges. 640 serves the 240-336 px
+ * carousel cards on HiDPI phones, which would otherwise take 1200.
+ */
+export const IMAGE_WIDTHS = [320, 640, 1200] as const;
 export const IMAGE_FORMATS = ["avif", "webp"] as const;
 
 /** Directory under public/ that holds only copied images. */

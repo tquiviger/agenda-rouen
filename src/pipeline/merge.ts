@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { EVENT_ID_LENGTH, type Category, type Located, type Session } from "../lib/types";
+import { webUrl } from "../lib/web-url";
 import { SOURCE_CATEGORY_OVERRIDES } from "./classify";
 import { locatedFields } from "./places";
 import type { MergedEvent, RawEvent } from "./types";
@@ -83,7 +84,7 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
     address: place.address,
     ...positionAt(place.location, [place, ...group]),
     category,
-    urls: unique([kept, ...group].map((e) => e.url).filter(Boolean)),
+    urls: unique([kept, ...group].map((e) => webUrl(e.url)).filter(Boolean)),
     image_url: withImage?.image_url ?? "",
     sources: unique([kept, ...group].map((e) => e.source)),
     ...freeField(group),

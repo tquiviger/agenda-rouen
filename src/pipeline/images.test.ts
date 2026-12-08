@@ -33,7 +33,7 @@ const dirs = (publicName = "public") => ({ publicDir: join(root, publicName), ca
 const published = (publicDir: string, path: string) => sharp(join(publicDir, path)).metadata();
 
 describe("localImageCopier", () => {
-  it("publishes each image as AVIF and WebP at both widths, never enlarged", async () => {
+  it("publishes each image as AVIF and WebP at every width, never enlarged", async () => {
     const { publicDir, cacheDir } = dirs();
     const copy = localImageCopier({ publicDir, cacheDir, fetch: fakeFetch({ [PHOTO]: await png(800, 500) }) });
 
@@ -42,9 +42,29 @@ describe("localImageCopier", () => {
     expect(failures).toEqual([]);
     const id = ids.get(PHOTO)!;
     expect(await published(publicDir, imagePath(id, 320, "avif"))).toMatchObject({ format: "heif", width: 320, height: 200 });
+    expect(await published(publicDir, imagePath(id, 640, "avif"))).toMatchObject({ format: "heif", width: 640, height: 400 });
     expect(await published(publicDir, imagePath(id, 1200, "avif"))).toMatchObject({ format: "heif", width: 800 });
+    expect(await published(publicDir, imagePath(id, 640, "webp"))).toMatchObject({ format: "webp", width: 640 });
     expect(await published(publicDir, imagePath(id, 320, "webp"))).toMatchObject({ format: "webp", width: 320 });
     expect(await published(publicDir, imagePath(id, 1200, "webp"))).toMatchObject({ format: "webp", width: 800 });
+  });
+
+  it("applies the EXIF orientation and keeps transparency", async () => {
+    const { publicDir, cacheDir } = dirs();
+    const portrait = await sharp({ create: { width: 800, height: 500, channels: 3, background: "#c0ffee" } })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    const transparent = await sharp({ create: { width: 400, height: 400, channels: 4, background: "#c0ffee80" } })
+      .png()
+      .toBuffer();
+    const LOGO = "https://img.example.com/logo.png";
+    const copy = localImageCopier({ publicDir, cacheDir, fetch: fakeFetch({ [PHOTO]: portrait, [LOGO]: transparent }) });
+
+    const { ids } = await copy([PHOTO, LOGO]);
+
+    expect(await published(publicDir, imagePath(ids.get(PHOTO)!, 320, "webp"))).toMatchObject({ width: 320, height: 512 });
+    expect(await published(publicDir, imagePath(ids.get(LOGO)!, 320, "webp"))).toMatchObject({ hasAlpha: true });
   });
 
   it("reports images it cannot fetch or decode, and still copies the others", async () => {

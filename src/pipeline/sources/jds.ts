@@ -1,7 +1,7 @@
 import * as cheerio from "cheerio";
 import { addDays, parseFrDate } from "../../lib/dates";
 import { detectFree } from "../free";
-import { fetchWithRetry } from "../http";
+import { discard, fetchWithRetry } from "../http";
 import type { DateWindow, RawEvent, Source } from "../types";
 
 const BASE_DAY_URL = "https://www.jds.fr/rouen/agenda/agenda-du-jour";
@@ -158,6 +158,7 @@ type DetailPage = JdsDetail | "gone" | "without-event";
 /** Throws on network errors, timeouts and other HTTP errors: those count toward `MAX_FAILED_DETAIL_RATIO`. */
 async function fetchDetail(url: string, fetchPage: FetchPage): Promise<DetailPage> {
   const res = await fetchPage(url);
+  if (!res.ok) await discard(res);
   if (res.status === 404 || res.status === 410) return "gone";
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return parseDetailPage(await res.text(), url) ?? "without-event";
@@ -196,6 +197,7 @@ function applyDetail(
 
 async function fetchDay(day: string, fetchPage: FetchPage): Promise<RawEvent[]> {
   const res = await fetchPage(dayUrl(day));
+  if (!res.ok) await discard(res);
   if (res.status === 404) return [];
   if (!res.ok) throw new Error(`JDS ${day}: HTTP ${res.status}`);
   return parseDayPage(await res.text(), day);

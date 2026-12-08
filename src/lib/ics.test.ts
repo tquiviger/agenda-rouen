@@ -47,6 +47,17 @@ describe("buildIcs", () => {
     expect(ics.split("\r\n").every((line) => !line.includes("\n"))).toBe(true);
   });
 
+  it("keeps lone CRs and control characters from starting new properties", () => {
+    const ics = buildIcs(
+      { ...base, title: "A\rB\x0bC", description: "Concert\rBEGIN:VALARM\rACTION:DISPLAY", urls: ["javascript:alert(1)"] },
+      NOW,
+    );
+    expect(ics).toContain("SUMMARY:A\\nBC");
+    expect(ics).toContain("DESCRIPTION:Concert\\nBEGIN:VALARM\\nACTION:DISPLAY");
+    expect(ics.replaceAll("\r\n", "")).not.toMatch(/[\r\n\x0b]/);
+    expect(ics).not.toContain("URL:");
+  });
+
   it("folds lines longer than 75 octets", () => {
     const ics = buildIcs({ ...base, description: "é".repeat(100) }, NOW);
     const lines = ics.split("\r\n");
