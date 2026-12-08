@@ -46,11 +46,6 @@ const STATIC_CATEGORY_MAPPING: Record<string, Category | null> = {
   "Spectacle musical à Rouen": "spectacles",
   "Théâtre à Rouen": "spectacles",
   "Visites à Rouen": "famille",
-  "Culture & Expos": "expositions",
-  "Dates majeures": "autre",
-  "Sports & Compétitions": "sport",
-  "Grands événements": "festival",
-  "Animations & Spectacles": "spectacles",
 };
 
 /**
