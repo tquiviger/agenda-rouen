@@ -22,6 +22,8 @@ export const metadata: Metadata = {
     locale: "fr_FR",
     type: "website",
   },
+  // Next.js infers it from opengraph-image today; explicit so a default change does not shrink previews.
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
