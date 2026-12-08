@@ -7,6 +7,5 @@ export const dynamic = "force-static";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { events, generated_at } = await loadEvents();
-  // Production even on previews: search engines index production only.
   return sitemapEntries(events, productionOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL), generated_at);
 }

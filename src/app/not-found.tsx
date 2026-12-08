@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import EventSearchLink from "@/components/EventSearchLink";
+import MissingEventNotice from "@/components/MissingEventNotice";
 import SiteHeader from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
@@ -19,7 +19,7 @@ export default function NotFound() {
       <main className="mx-auto w-full max-w-[34rem] flex-1 pt-6 pb-16">
         <h1 className="headline text-4xl sm:text-5xl">Page introuvable</h1>
         <p className="mt-6 text-ink-2">Cette page n&apos;existe pas ou n&apos;existe plus.</p>
-        <EventSearchLink />
+        <MissingEventNotice />
         <Link
           href="/"
           className="mt-6 flex h-13 items-center justify-center gap-2 rounded-full border border-line font-bold text-ink transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent"

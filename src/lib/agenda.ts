@@ -148,7 +148,7 @@ function eventSectors(e: Event, from: string, to: string): Set<Sector | undefine
   return new Set([e.sector, ...(e.sessions ?? []).map((s) => sessionPlace(e, s).sector)]);
 }
 
-/** Search text: `normalizeText`, then any run of punctuation or spaces as one space, so "saint maclou" finds "Saint-Maclou". */
+/** Punctuation counts as a space, so "saint maclou", the words of an event page path, finds "Saint-Maclou". */
 const searchText = (text: string) => normalizeText(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? "") ?? []).join(" ");

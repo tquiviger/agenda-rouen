@@ -4,7 +4,7 @@ import type { Event } from "./types";
 
 /**
  * The agenda and the calendars, dated by the build (their lists change every day), then every event page of the build,
- * undated: the build date would be wrong for a page that did not change. `origin` is production, even on previews.
+ * undated: the build date would be wrong for a page that did not change.
  */
 export function sitemapEntries(events: Event[], origin: string, generatedAt: string): MetadataRoute.Sitemap {
   return [

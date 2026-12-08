@@ -18,6 +18,7 @@ export function findEventBySlug(events: Event[], slug: string): Event | null {
 }
 
 const EVENT_PAGE_PATH = /^\/evenements\/([^/]+)\/?$/;
+// The ids `shortHash` makes in src/pipeline/merge.ts.
 const EVENT_ID = /^[0-9a-f]{16}$/;
 
 /**
