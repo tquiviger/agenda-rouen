@@ -141,7 +141,7 @@ Faits établis pendant le grill :
 - La carte montre les événements de l'onglet après filtres (mis en avant et sections). Chaque événement est placé au lieu de sa ligne dans la liste : le lieu de la séance affichée pour un événement à séances, le lieu principal sinon.
 - Une fonction pure de la construction des onglets rend les points de la carte : un point par position distincte, avec les événements qui s'y tiennent, et le nombre d'événements sans position.
 - Les points proches sont regroupés aux faibles zooms (regroupement natif de MapLibre). Toucher un point ouvre la liste de ses événements (titre, heure). Toucher un titre ouvre la fiche existante.
-- La carte s'ouvre cadrée sur les points, avec un zoom maximal de 15. Sans point, elle s'ouvre sur Rouen.
+- La carte s'ouvre cadrée sur les points dont le secteur n'est pas "Hors métropole" (sur tous s'il n'y en a pas), avec un zoom maximal de 15. Sans point, elle s'ouvre sur Rouen. Ses crédits s'affichent repliés, le bouton "i" les ouvre.
 - Sous la carte, une ligne indique "N événements sans position ne sont pas sur la carte" quand N est supérieur à zéro.
 - Technique : MapLibre GL JS, style sombre du serveur public OpenFreeMap. Le module est chargé par un import dynamique à l'ouverture de la carte, côté client seulement. Le premier affichage de la page et son LCP ne changent pas.
 - Si le style ou les tuiles ne se chargent pas, la carte affiche un message et le bouton "Liste" reste disponible.
