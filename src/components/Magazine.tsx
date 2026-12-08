@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, CalendarPlus, ChevronDown, LocateFixed, Map as MapIcon, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarPlus, ChevronDown, LocateFixed, Map as MapIcon, Star, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
@@ -32,6 +32,7 @@ import {
 } from "@/lib/agenda";
 import { WINDOW_DAYS, windowLastDay } from "@/lib/dates";
 import { downloadIcs } from "@/lib/download";
+import { filterControls } from "@/lib/filter-controls";
 import { buildCalendar } from "@/lib/ics";
 import { searchText } from "@/lib/text";
 import { CATEGORIES, CATEGORY_LABELS, SECTOR_LABELS, SECTORS, type Category, type Event, type Sector } from "@/lib/types";
@@ -197,6 +198,12 @@ export default function Magazine({ events, buildDay }: Props) {
   const visible = limitSections(content.sections, limit);
   const [hero, ...carousel] = content.featured;
   const savedTab = tab === "saved";
+  // What Mes sorties lists, filters ignored: an event un-starred there still counts until the tab is left.
+  const listedCount = useMemo(
+    () => (savedTab ? savedEvents(events, listedIds, NO_FILTERS, today, time).length : 0),
+    [savedTab, events, listedIds, today, time],
+  );
+  const controls = filterControls(tab, listedCount, filters);
 
   const tabOptions: ChipOption<Tab>[] = [
     ...TABS,
@@ -263,6 +270,14 @@ export default function Magazine({ events, buildDay }: Props) {
   const toggleFree = () => {
     setFree(!free);
     setUrlQuery(query);
+  };
+
+  const resetFilters = () => applyUrlState({ ...DEFAULT_URL_STATE, tab, day, view });
+
+  const removeFilter = (key: "category" | "free" | "sector") => {
+    if (key === "category") changeCategory(null);
+    else if (key === "sector") changeSector(null);
+    else toggleFree();
   };
 
   const toggleEvening = () => {
@@ -346,67 +361,90 @@ export default function Magazine({ events, buildDay }: Props) {
           idPrefix="period-tab"
           panelId="period-panel"
         />
-        <ChipGroup
-          variant="chips"
-          label="Catégorie"
-          options={categoryOptions}
-          value={category}
-          onChange={changeCategory}
-          leading={
-            <>
-              {tab === "today" && (
+        {!controls.rows && filtered && (
+          <div className="flex flex-wrap items-center gap-2">
+            {controls.active.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => removeFilter(f.key)}
+                aria-label={`Retirer le filtre ${f.label}`}
+                className={`${chipClass("border-ink bg-ink text-bg")} inline-flex items-center gap-1.5`}
+              >
+                {f.label}
+                <X className="size-3.5" aria-hidden />
+              </button>
+            ))}
+            <button type="button" onClick={resetFilters} className={chipClass("")}>
+              Réinitialiser les filtres
+            </button>
+          </div>
+        )}
+        {controls.rows && (
+          <ChipGroup
+            variant="chips"
+            label="Catégorie"
+            options={categoryOptions}
+            value={category}
+            onChange={changeCategory}
+            leading={
+              <>
+                {tab === "today" && (
+                  <button
+                    type="button"
+                    aria-pressed={evening}
+                    onClick={toggleEvening}
+                    className={`${chipClass(evening ? "border-accent bg-accent text-accent-ink" : "")} whitespace-nowrap`}
+                  >
+                    Ce soir
+                  </button>
+                )}
                 <button
                   type="button"
-                  aria-pressed={evening}
-                  onClick={toggleEvening}
-                  className={`${chipClass(evening ? "border-accent bg-accent text-accent-ink" : "")} whitespace-nowrap`}
+                  aria-pressed={free}
+                  onClick={toggleFree}
+                  className={chipClass(free ? "border-accent bg-accent text-accent-ink" : "")}
                 >
-                  Ce soir
+                  Gratuit
                 </button>
-              )}
-              <button
-                type="button"
-                aria-pressed={free}
-                onClick={toggleFree}
-                className={chipClass(free ? "border-accent bg-accent text-accent-ink" : "")}
-              >
-                Gratuit
-              </button>
-              <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
-            </>
-          }
-        />
-        <ChipGroup
-          variant="chips"
-          label="Secteur"
-          options={sectorOptions}
-          value={sector}
-          onChange={changeSector}
-          leading={
-            <>
-              <button
-                type="button"
-                onClick={toggleView}
-                aria-pressed={showMap}
-                className={`${chipClass(showMap ? "border-accent bg-accent text-accent-ink" : "")} inline-flex items-center gap-1.5`}
-              >
-                <MapIcon className="size-4" aria-hidden />
-                Carte
-              </button>
-              <button
-                type="button"
-                onClick={toggleNearMe}
-                aria-pressed={nearMe.status === "on"}
-                aria-busy={nearMe.status === "locating"}
-                className={`${chipClass(nearMe.status === "on" ? "border-accent bg-accent text-accent-ink" : "")} inline-flex items-center gap-1.5 whitespace-nowrap`}
-              >
-                <LocateFixed className={`size-4 ${nearMe.status === "locating" ? "animate-pulse" : ""}`} aria-hidden />
-                Près de moi
-              </button>
-              <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
-            </>
-          }
-        />
+                <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
+              </>
+            }
+          />
+        )}
+        {controls.rows && (
+          <ChipGroup
+            variant="chips"
+            label="Secteur"
+            options={sectorOptions}
+            value={sector}
+            onChange={changeSector}
+            leading={
+              <>
+                <button
+                  type="button"
+                  onClick={toggleView}
+                  aria-pressed={showMap}
+                  className={`${chipClass(showMap ? "border-accent bg-accent text-accent-ink" : "")} inline-flex items-center gap-1.5`}
+                >
+                  <MapIcon className="size-4" aria-hidden />
+                  Carte
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleNearMe}
+                  aria-pressed={nearMe.status === "on"}
+                  aria-busy={nearMe.status === "locating"}
+                  className={`${chipClass(nearMe.status === "on" ? "border-accent bg-accent text-accent-ink" : "")} inline-flex items-center gap-1.5 whitespace-nowrap`}
+                >
+                  <LocateFixed className={`size-4 ${nearMe.status === "locating" ? "animate-pulse" : ""}`} aria-hidden />
+                  Près de moi
+                </button>
+                <span aria-hidden className="my-1.5 w-px shrink-0 bg-line" />
+              </>
+            }
+          />
+        )}
         <p aria-live="polite" className="text-sm text-ink-2 empty:hidden">
           {nearMe.status === "off" && nearMe.error}
         </p>
@@ -506,7 +544,7 @@ export default function Magazine({ events, buildDay }: Props) {
             {filtered && (
               <button
                 type="button"
-                onClick={() => applyUrlState({ ...DEFAULT_URL_STATE, tab, day, view })}
+                onClick={resetFilters}
                 className="h-11 rounded-full bg-accent px-5 text-sm font-extrabold text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Réinitialiser les filtres
