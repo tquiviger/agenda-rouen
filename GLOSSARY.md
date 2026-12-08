@@ -44,6 +44,10 @@ _Avoid_ : horizon, période de scraping
 Un événement que le visiteur a marqué d'une étoile pour le retrouver dans « Mes sorties ». La liste reste dans son navigateur. Dans le code : *saved*.
 _Avoid_ : favori, kept
 
+**Calendrier de catégorie** :
+Le fichier `.ics` des événements d'une catégorie, mis à jour à chaque build, auquel le visiteur s'abonne depuis son agenda. Dans le code : *feed*.
+_Avoid_ : flux, export (réservé à l'ajout d'un événement ou de « Mes sorties »)
+
 **Accroche** :
 La phrase de 15 mots au plus, tirée de la description, que le site affiche sous le titre d'un événement mis en avant (en tête d'onglet ou dans le carrousel). Dans le code : *hook*.
 _Avoid_ : résumé, teaser, chapeau
