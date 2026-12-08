@@ -112,6 +112,7 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category, describe
     ...imageOf(withImage),
     sources: unique([kept, ...group].map((e) => e.source)),
     ...freeField(group),
+    ...priceAndBooking([kept, ...group]),
     ...(withSessions
       ? { sessions: withSessions.sessions, sessions_until: withSessions.sessions_until, continuous: withSessions.continuous }
       : {}),
@@ -181,6 +182,7 @@ function toSeries(key: string, members: Keyed[]): MergedEvent {
     ...imageOf([lead, ...byDate].find((e) => e.image_url)),
     sources: unique(byDate.flatMap((e) => e.sources)),
     ...freeField(byDate),
+    ...priceAndBooking([lead, ...byDate]),
     sessions,
     ...(sessionsUntil ? { sessions_until: sessionsUntil } : {}),
     // A source publishing one announcement per date describes separate dates, whatever their number.
@@ -243,6 +245,16 @@ function uniqueSessions(sessions: Session[], eventLocation: string): Session[] {
 /** The image of `e` with its own credit: a credit never comes with another entry's image. */
 function imageOf(e: Pick<RawEvent, "image_url" | "image_credit"> | undefined): Pick<RawEvent, "image_url" | "image_credit"> {
   return { image_url: e?.image_url ?? "", ...(e?.image_credit ? { image_credit: e.image_credit } : {}) };
+}
+
+/**
+ * The price and the booking of the first entry that gives each, like the image: entries come kept (or lead) first. A
+ * booking comes whole from one entry, so its link, phone and e-mail are always one organizer's.
+ */
+function priceAndBooking(entries: Pick<RawEvent, "price" | "booking">[]): Pick<RawEvent, "price" | "booking"> {
+  const price = entries.find((e) => e.price)?.price;
+  const booking = entries.find((e) => e.booking)?.booking;
+  return { ...(price ? { price } : {}), ...(booking ? { booking } : {}) };
 }
 
 /** What the entries that say it agree on; absent when they disagree or none says it. */

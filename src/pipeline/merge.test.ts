@@ -842,3 +842,61 @@ describe("mergeEvents image credit", () => {
     });
   });
 });
+
+describe("mergeEvents price and booking", () => {
+  const merge = (events: RawEvent[]) => mergeEvents(events, categorized(events));
+  // The JDS entry is kept: its text is the richer.
+  const jds = rawEvent({ title: "Ça pirouette", source: "jds", description: "Un concert pour les petits, avec des chansons." });
+  const oa = rawEvent({ title: "Ça pirouette !", source: "openagenda_metropole", description: "Concert" });
+
+  it("takes the kept entry's price and booking", () => {
+    const [event, ...rest] = merge([
+      { ...oa, price: "7 € / 5 €", booking: { url: "https://oa-billet.fr/" } },
+      { ...jds, price: "De 7€ à 38€", booking: { url: "https://jds-billet.fr/" } },
+    ]);
+    expect(rest).toHaveLength(0);
+    expect(event).toMatchObject({ price: "De 7€ à 38€", booking: { url: "https://jds-billet.fr/" } });
+  });
+
+  it("else the first entry of the group that gives them", () => {
+    const [event] = merge([jds, { ...oa, price: "7 € / 5 €", booking: { phone: "02 35 98 74 78" } }]);
+    expect(event).toMatchObject({ price: "7 € / 5 €", booking: { phone: "02 35 98 74 78" } });
+  });
+
+  it("takes the booking whole from one entry", () => {
+    const [event] = merge([
+      { ...jds, booking: { url: "https://jds-billet.fr/" } },
+      { ...oa, booking: { phone: "02 35 98 74 78", email: "billetterie@oonr.fr" } },
+    ]);
+    expect(event.booking).toEqual({ url: "https://jds-billet.fr/" });
+  });
+
+  it("omits them when no entry gives them", () => {
+    const [event] = merge([jds, oa]);
+    expect(event).not.toHaveProperty("price");
+    expect(event).not.toHaveProperty("booking");
+  });
+
+  describe("in a series", () => {
+    const date = (day: string, description: string, extra: Partial<RawEvent> = {}) =>
+      rawEvent({ title: "Atelier couture", source: "jds", url: `https://jds.fr/couture-${day}`, location: "Salle Delaporte", date_start: day, description, ...extra });
+    const text = "Venez apprendre à coudre avec l'association du village, machines et fils fournis";
+
+    it("takes the lead's price and booking", () => {
+      const other = date("2026-12-09", text, { price: "Gratuit", booking: { url: "https://other.fr/" } });
+      const lead = date("2026-12-16", `${text} et tissus offerts.`, { price: "5 €", booking: { url: "https://lead.fr/" } });
+      const [event, ...rest] = merge([other, lead]);
+      expect(rest).toHaveLength(0);
+      expect(event).toMatchObject({ price: "5 €", booking: { url: "https://lead.fr/" } });
+    });
+
+    it("else the first date that gives them", () => {
+      const lead = date("2026-12-09", `${text} et tissus offerts.`);
+      const later = date("2026-12-23", text, { price: "3 €", booking: { url: "https://later.fr/" } });
+      const second = date("2026-12-16", text, { price: "2 €", booking: { email: "atelier@village.fr" } });
+      const [event, ...rest] = merge([lead, later, second]);
+      expect(rest).toHaveLength(0);
+      expect(event).toMatchObject({ price: "2 €", booking: { email: "atelier@village.fr" } });
+    });
+  });
+});
