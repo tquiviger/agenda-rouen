@@ -15,6 +15,7 @@ import {
   dayStrip,
   eventAt,
   formatDayLong,
+  inStrip,
   formatShortDate,
   limitSections,
   mapPoints,
@@ -74,10 +75,11 @@ interface Props {
 export default function Magazine({ events, buildDay }: Props) {
   const { today, time } = useNow(buildDay);
   const windowEnd = windowLastDay({ today: buildDay, days: WINDOW_DAYS });
+  const bounds = useMemo(() => ({ today, windowEnd }), [today, windowEnd]);
   const [tab, setTab] = useState<Tab>("today");
-  // The day picked in the "À venir" strip; `day` drops it once out of the strip (past midnight, or read before the clock).
   const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const day = tab === "upcoming" && pickedDay && pickedDay > today && pickedDay <= windowEnd ? pickedDay : null;
+  // A day picked tomorrow becomes today at midnight and leaves the strip: the weeks are shown again.
+  const day = tab === "upcoming" && pickedDay && inStrip(pickedDay, bounds) ? pickedDay : null;
   const [category, setCategory] = useState<Category | null>(null);
   const [free, setFree] = useState(false);
   const [sector, setSector] = useState<Sector | null>(null);
@@ -115,9 +117,12 @@ export default function Magazine({ events, buildDay }: Props) {
   const showUrl = useEffectEvent(() => {
     // Back/Forward changes the filters: the detail opened over the previous ones is closed.
     setOpen(false);
-    applyUrlState(parseUrlState(window.location.search, { today, windowEnd }));
+    applyUrlState(parseUrlState(window.location.search, bounds));
   });
+  // Until `useNow` reads the clock (`time` empty), `today` is the build day: a `jour` link would be judged against it.
+  const clockRead = time !== "";
   useEffect(() => {
+    if (!clockRead) return;
     const restore = () => {
       showUrl();
       setUrlRestored(true);
@@ -125,7 +130,7 @@ export default function Magazine({ events, buildDay }: Props) {
     restore();
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, []);
+  }, [clockRead]);
 
   useEffect(() => {
     if (query.trim() === urlQuery.trim()) return;
@@ -136,12 +141,12 @@ export default function Magazine({ events, buildDay }: Props) {
   useEffect(() => {
     if (!urlRestored) return;
     const { pathname, search, hash } = window.location;
-    const update = historyUpdate(search, { tab, day, category, free, sector, query: urlQuery, view }, { today, windowEnd });
+    const update = historyUpdate(search, { tab, day, category, free, sector, query: urlQuery, view }, bounds);
     if (!update) return;
     const url = `${pathname}${update.search}${hash}`;
     if (update.mode === "push") window.history.pushState(null, "", url);
     else window.history.replaceState(null, "", url);
-  }, [urlRestored, tab, day, category, free, sector, urlQuery, view, today, windowEnd]);
+  }, [urlRestored, tab, day, category, free, sector, urlQuery, view, bounds]);
 
   const saved = useSaved(events, today);
   const savedIds = useMemo(() => new Set(Object.keys(saved)), [saved]);
@@ -155,11 +160,11 @@ export default function Magazine({ events, buildDay }: Props) {
   const filters = useMemo(() => ({ category, query: deferredQuery, free, sector }), [category, deferredQuery, free, sector]);
   const { nearMe, toggle: toggleNearMe } = useNearMe();
   const origin = nearMe.status === "on" ? nearMe.origin : undefined;
-  const tabView = useMemo(() => ({ savedIds: listedIds, day }), [listedIds, day]);
+  const contentOptions = useMemo(() => ({ savedIds: listedIds, day }), [listedIds, day]);
   const content = useMemo(() => {
-    const built = buildTab(events, tab, filters, today, time, tabView);
+    const built = buildTab(events, tab, filters, today, time, contentOptions);
     return origin ? sortByDistance(built, tab, origin) : built;
-  }, [events, tab, filters, today, time, tabView, origin]);
+  }, [events, tab, filters, today, time, contentOptions, origin]);
   const showMap = view === "map";
   const mapData = useMemo(() => (showMap ? mapPoints(content, tab, today) : null), [showMap, content, tab, today]);
   const upcoming = useMemo(() => upcomingSummary(events, filters, today, time), [events, filters, today, time]);
@@ -169,12 +174,12 @@ export default function Magazine({ events, buildDay }: Props) {
   );
   // Chips only offer categories that have something in the current tab (search and free filter included).
   const presentCategories = useMemo(() => {
-    const all = buildTab(events, tab, { ...filters, category: null }, today, time, tabView);
+    const all = buildTab(events, tab, { ...filters, category: null }, today, time, contentOptions);
     return new Set([...all.featured, ...all.sections.flatMap((s) => s.events)].map((e) => e.category));
-  }, [events, tab, filters, today, time, tabView]);
+  }, [events, tab, filters, today, time, contentOptions]);
   const presentSectors = useMemo(
-    () => new Set(tabSectors(events, tab, { category, query: deferredQuery, free, sector: null }, today, time, tabView)),
-    [events, tab, category, deferredQuery, free, today, time, tabView],
+    () => new Set(tabSectors(events, tab, { category, query: deferredQuery, free, sector: null }, today, time, contentOptions)),
+    [events, tab, category, deferredQuery, free, today, time, contentOptions],
   );
 
   const filterKey = `${tab}|${day}|${JSON.stringify(filters)}|${today}`;
