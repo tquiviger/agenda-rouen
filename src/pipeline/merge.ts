@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { EVENT_ID_LENGTH, type Category, type Located, type Session } from "../lib/types";
+import { EVENT_ID_LENGTH, type Booking, type Category, type Located, type Session } from "../lib/types";
 import { searchText } from "../lib/text";
 import { webUrl } from "../lib/web-url";
 import { SOURCE_CATEGORY_OVERRIDES } from "./classify";
@@ -248,13 +248,17 @@ function imageOf(e: Pick<RawEvent, "image_url" | "image_credit"> | undefined): P
 }
 
 /**
- * The price and the booking of the first entry that gives each, like the image: entries come kept (or lead) first. A
- * booking comes whole from one entry, so its link, phone and e-mail are always one organizer's.
+ * The price, and each part of the booking, from the first entry that gives it, like the image: entries come kept (or
+ * lead) first. Parts apart, so a kept entry with only a phone still gets another source's booking link.
  */
 function priceAndBooking(entries: Pick<RawEvent, "price" | "booking">[]): Pick<RawEvent, "price" | "booking"> {
   const price = entries.find((e) => e.price)?.price;
-  const booking = entries.find((e) => e.booking)?.booking;
-  return { ...(price ? { price } : {}), ...(booking ? { booking } : {}) };
+  const booking: Booking = {};
+  for (const key of ["url", "phone", "email"] as const) {
+    const value = entries.find((e) => e.booking?.[key])?.booking?.[key];
+    if (value) booking[key] = value;
+  }
+  return { ...(price ? { price } : {}), ...(Object.keys(booking).length ? { booking } : {}) };
 }
 
 /** What the entries that say it agree on; absent when they disagree or none says it. */

@@ -863,12 +863,12 @@ describe("mergeEvents price and booking", () => {
     expect(event).toMatchObject({ price: "7 € / 5 €", booking: { phone: "02 35 98 74 78" } });
   });
 
-  it("takes the booking whole from one entry", () => {
+  it("takes each part of the booking from the first entry that gives it", () => {
     const [event] = merge([
-      { ...jds, booking: { url: "https://jds-billet.fr/" } },
-      { ...oa, booking: { phone: "02 35 98 74 78", email: "billetterie@oonr.fr" } },
+      { ...jds, booking: { phone: "02 35 98 74 78" } },
+      { ...oa, booking: { url: "https://oa-billet.fr/", phone: "02 35 00 00 01", email: "billetterie@oonr.fr" } },
     ]);
-    expect(event.booking).toEqual({ url: "https://jds-billet.fr/" });
+    expect(event.booking).toEqual({ url: "https://oa-billet.fr/", phone: "02 35 98 74 78", email: "billetterie@oonr.fr" });
   });
 
   it("omits them when no entry gives them", () => {
@@ -896,7 +896,7 @@ describe("mergeEvents price and booking", () => {
       const second = date("2026-12-16", text, { price: "2 €", booking: { email: "atelier@village.fr" } });
       const [event, ...rest] = merge([lead, later, second]);
       expect(rest).toHaveLength(0);
-      expect(event).toMatchObject({ price: "2 €", booking: { email: "atelier@village.fr" } });
+      expect(event).toMatchObject({ price: "2 €", booking: { email: "atelier@village.fr", url: "https://later.fr/" } });
     });
   });
 });

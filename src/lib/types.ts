@@ -93,7 +93,7 @@ export interface Event extends Located {
   free?: boolean;
   /** The source's price text, cleaned by `priceText`; absent when it gives none. */
   price?: string;
-  /** Comes whole from one source entry: see `priceAndBooking` in src/pipeline/merge.ts. */
+  /** Each part from the first source entry that gives it: see `priceAndBooking` in src/pipeline/merge.ts. */
   booking?: Booking;
   /** Editorial line written at build for events that may be featured (src/pipeline/hooks.ts); absent otherwise. */
   hook?: string;
