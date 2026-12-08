@@ -35,7 +35,7 @@ import { searchText } from "@/lib/text";
 import { CATEGORIES, CATEGORY_LABELS, SECTOR_LABELS, SECTORS, type Category, type Event, type Sector } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { useNearMe } from "@/lib/use-near-me";
-import { DEFAULT_URL_STATE, historyUpdate, parseUrlState, shownTabAndDay, type UrlState, type View } from "@/lib/url-state";
+import { dayRollover, DEFAULT_URL_STATE, historyUpdate, parseUrlState, type UrlState, type View } from "@/lib/url-state";
 import { currentSavedIds, toggleSavedEvent, useSaved } from "@/lib/use-saved";
 
 const MAP_BOX = "mt-5 h-[calc(100dvh-16rem)] min-h-80 rounded-3xl border border-line bg-surface";
@@ -75,10 +75,16 @@ export default function Magazine({ events, buildDay }: Props) {
   const { today, time } = useNow(buildDay);
   const windowEnd = windowLastDay({ today: buildDay, days: WINDOW_DAYS });
   const bounds = useMemo(() => ({ today, windowEnd }), [today, windowEnd]);
-  const [chosenTab, setTab] = useState<Tab>("today");
-  const [pickedDay, setPickedDay] = useState<string | null>(null);
-  // Past midnight a picked day may leave the strip: the page shows what its URL opens, which is replaced, not pushed.
-  const { tab, day } = shownTabAndDay(chosenTab, pickedDay, bounds);
+  const [tab, setTab] = useState<Tab>("today");
+  // The day picked in the "À venir" strip, null for the weeks.
+  const [day, setPickedDay] = useState<string | null>(null);
+  // Past midnight the picked day may leave the strip: what its link opens is kept in state (set during render, so no
+  // frame shows the stale day), and the URL follows with a replace.
+  const rolled = dayRollover(tab, day, bounds);
+  if (rolled) {
+    setTab(rolled.tab);
+    setPickedDay(rolled.day);
+  }
   const [category, setCategory] = useState<Category | null>(null);
   const [free, setFree] = useState(false);
   const [sector, setSector] = useState<Sector | null>(null);

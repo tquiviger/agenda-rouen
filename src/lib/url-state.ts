@@ -40,11 +40,12 @@ function dayLink(jour: string, bounds?: StripBounds): { tab: Tab; day: string | 
 }
 
 /**
- * What the page shows for its tab and the day picked in "À venir": the picked day is read as its `jour` link, so past
- * midnight the page shows what reloading its URL would (tomorrow became today: Aujourd'hui).
+ * The tab and day to keep once a new day leaves the picked day out of the strip: what its `jour` link opens (tomorrow
+ * became today: Aujourd'hui; a past day: the weeks). Null when nothing changes, as on every later day.
  */
-export function shownTabAndDay(tab: Tab, pickedDay: string | null, bounds: StripBounds): { tab: Tab; day: string | null } {
-  return tab === "upcoming" && pickedDay ? dayLink(pickedDay, bounds) : { tab, day: null };
+export function dayRollover(tab: Tab, day: string | null, bounds: StripBounds): { tab: Tab; day: null } | null {
+  if (tab !== "upcoming" || !day || inStrip(day, bounds)) return null;
+  return { tab: dayLink(day, bounds).tab, day: null };
 }
 
 /** Unknown or invalid params fall back to the default. Without `bounds`, no day can be opened. */
