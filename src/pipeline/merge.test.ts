@@ -10,13 +10,13 @@ const categorized = (events: RawEvent[], category: Category | null = "musique") 
 describe("mergeEvents", () => {
   it("dedups by normalized title and start date, merging urls and sources", () => {
     const a = rawEvent({ title: "Soirée  Jazz", source: "jds", url: "https://jds.fr/a", description: "court" });
-    const b = rawEvent({ title: "soirée jazz ", source: "openagenda_rouen", url: "https://oa.fr/b", description: "plus long" });
+    const b = rawEvent({ title: "soirée jazz ", source: "openagenda_metropole", url: "https://oa.fr/b", description: "plus long" });
     const [event, ...rest] = mergeEvents([a, b], categorized([a, b]));
 
     expect(rest).toHaveLength(0);
     expect(event.description).toBe("plus long");
     expect(event.urls).toEqual(["https://oa.fr/b", "https://jds.fr/a"]);
-    expect(event.sources).toEqual(["openagenda_rouen", "jds"]);
+    expect(event.sources).toEqual(["openagenda_metropole", "jds"]);
   });
 
   it("gives ids in the format event page paths end with", () => {
@@ -39,11 +39,11 @@ describe("mergeEvents", () => {
 
   it("merges multi-day events on title and end date, keeping the earliest start and an image", () => {
     const jds = rawEvent({ title: "Marché de Noël de Rouen 2026", source: "jds", date_start: "2026-12-09", date_end: "2026-12-27", description: "longue description" });
-    const oa = rawEvent({ title: "Marche de noël de Rouen !", source: "openagenda_rouen", date_start: "2026-11-25", date_end: "2026-12-27", image_url: "https://img/x.jpg" });
+    const oa = rawEvent({ title: "Marche de noël de Rouen !", source: "openagenda_metropole", date_start: "2026-11-25", date_end: "2026-12-27", image_url: "https://img/x.jpg" });
     const [event, ...rest] = mergeEvents([jds, oa], categorized([jds, oa]));
     expect(rest).toHaveLength(0);
     expect(event).toMatchObject({ date_start: "2026-11-25", image_url: "https://img/x.jpg" });
-    expect(event.sources).toEqual(["jds", "openagenda_rouen"]);
+    expect(event.sources).toEqual(["jds", "openagenda_metropole"]);
   });
 
   it("gives multi-day events the same id whatever their placeholder start", () => {
@@ -60,16 +60,16 @@ describe("mergeEvents", () => {
 
   it("matches a city-only venue with a venue whose address is in that city", () => {
     const jds = rawEvent({ title: "Marché de Noël de Rouen 2026", source: "jds", location: "Rouen", date_start: "2026-12-06", date_end: "2026-12-27" });
-    const oa = rawEvent({ title: "Marché de Noël de Rouen", source: "openagenda_rouen", location: "Parvis de la cathédrale", address: "Place de la Cathédrale, 76000 Rouen", date_start: "2026-11-25", date_end: "2026-12-27" });
+    const oa = rawEvent({ title: "Marché de Noël de Rouen", source: "openagenda_metropole", location: "Parvis de la cathédrale", address: "Place de la Cathédrale, 76000 Rouen", date_start: "2026-11-25", date_end: "2026-12-27" });
     expect(mergeEvents([jds, oa], categorized([jds, oa]))).toHaveLength(1);
   });
 
   it("merges a single-day entry with a multi-day one sharing its end or start", () => {
     const lastDay = rawEvent({ title: "Expo", source: "jds", date_start: "2026-12-27", date_end: "2026-12-27" });
-    const range = rawEvent({ title: "Expo", source: "openagenda_rouen", date_start: "2026-11-25", date_end: "2026-12-27" });
+    const range = rawEvent({ title: "Expo", source: "openagenda_metropole", date_start: "2026-11-25", date_end: "2026-12-27" });
     expect(mergeEvents([lastDay, range], categorized([lastDay, range]))).toHaveLength(1);
 
-    const overnight = rawEvent({ title: "Nuit électro", source: "openagenda_rouen", date_start: "2026-12-12", date_end: "2026-12-13" });
+    const overnight = rawEvent({ title: "Nuit électro", source: "openagenda_metropole", date_start: "2026-12-12", date_end: "2026-12-13" });
     const card = rawEvent({ title: "Nuit électro", source: "jds", date_start: "2026-12-12" });
     expect(mergeEvents([overnight, card], categorized([overnight, card]))).toHaveLength(1);
   });
@@ -92,7 +92,7 @@ describe("mergeEvents", () => {
 
   describe("free", () => {
     const merged = (...free: (boolean | undefined)[]) => {
-      const entries = free.map((f, i) => rawEvent({ source: i ? "jds" : "openagenda_rouen", ...(f === undefined ? {} : { free: f }) }));
+      const entries = free.map((f, i) => rawEvent({ source: i ? "jds" : "openagenda_metropole", ...(f === undefined ? {} : { free: f }) }));
       const events = mergeEvents(entries, categorized(entries));
       expect(events).toHaveLength(1);
       return events[0];
@@ -495,7 +495,7 @@ describe("mergeEvents", () => {
     });
 
     it("takes position and sector each from the entry that knows it", () => {
-      const sectorOnly = rawEvent({ title: "Soirée jazz", source: "openagenda_rouen", location: "Le 106", sector: "rive-gauche" });
+      const sectorOnly = rawEvent({ title: "Soirée jazz", source: "openagenda_metropole", location: "Le 106", sector: "rive-gauche" });
       const positionOnly = rawEvent({ title: "Soirée jazz", source: "openagenda_metropole", location: "Le 106", lat: 49.43338, lng: 1.07869 });
       const [event] = mergeEvents([sectorOnly, positionOnly], categorized([sectorOnly, positionOnly]));
       expect(event).toMatchObject({ lat: 49.43338, lng: 1.07869, sector: "rive-gauche" });
@@ -551,12 +551,12 @@ describe("mergeEvents", () => {
 
   it("keeps a group when only some of its entries have a dropped category", () => {
     const dropped = rawEvent({ title: "Marché de Noël", source: "jds", description: "description bien plus longue" });
-    const kept = rawEvent({ title: "Marché de Noël", source: "openagenda_rouen", description: "court" });
+    const kept = rawEvent({ title: "Marché de Noël", source: "openagenda_metropole", description: "court" });
     const categories = new Map<RawEvent, Category | null>([[dropped, null], [kept, "festival"]]);
     const [event, ...rest] = mergeEvents([dropped, kept], categories);
     expect(rest).toHaveLength(0);
     expect(event).toMatchObject({ category: "festival", description: "court" });
-    expect(event.sources).toEqual(["openagenda_rouen", "jds"]);
+    expect(event.sources).toEqual(["openagenda_metropole", "jds"]);
   });
 
   it("gives a JDS event the same id on its last day as before", () => {
@@ -727,7 +727,7 @@ describe("mergeEvents", () => {
     });
 
     it("move a title and all its same-titled twins to the subtitled entry", () => {
-      const twin = { ...short, source: "openagenda_rouen", url: "https://oa.fr/twin" };
+      const twin = { ...short, source: "openagenda_metropole", url: "https://oa.fr/twin" };
       expect(merge([short, twin, long])).toHaveLength(1);
     });
 

@@ -30,7 +30,7 @@ describe("categorize", () => {
     const a = rawEvent({ raw_category: "Opéra à Rouen" });
     const b = rawEvent({ raw_category: "Opéra à Rouen", title: "Autre" });
     const c = rawEvent({ title: "Soirée Jazz" });
-    const d = rawEvent({ title: "Soirée Jazz", source: "openagenda_rouen" });
+    const d = rawEvent({ title: "Soirée Jazz", source: "openagenda_metropole" });
 
     const result = await categorize([a, b, c, d], classifier);
 

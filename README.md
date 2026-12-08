@@ -51,9 +51,10 @@ Chaque catégorie, sauf "autre", a un calendrier auquel s'abonner : `/calendrier
 | Source | Méthode |
 |--------|---------|
 | OpenAgenda Métropole (UID 11362982) | API JSON v2, sans clé |
-| OpenAgenda Ville de Rouen (UID 11174431) | API JSON v2, sans clé |
 | OpenAgenda Bibliothèques (UID 8049538) | API JSON v2, sans clé |
 | jds.fr | HTML, une page par jour sur 30 jours |
+
+L'agenda OpenAgenda Ville de Rouen (UID 11174431) n'est plus scrapé : l'agenda Métropole l'agrège entièrement.
 
 Sources abandonnées : rouenonest.fr (les calendriers Google n'ont plus d'événements à venir depuis l'été 2026), shotgun.live (protection anti-bot).
 
