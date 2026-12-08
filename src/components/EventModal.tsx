@@ -1,11 +1,12 @@
 "use client";
 
-import { CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, Star, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, Star, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import EventImage from "@/components/EventImage";
 import { starClass } from "@/components/SaveButton";
 import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
 import { downloadIcs, slugify } from "@/lib/download";
+import { googleCalendarUrl } from "@/lib/google-calendar";
 import { buildIcs } from "@/lib/ics";
 import { CATEGORY_LABELS, type Event } from "@/lib/types";
 
@@ -13,6 +14,8 @@ interface Props {
   event: Event | null;
   open: boolean;
   today: string;
+  /** Paris "HH:MM" from `useNow`, "" before hydration. */
+  time: string;
   onClose: () => void;
   saved: boolean;
   onToggleSave: (event: Event) => void;
@@ -30,7 +33,7 @@ const hostname = (url: string) => {
  * Native <dialog>: focus trap, Escape and inert background come from the browser.
  * `event` stays set while closing so the exit transition still has content.
  */
-export default function EventModal({ event, open, today, onClose, saved, onToggleSave }: Props) {
+export default function EventModal({ event, open, today, time, onClose, saved, onToggleSave }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -49,13 +52,13 @@ export default function EventModal({ event, open, today, onClose, saved, onToggl
       className="event-dialog overflow-y-auto overscroll-contain bg-surface p-0 text-ink shadow-2xl backdrop:bg-transparent"
     >
       {event && (
-        <EventDetails key={event.id} event={event} today={today} onClose={onClose} saved={saved} onToggleSave={onToggleSave} />
+        <EventDetails key={event.id} event={event} today={today} time={time} onClose={onClose} saved={saved} onToggleSave={onToggleSave} />
       )}
     </dialog>
   );
 }
 
-function EventDetails({ event, today, onClose, saved, onToggleSave }: Omit<Props, "event" | "open"> & { event: Event }) {
+function EventDetails({ event, today, time, onClose, saved, onToggleSave }: Omit<Props, "event" | "open"> & { event: Event }) {
   const [shareState, setShareState] = useState<"idle" | "copied" | "failed">("idle");
   const mainUrl = event.urls[0];
   const status = formatTodayStatus(event, today);
@@ -159,12 +162,6 @@ function EventDetails({ event, today, onClose, saved, onToggleSave }: Omit<Props
             >
               Garder
             </ActionButton>
-            <ActionButton
-              onClick={() => downloadIcs(buildIcs(event), slugify(event.title))}
-              icon={<CalendarPlus className="size-5" aria-hidden />}
-            >
-              Agenda
-            </ActionButton>
             {mapsUrl ? (
               <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className={ACTION_CLASS}>
                 <Navigation className="size-5" aria-hidden />
@@ -179,6 +176,20 @@ function EventDetails({ event, today, onClose, saved, onToggleSave }: Omit<Props
                 {{ idle: "Partager", copied: "Lien copié", failed: "Copie impossible" }[shareState]}
               </ActionButton>
             )}
+          </div>
+          <div className="flex gap-2 *:flex-1">
+            <a href={googleCalendarUrl(event, { today, time })} target="_blank" rel="noopener noreferrer" className={CALENDAR_CLASS}>
+              <CalendarPlus className="size-5 shrink-0" aria-hidden />
+              Google Agenda
+            </a>
+            <button
+              type="button"
+              onClick={() => downloadIcs(buildIcs(event), slugify(event.title))}
+              className={CALENDAR_CLASS}
+            >
+              <CalendarDays className="size-5 shrink-0" aria-hidden />
+              Autre agenda (.ics)
+            </button>
           </div>
           {event.urls.length > 1 && (
             <p className="text-center text-xs text-ink-3">
@@ -201,6 +212,9 @@ function EventDetails({ event, today, onClose, saved, onToggleSave }: Omit<Props
 
 const ACTION_CLASS =
   "flex flex-col items-center justify-center gap-1 rounded-2xl bg-surface-2 py-3 text-xs font-medium text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
+
+const CALENDAR_CLASS =
+  "flex items-center justify-center gap-2 rounded-2xl bg-surface-2 px-2 py-3 text-xs font-medium text-ink-2 transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
 
 interface ActionProps {
   onClick: () => void;
