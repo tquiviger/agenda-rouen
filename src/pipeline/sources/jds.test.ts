@@ -197,6 +197,12 @@ describe("parseDetailPage", () => {
     expect(parseDetailPage(expoDetail)).not.toHaveProperty("image_credit");
   });
 
+  it("gives no credit when the page gives no image to replace the list one", () => {
+    const withoutLdImage = cineclubDetail.replace(/"image":\{[^}]*\}/, '"image":null');
+    expect(parseDetailPage(withoutLdImage)).not.toHaveProperty("image_url");
+    expect(parseDetailPage(withoutLdImage)).not.toHaveProperty("image_credit");
+  });
+
   it("fails on a page without a readable Event block", () => {
     const withoutEvent = expoDetail.replaceAll('"@type":"Event"', '"@type":"Thing"');
     expect(parseDetailPage(withoutEvent)).toBeNull();

@@ -320,9 +320,10 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
 
   const image = typeof ld.image === "string" ? ld.image : ld.image?.url;
   if (image) detail.image_url = image;
-  // The JSON-LD image is another crop of the visual this credit sits under.
+  // The JSON-LD image is another file of the visual the credit sits under, not always the same media id
+  // (1149800 for 1149801). Without it the card keeps its list image, which the credit may not be about.
   const credit = imageCredit($(".image.detail .copyright").first().text());
-  if (credit) detail.image_credit = credit;
+  if (image && credit) detail.image_credit = credit;
   // Another event's status must not drop or move the card.
   const status = own && parseEventStatus(own.eventStatus);
   if (status) detail.status = status;

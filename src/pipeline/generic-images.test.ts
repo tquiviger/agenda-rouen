@@ -25,6 +25,11 @@ describe("withoutGenericImages", () => {
     expect(raw[3]).toBe(scraped[3]);
   });
 
+  it("blanks the credit with the generic image", () => {
+    const scraped = ["Golf", "Poney", "Tennis"].map((t) => ({ ...jds(t, STOCK), image_credit: "Banque d'images" }));
+    expect(withoutGenericImages(scraped).raw.some((e) => "image_credit" in e)).toBe(false);
+  });
+
   it("counts the list and detail sizes of one JDS media as one image", () => {
     const { raw, images: dropped } = withoutGenericImages([
       jds("Dispositif de franchissement à poney", STOCK),
