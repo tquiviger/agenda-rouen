@@ -102,9 +102,11 @@ export function localImageCopier({ publicDir, cacheDir, fetch = fetchOnce }: Ima
     const tmp = join(cacheDir, `${id}.${randomUUID()}.tmp`);
     await mkdir(tmp, { recursive: true });
     try {
+      // Decoded and rotated once, not once per variant.
+      const { data, info } = await sharp(source).rotate().raw().toBuffer({ resolveWithObject: true });
+      const raw = { width: info.width, height: info.height, channels: info.channels };
       for (const [width, format] of VARIANTS) {
-        const out = await sharp(source)
-          .rotate()
+        const out = await sharp(data, { raw })
           .resize({ width, withoutEnlargement: true })
           .toFormat(format, ENCODERS[format])
           .toBuffer();
