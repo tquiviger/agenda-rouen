@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Located } from "../lib/types";
-import { fetchWithRetry } from "./http";
+import { discard, fetchWithRetry } from "./http";
 import { locatedFields, normalizeName, postalDigits, ROUEN, roundCoordinate, sectorOf } from "./places";
 import type { MergedEvent } from "./types";
 
@@ -293,6 +293,7 @@ export function geoplateformeGeocoder({
     const url = new URL(endpoint);
     for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
     const res = await fetch(url.toString());
+    if (!res.ok) await discard(res);
     if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new Refused(`HTTP ${res.status}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as { features?: unknown[] };

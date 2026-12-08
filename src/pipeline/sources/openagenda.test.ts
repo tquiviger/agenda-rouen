@@ -225,7 +225,7 @@ describe("parseOpenAgendaEvent edge cases", () => {
     expect(event?.image_url).toBe("");
   });
 
-  it("falls back to registration then links, skipping mailto", () => {
+  it("falls back to registration then links, skipping anything but http(s)", () => {
     const noCanonical = { ...base, canonicalUrl: undefined };
     expect(
       parseOpenAgendaEvent(
@@ -233,10 +233,11 @@ describe("parseOpenAgendaEvent edge cases", () => {
         "x",
         WINDOW,
       )?.url,
-    ).toBe("https://billet.fr");
+    ).toBe("https://billet.fr/");
     expect(
       parseOpenAgendaEvent({ ...noCanonical, links: [{ link: "mailto:a@b.fr" }, { link: "https://site.fr" }] }, "x", WINDOW)?.url,
-    ).toBe("https://site.fr");
+    ).toBe("https://site.fr/");
+    expect(parseOpenAgendaEvent({ ...base, canonicalUrl: "javascript:alert(1)" }, "x", WINDOW)?.url).toBe("");
   });
 
   it("rejects events without title or start date", () => {
