@@ -53,6 +53,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Same for the RSS feed, read by feed readers.
+  if (url.pathname === "/rss.xml") {
+    return;
+  }
+
   // Next.js static assets (_next/static) → cache-first
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(request));

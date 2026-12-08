@@ -23,6 +23,11 @@ const nextConfig: NextConfig = {
         source: "/calendriers/:file",
         headers: [{ key: "Cache-Control", value: "public, max-age=3600" }],
       },
+      // The week's events feed, replaced by each daily build, like the calendars.
+      {
+        source: "/rss.xml",
+        headers: [{ key: "Cache-Control", value: "public, max-age=3600" }],
+      },
       // Security headers on all routes
       {
         source: "/(.*)",
