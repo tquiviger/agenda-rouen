@@ -13,7 +13,7 @@ import {
 } from "maplibre-gl";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { mapPointKey, type MapPoint, type Position } from "@/lib/agenda";
-import { framedPositions, ROUEN } from "@/lib/map-frame";
+import { framedPositions, ROUEN_CENTER } from "@/lib/map-frame";
 import type { Event } from "@/lib/types";
 
 // Loaded by MapLibre from its own URL at runtime: the bundler only sees it through this reference.
@@ -71,7 +71,8 @@ function toGeoJson(points: MapPoint[]) {
 
 /**
  * MapLibre opens compact credits the first time they fill in (the style's sources loaded), over the bottom of a
- * phone-sized map: folded once instead, as after a drag. Its "i" button opens them. Returns the cleanup.
+ * phone-sized map: folded once instead, as its "i" button folds them. Relies on MapLibre 6's class and `<details>`
+ * state: check it on a MapLibre upgrade.
  */
 function foldCreditsOnce(map: MapLibreMap): () => void {
   const credits = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
@@ -86,11 +87,10 @@ function foldCreditsOnce(map: MapLibreMap): () => void {
   return () => observer.disconnect();
 }
 
-/** Fits the view to `framedPositions`, Rouen itself when there is nothing to frame. */
 function frame(map: MapLibreMap, points: MapPoint[], animate: boolean, user?: Position) {
   const framed = framedPositions(points, user);
   if (!framed.length) {
-    map.jumpTo({ center: ROUEN, zoom: 12 });
+    map.jumpTo({ center: ROUEN_CENTER, zoom: 12 });
     return;
   }
   const bounds = new LngLatBounds();
@@ -199,7 +199,7 @@ export default function EventMap({ className, points, onOpen, origin }: Props) {
     const map = new MapLibreMap({
       container: container.current,
       style: STYLE_URL,
-      center: ROUEN,
+      center: ROUEN_CENTER,
       zoom: 12,
       attributionControl: { compact: true },
       locale: LOCALE,

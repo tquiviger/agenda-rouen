@@ -37,12 +37,12 @@ function point(position: Position, ...sectors: (Sector | undefined)[]): MapPoint
 }
 
 describe("framedPositions", () => {
-  it("frames the points of the Métropole, not those outside it", () => {
+  it("frames the points not in Hors métropole", () => {
     const points = [point(KALIF, "rive-droite"), point(YVETOT, "hors-metropole"), point(ELBEUF, "metropole")];
     expect(framedPositions(points)).toEqual([KALIF, ELBEUF]);
   });
 
-  it("frames every point when none is in the Métropole, as with the Hors métropole sector chosen", () => {
+  it("frames every point when all are in Hors métropole, as with that sector chosen", () => {
     const points = [point(YVETOT, "hors-metropole"), point(LE_HAVRE, "hors-metropole")];
     expect(framedPositions(points)).toEqual([YVETOT, LE_HAVRE]);
   });
@@ -61,7 +61,7 @@ describe("framedPositions", () => {
     expect(framedPositions([atYvetot, point(ELBEUF, "metropole")])).toEqual([ELBEUF]);
   });
 
-  it("frames a point unless all its events are outside the Métropole, an unknown sector counting as inside", () => {
+  it("frames a point unless all its events are in Hors métropole, an unknown sector not counting as such", () => {
     const points = [point(YVETOT, "hors-metropole", "metropole"), point(KALIF, undefined), point(LE_HAVRE, "hors-metropole")];
     expect(framedPositions(points)).toEqual([YVETOT, KALIF]);
   });
