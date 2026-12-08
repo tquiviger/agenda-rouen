@@ -1,6 +1,7 @@
 import { isContinuousBySessions } from "../../lib/continuity";
 import { addDays, isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
 import type { Located, Session } from "../../lib/types";
+import { webUrl } from "../../lib/web-url";
 import { detectFree } from "../free";
 import { fetchJson } from "../http";
 import { locatedFields, roundCoordinate, sectorOf } from "../places";
@@ -187,10 +188,8 @@ export function fullAddress(street: string, postalCode: string, city: string): s
 }
 
 function eventUrl(raw: OaEvent): string {
-  if (raw.canonicalUrl) return raw.canonicalUrl;
-  const isWeb = (v: string | undefined): v is string => !!v && !v.startsWith("mailto:");
-  const reg = raw.registration?.find((r) => r.type === "link" && isWeb(r.value));
-  return reg?.value ?? raw.links?.map((l) => l.link).find(isWeb) ?? "";
+  const candidates = [raw.canonicalUrl, ...(raw.registration ?? []).filter((r) => r.type === "link").map((r) => r.value)];
+  return [...candidates, ...(raw.links ?? []).map((l) => l.link)].map((v) => webUrl(v ?? "")).find(Boolean) ?? "";
 }
 
 function fr(value: Multilingual): string {
