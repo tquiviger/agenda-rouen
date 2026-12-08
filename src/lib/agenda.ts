@@ -148,6 +148,9 @@ function eventSectors(e: Event, from: string, to: string): Set<Sector | undefine
   return new Set([e.sector, ...(e.sessions ?? []).map((s) => sessionPlace(e, s).sector)]);
 }
 
+/** Search text: `normalizeText`, then any run of punctuation or spaces as one space, so "saint maclou" finds "Saint-Maclou". */
+const searchText = (text: string) => normalizeText(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
 const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? "") ?? []).join(" ");
 
 /**
@@ -155,7 +158,7 @@ const sessionPlaces = (e: Event) => unique(e.sessions?.map((s) => s.location ?? 
  * Paris), today's events and sessions already over are left out (see `remaining`).
  */
 export function visibleEvents(events: Event[], filters: Filters, today: string, time = ""): Event[] {
-  const query = normalizeText(filters.query);
+  const query = searchText(filters.query);
   return events.flatMap((e) => {
     const notOver = remaining(e, today, time);
     return (notOver && inSector(notOver, filters.sector)) ?? [];
@@ -164,7 +167,7 @@ export function visibleEvents(events: Event[], filters: Filters, today: string, 
       endOf(e) >= today &&
       (!filters.category || e.category === filters.category) &&
       (!filters.free || e.free === true) &&
-      (!query || normalizeText(`${e.title} ${e.location} ${sessionPlaces(e)} ${e.description}`).includes(query)),
+      (!query || searchText(`${e.title} ${e.location} ${sessionPlaces(e)} ${e.description}`).includes(query)),
   );
 }
 

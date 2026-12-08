@@ -107,6 +107,13 @@ describe("visibleEvents", () => {
     });
     expect(titles(visibleEvents([declics], { ...NO_FILTER, query: "amelie" }, TODAY))).toEqual(["Déclics"]);
   });
+
+  it("searches across punctuation, as the words of an event page path give it", () => {
+    const visit = event({ title: "« L’Aître Saint-Maclou, un joyau rouennais ! »" });
+    expect(titles(visibleEvents([visit], { ...NO_FILTER, query: "l aitre saint maclou un joyau" }, TODAY))).toEqual([visit.title]);
+    expect(titles(visibleEvents([visit], { ...NO_FILTER, query: "l'aitre saint-maclou" }, TODAY))).toEqual([visit.title]);
+    expect(titles(visibleEvents([visit], { ...NO_FILTER, query: "saint maclou rouen" }, TODAY))).toEqual([]);
+  });
 });
 
 describe("buildTab", () => {
