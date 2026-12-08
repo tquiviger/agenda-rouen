@@ -13,6 +13,7 @@ import {
   rowDistance,
   type Position,
 } from "@/lib/agenda";
+import { cardHook } from "@/lib/hook";
 import type { Event } from "@/lib/types";
 
 interface Props {
@@ -36,6 +37,7 @@ function distanceLabel(event: Event, from: string, origin?: Position): string {
 /** The featured event at the top of a tab. */
 export function HeroCard({ event, today, from, onOpen, saved, onToggleSave, origin }: Props) {
   const place = [placeOn(event, effectiveDay(event, from)).location, distanceLabel(event, from, origin)].filter(Boolean).join(" · ");
+  const hook = cardHook(event);
   return (
     <div className="relative">
       <button
@@ -43,7 +45,7 @@ export function HeroCard({ event, today, from, onOpen, saved, onToggleSave, orig
         onClick={() => onOpen(event)}
         className="group grid w-full gap-4 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent lg:grid-cols-[1.5fr_1fr] lg:items-end lg:gap-10"
       >
-        <div className="relative h-60 overflow-hidden rounded-3xl sm:h-80 lg:h-[26rem]">
+        <div className="relative h-60 overflow-hidden rounded-3xl sm:h-80 lg:h-[26rem] lg:self-start">
           <EventImage
             event={event}
             priority
@@ -55,6 +57,7 @@ export function HeroCard({ event, today, from, onOpen, saved, onToggleSave, orig
         <div className="flex flex-col gap-2 lg:pb-4">
           <span className="label-caps text-[13px] text-accent">{formatKicker(event, today, from)}</span>
           <h2 className="headline text-[2.5rem] sm:text-6xl">{event.title}</h2>
+          {hook && <p className="max-w-prose text-base leading-snug text-ink-2 sm:text-lg">{hook}</p>}
           {place && <span className="text-[15px] text-ink-3 sm:text-base">{place}</span>}
         </div>
       </button>
@@ -72,6 +75,7 @@ export function HeroCard({ event, today, from, onOpen, saved, onToggleSave, orig
 
 export function CarouselCard({ event, today, from, onOpen, saved, onToggleSave, origin }: Props) {
   const distance = distanceLabel(event, from, origin);
+  const hook = cardHook(event);
   return (
     <div className="relative w-40 shrink-0 snap-start sm:w-56">
       <button
@@ -90,6 +94,7 @@ export function CarouselCard({ event, today, from, onOpen, saved, onToggleSave, 
         </div>
         <span className="label-caps mt-2 block text-xs text-accent">{formatKicker(event, today, from)}</span>
         <span className="mt-0.5 line-clamp-2 block font-bold leading-tight">{event.title}</span>
+        {hook && <span className="mt-1 line-clamp-3 block text-[13px] leading-snug text-ink-2">{hook}</span>}
         {distance && <span className="mt-0.5 block text-[13px] text-ink-3">{distance}</span>}
       </button>
       <SaveButton event={event} saved={saved} onToggle={onToggleSave} variant="overlay" className="absolute right-1.5 top-1.5" />

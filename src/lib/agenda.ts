@@ -25,6 +25,9 @@ export interface Filters {
   sector: Sector | null;
 }
 
+/** No filter: what a visitor sees on arrival. */
+export const NO_FILTERS: Filters = { category: null, query: "", free: false, sector: null };
+
 export interface Section {
   id: string;
   title: string;

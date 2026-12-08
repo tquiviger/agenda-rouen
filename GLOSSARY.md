@@ -44,6 +44,10 @@ _Avoid_ : horizon, période de scraping
 Un événement que le visiteur a marqué d'une étoile pour le retrouver dans « Mes sorties ». La liste reste dans son navigateur. Dans le code : *saved*.
 _Avoid_ : favori, kept
 
+**Accroche** :
+La phrase de 15 mots au plus, tirée de la description, que le site affiche sous le titre d'un événement mis en avant (en tête d'onglet ou dans le carrousel). Dans le code : *hook*.
+_Avoid_ : résumé, teaser, chapeau
+
 **Lieu** :
 L'endroit où se tient un événement ou une de ses séances : un nom, une adresse et, quand on la connaît, une position sur la carte.
 _Avoid_ : salle, venue, location

@@ -60,7 +60,7 @@ npm run data            # scrape les sources, écrit data/events.json, public/ev
 npm run dev             # http://localhost:3000
 ```
 
-Sans `GEMINI_API_KEY` en local, les événements sans catégorie connue sont classés "autre". Sur Vercel, la clé est obligatoire.
+Sans `GEMINI_API_KEY` en local, les événements sans catégorie connue sont classés "autre", et seules les accroches déjà publiées en production sont reprises. Sur Vercel, la clé est obligatoire.
 
 | Commande | Rôle |
 |----------|------|
@@ -75,7 +75,7 @@ Sans `GEMINI_API_KEY` en local, les événements sans catégorie connue sont cla
 
 | Variable | Où | Rôle |
 |----------|----|------|
-| `GEMINI_API_KEY` | local, Vercel | Classification des événements sans catégorie connue |
+| `GEMINI_API_KEY` | local, Vercel | Classification des événements sans catégorie connue, accroches des événements mis en avant |
 | `GEMINI_MODEL` | optionnel | Modèle Gemini (défaut `gemini-3.5-flash-lite`) |
 | `CRON_SECRET` | Vercel | Secret envoyé par Vercel Cron, vérifié par `/api/cron/refresh` |
 | `DEPLOY_HOOK_URL` | Vercel | Deploy Hook de la branche de production |

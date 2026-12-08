@@ -19,7 +19,7 @@ import {
   tabSectors,
   TABS,
   upcomingSummary,
-  type Filters,
+  NO_FILTERS,
   type Tab,
 } from "@/lib/agenda";
 import { downloadIcs } from "@/lib/download";
@@ -57,8 +57,6 @@ const SECTOR_PHRASES: Record<Sector, string> = {
   metropole: "dans la métropole, hors Rouen,",
   "hors-metropole": "hors métropole",
 };
-
-const NO_FILTERS: Filters = { category: null, query: "", free: false, sector: null };
 
 interface Props {
   events: Event[];
