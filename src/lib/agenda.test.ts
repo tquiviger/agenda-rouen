@@ -11,6 +11,7 @@ import {
   formatTodayStatus,
   formatUntil,
   formatWhen,
+  isEventOver,
   limitSections,
   mapPoints,
   mondayOf,
@@ -1097,5 +1098,46 @@ describe("près de moi", () => {
     const events = [event({ id: "a", title: "Ce soir loin", time: "20:00", ...at(5) }), event({ id: "b", title: "Demain près", date_start: "2026-12-10", ...at(1) })];
     const content = buildTab(events, "saved", NO_FILTER, TODAY, "", new Set(["a", "b"]));
     expect(titles(sortByDistance(content, "saved", ORIGIN).sections[0].events)).toEqual(["Ce soir loin", "Demain près"]);
+  });
+});
+
+describe("isEventOver", () => {
+  it("is over once its last day is past", () => {
+    const e = event({ date_start: "2026-12-01", date_end: "2026-12-08" });
+    expect(isEventOver(e, "2026-12-08", "23:00")).toBe(false);
+    expect(isEventOver(e, TODAY, "")).toBe(true);
+  });
+
+  it("is over once its time today, or its last session today, is over, as eventAt has it", () => {
+    const tonight = event({ time: "20:00" });
+    expect(isEventOver(tonight, TODAY, "20:30")).toBe(false);
+    expect(isEventOver(tonight, TODAY, "21:01")).toBe(true);
+    const series = event({
+      date_start: "2026-12-05",
+      date_end: TODAY,
+      continuous: false,
+      sessions: [
+        { date: "2026-12-05", start: "15:00", end: "17:00" },
+        { date: TODAY, start: "15:00", end: "17:00" },
+      ],
+    });
+    expect(isEventOver(series, TODAY, "16:00")).toBe(false);
+    expect(isEventOver(series, TODAY, "17:00")).toBe(true);
+  });
+
+  it("is not over past its known sessions when it runs after the days they cover", () => {
+    const e = event({
+      date_start: "2026-12-01",
+      date_end: "2027-02-28",
+      continuous: false,
+      sessions_until: "2026-12-31",
+      sessions: [{ date: "2026-12-02", start: "15:00", end: "17:00" }],
+    });
+    expect(isEventOver(e, TODAY, "12:00")).toBe(false);
+    expect(isEventOver({ ...e, sessions_until: undefined }, TODAY, "12:00")).toBe(true);
+  });
+
+  it("is never over during the day before hydration, without time", () => {
+    expect(isEventOver(event({ time: "10:00" }), TODAY, "")).toBe(false);
   });
 });
