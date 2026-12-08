@@ -33,6 +33,13 @@ describe("descriptionStart", () => {
     expect(descriptionStart("Récital de Mme. Durand. Entrée libre.", "Récital")).toBe("Récital de Mme. Durand.");
   });
 
+  it("ends a sentence at a question or exclamation mark after a space, as French writes it", () => {
+    expect(descriptionStart("Que peut-on faire des plumes ? À travers ce film, les oiseaux racontent leur histoire.", "Film")).toBe(
+      "Que peut-on faire des plumes ?",
+    );
+    expect(descriptionStart("Bienvenue au marché\u00a0! Venez goûter les produits locaux.", "Marché")).toBe("Bienvenue au marché !");
+  });
+
   it("joins a first sentence of under 3 words to the next one", () => {
     expect(descriptionStart("Durée 1h15. Le trio joue ses compositions. Entrée libre.", "Jazz")).toBe(
       "Durée 1h15. Le trio joue ses compositions.",

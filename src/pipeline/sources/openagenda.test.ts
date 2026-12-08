@@ -292,6 +292,12 @@ describe("parseOpenAgendaEvent description", () => {
     expect(described("Atelier", `${words(54)}. Suite ${words(120)}`).description).toBe(`${words(54)}. Suite ${words(31)}…`);
   });
 
+  it("cuts after a question or exclamation mark written with a space before it, as French writes it", () => {
+    // The question ends at 422 characters.
+    expect(described("Projection", `${words(70)} des plumes ? À travers ${words(40)}`).description).toBe(`${words(70)} des plumes…`);
+    expect(described("Projection", `${words(70)} des plumes\u202f! À travers ${words(40)}`).description).toBe(`${words(70)} des plumes…`);
+  });
+
   it("ends a cut after an exclamation or a question with the ellipsis alone", () => {
     // The first line ends at 422 characters.
     expect(described("Atelier", `${words(70)} de chaleur !\nSuite : ${words(40)}`).description).toBe(`${words(70)} de chaleur…`);

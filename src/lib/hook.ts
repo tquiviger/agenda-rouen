@@ -13,13 +13,14 @@ const ABBREVIATIONS = new Set(["mme", "mlle", "mgr", "ste", "cie", "env"]);
 
 /**
  * Splits at a sentence end: `.`, `!`, `?` or `…` after a word of 3+ letters or a number, then an uppercase
- * letter, a digit or a quote, or the end of the text.
+ * letter, a digit or a quote, or the end of the text. French puts a space, often a no-break one, before `!` and `?`.
  */
 export function sentences(text: string): string[] {
   const result: string[] = [];
   let start = 0;
   for (const m of text.matchAll(/[.!?…]+(?=\s+["«“\p{Lu}\p{N}]|\s*$)/gu)) {
-    const word = text.slice(start, m.index).match(/[\p{L}\p{N}]+$/u)?.[0] ?? "";
+    const [, word = "", space = ""] = text.slice(start, m.index).match(/([\p{L}\p{N}]+)([ \u00a0\u202f]?)$/u) ?? [];
+    if (space && !/^[!?]/.test(m[0])) continue;
     const isEnd = /^\p{N}+$/u.test(word) || (word.length >= 3 && !ABBREVIATIONS.has(word.toLowerCase()));
     if (!isEnd) continue;
     const end = m.index + m[0].length;
