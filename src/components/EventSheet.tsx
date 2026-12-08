@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import EventImage from "@/components/EventImage";
 import { starClass } from "@/components/SaveButton";
 import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
-import { telHref } from "@/lib/booking";
+import { priceLabel, telHref } from "@/lib/booking";
 import { downloadIcs, slugify } from "@/lib/download";
 import { eventPath } from "@/lib/event-page";
 import { clockInstant, googleCalendarUrl } from "@/lib/google-calendar";
@@ -42,7 +42,8 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
   useEffect(() => () => clearTimeout(shareReset.current), []);
   const mainUrl = event.urls[0];
   const { url: bookingUrl, phone, email } = event.booking ?? {};
-  const priceLabel = event.price ?? (event.free ? "Gratuit" : "");
+  const tel = phone ? telHref(phone) : "";
+  const price = priceLabel(event);
   const status = formatTodayStatus(event, today);
   const nextDates = formatNextDates(event, today);
   const { location, address } = placeOn(event, effectiveDay(event, today));
@@ -138,13 +139,13 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
               {address && address !== location && <span className="block text-ink-3">{address}</span>}
             </DetailRow>
           )}
-          {(priceLabel || phone || email) && (
-            <DetailRow icon={<Ticket className="size-[1.125rem]" aria-hidden />} label={priceLabel ? "Tarif" : "Réservation"}>
-              {priceLabel && <span className="font-medium text-ink">{priceLabel}</span>}
-              {(phone || email) && (
+          {(price || tel || email) && (
+            <DetailRow icon={<Ticket className="size-[1.125rem]" aria-hidden />} label={price ? "Tarif" : "Réservation"}>
+              {price && <span className="font-medium text-ink">{price}</span>}
+              {(tel || email) && (
                 <span className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
-                  {phone && (
-                    <a href={telHref(phone)} className={CONTACT_CLASS}>
+                  {tel && (
+                    <a href={tel} className={CONTACT_CLASS}>
                       <Phone className="size-3.5 shrink-0" aria-hidden />
                       {phone}
                     </a>
