@@ -6,6 +6,7 @@ import {
   effectiveDay,
   eventAt,
   FEATURED_COUNT,
+  formatDayHeading,
   formatDayLong,
   formatKicker,
   formatDistance,
@@ -1068,7 +1069,7 @@ describe("day groups", () => {
     ];
     expect(headings(buildTab(events, "upcoming", NO_FILTER, TODAY))).toEqual([
       ["Semaine du 14 déc.", [["Lundi 14", ["Lundi prochain"]]]],
-      ["Semaine du 28 déc.", [["Vendredi 1 janv. 2027", ["Vendredi 1er"]]]],
+      ["Semaine du 28 déc.", [["Vendredi 1er janv. 2027", ["Vendredi 1er"]]]],
     ]);
     const saved = buildTab(events, "saved", NO_FILTER, TODAY, "", { savedIds: new Set(["a", "b"]) });
     expect(headings(saved)).toEqual([["Mes sorties", [["Lundi 14", ["Lundi prochain"]], ["Mardi 29", ["Mardi 29"]]]]]);
@@ -1093,25 +1094,31 @@ describe("row column", () => {
   const sessions = (...days: [string, string][]) => days.map(([date, start]) => ({ date, start, end: "" }));
 
   it("shows the start time, or Journée without one", () => {
-    expect(rowWhen(event({ time: "20:30" }), TODAY, TODAY)).toEqual({ lead: "", main: "20:30", status: "" });
+    expect(rowWhen(event({ time: "20:30" }), TODAY, TODAY)).toEqual({ lead: "", main: "20h30", status: "" });
     expect(rowWhen(event(), TODAY, TODAY)).toEqual({ lead: "", main: "Journée", status: "" });
   });
 
   it("shows the time of the session on the row's day, the other days in the status", () => {
     const series = event({ date_end: "2026-12-16", continuous: false, sessions: sessions(["2026-12-11", "10:00"], ["2026-12-16", ""]) });
-    expect(rowWhen(series, TODAY, "2026-12-11")).toEqual({ lead: "", main: "10:00", status: "+1 date" });
+    expect(rowWhen(series, TODAY, "2026-12-11")).toEqual({ lead: "", main: "10h00", status: "+1 date" });
     expect(rowWhen(series, TODAY, "2026-12-16")).toEqual({ lead: "", main: "Journée", status: "+1 date" });
   });
 
   it("shows the end date of an event running past the row's day, without its year", () => {
     const expo = event({ date_start: "2026-12-12", date_end: "2027-02-01", time: "10:00" });
-    expect(rowWhen(expo, TODAY, "2026-12-12")).toEqual({ lead: "jusqu'au", main: "1 févr.", status: "" });
+    expect(rowWhen(expo, TODAY, "2026-12-12")).toEqual({ lead: "jusqu'au", main: "1er févr.", status: "" });
   });
 
   it("names the year of an end date in this month next year or later, which would read as past", () => {
     const yearLong = event({ date_start: "2026-12-10", date_end: "2027-12-04" });
     expect(rowWhen(yearLong, TODAY, "2026-12-10").main).toBe("4 déc. 2027");
     expect(rowWhen(event({ date_start: "2026-12-10", date_end: "2027-11-30" }), TODAY, "2026-12-10").main).toBe("30 nov.");
+  });
+
+  it("writes the first of the month 1er", () => {
+    expect(rowWhen(event({ date_start: "2026-12-10", date_end: "2027-01-01" }), TODAY, "2026-12-10").main).toBe("1er janv.");
+    expect(formatDayHeading("2027-01-01", "2027-01-01")).toBe("Vendredi 1er");
+    expect(formatDayHeading("2027-01-11", "2027-01-01")).toBe("Lundi 11");
   });
 
   it("keeps the jusqu'au column for an open event, today's opening or its last days in the status", () => {

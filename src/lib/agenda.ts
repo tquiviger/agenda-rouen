@@ -643,10 +643,13 @@ export function formatShortDate(day: string, today: string): string {
   return (sameYear(day, today) ? SHORT_DATE : SHORT_DATE_YEAR).format(toDate(day));
 }
 
-/** "Mercredi 9" in the current month, else "Lundi 4 janv." or "Vendredi 1 janv. 2027". */
+/** Intl writes "1 janv.", French "1er janv.". */
+const firstOfMonth = (date: string) => date.replace(/^1(?!\d)/, "1er");
+
+/** "Mercredi 9" in the current month, else "Lundi 4 janv." or "Vendredi 1er janv. 2027". */
 export function formatDayHeading(day: string, today: string): string {
   const date = day.slice(0, 7) === today.slice(0, 7) ? dayOfMonth(day) : formatShortDate(day, today);
-  return `${capitalize(WEEKDAY.format(toDate(day)))} ${date}`;
+  return `${capitalize(WEEKDAY.format(toDate(day)))} ${firstOfMonth(date)}`;
 }
 
 /** "dimanche 20 décembre" or "samedi 2 janvier 2027". */
@@ -771,13 +774,13 @@ const formatOngoing = (e: Event, today: string) => formatTodayStatus(e, today) |
 /** "4 janv.", with the year from this month next year on, where "4 déc." would read as past. */
 function formatEndShort(end: string, today: string): string {
   const nextYearSameMonth = `${Number(today.slice(0, 4)) + 1}${today.slice(4, 7)}`;
-  return (end.slice(0, 7) >= nextYearSameMonth ? SHORT_DATE_YEAR : SHORT_DATE).format(toDate(end));
+  return firstOfMonth((end.slice(0, 7) >= nextYearSameMonth ? SHORT_DATE_YEAR : SHORT_DATE).format(toDate(end)));
 }
 
 export interface RowWhen {
   /** "jusqu'au" above `main` for an event running past the row's day, else "". */
   lead: string;
-  /** Left column: "20:30", "Journée", or the end date ("4 janv.", the year only when needed: the column is narrow). */
+  /** Left column: "20h30", "Journée", or the end date ("4 janv.", the year only when needed: the column is narrow). */
   main: string;
   /** Before the place: "+2 dates", "Ouvert aujourd'hui de 10h à 18h", "Derniers jours", or "". */
   status: string;
@@ -791,7 +794,8 @@ export function rowWhen(e: Event, today: string, day: string): RowWhen {
     const status = ongoing ? formatTodayStatus(e, today) || (isEndingSoon(e, today) ? LAST_DAYS : "") : "";
     return { lead: "jusqu'au", main: formatEndShort(endOf(e), today), status };
   }
-  return { lead: "", main: timeOn(e, day) || "Journée", status: formatMoreDates(e, today, day) };
+  const time = timeOn(e, day);
+  return { lead: "", main: time ? formatTime(time) : "Journée", status: formatMoreDates(e, today, day) };
 }
 
 /**
