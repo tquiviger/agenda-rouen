@@ -5,7 +5,7 @@ import type { Event, Place, Session } from "./types";
 
 const DEFAULT_DURATION_HOURS = 2;
 
-const compactDate = (iso: string) => iso.replaceAll("-", "");
+export const compactDate = (iso: string) => iso.replaceAll("-", "");
 const compactUtc = (date: Date) => date.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
 
 function escapeText(text: string): string {
@@ -33,7 +33,7 @@ function fold(line: string): string {
 
 const TIME = /^\d{2}:\d{2}$/;
 
-interface Slot {
+export interface Slot {
   start: Date;
   finish: Date;
   /** First instant the slot counts as over; keep in step with `isOverAt`, which the page applies to the minute. */
@@ -64,17 +64,15 @@ function timedSlot(day: string, startTime: string, endTime = "", endDate?: strin
   }
 }
 
-interface Export {
+/** A timed slot, or whole days from `first` to `last` included. */
+export type ExportDates = { slot: Slot } | { first: string; last: string };
+
+/** What a calendar entry holds for an event: shared by the .ics export and the Google Calendar link. */
+export interface Export {
   uid: string;
-  dates: string[];
+  dates: ExportDates;
   place: Place;
 }
-
-const timedDates = (slot: Slot) => [`DTSTART:${compactUtc(slot.start)}`, `DTEND:${compactUtc(slot.finish)}`];
-const allDayDates = (first: string, last: string) => [
-  `DTSTART;VALUE=DATE:${compactDate(first)}`,
-  `DTEND;VALUE=DATE:${compactDate(addDays(last, 1))}`,
-];
 
 /**
  * A session: its slot, else its whole day. Calendars replace an entry with the same UID, so each
@@ -82,7 +80,7 @@ const allDayDates = (first: string, last: string) => [
  */
 const sessionExport = (event: Event, session: Session, slot: Slot | null): Export => ({
   uid: `${event.id}-${compactDate(session.date)}`,
-  dates: slot ? timedDates(slot) : allDayDates(session.date, session.date),
+  dates: slot ? { slot } : { first: session.date, last: session.date },
   place: sessionPlace(event, session),
 });
 
@@ -106,24 +104,34 @@ function rangeStart(event: Event, now: Date): string {
 
 /**
  * Events with sessions export their next session at its place (a session without time on its whole day), or every
- * remaining one with `allSessions`; single-day events with a valid time get a 2-hour slot. Slots are written in UTC
- * so no VTIMEZONE block is needed. Everything else is an all-day event (DTEND is exclusive).
+ * remaining one with `allSessions`; single-day events with a valid time get a 2-hour slot. Everything else is an
+ * all-day event.
  */
-function vevents(event: Event, now: Date, allSessions: boolean): string[] {
+export function eventExports(event: Event, now: Date, allSessions = false): Export[] {
   const sessions = remainingSessionExports(event, now);
+  if (sessions.length) return sessions.slice(0, allSessions ? undefined : 1);
   const end = event.date_end ?? event.date_start;
   const slot = event.time && end === event.date_start ? timedSlot(event.date_start, event.time) : null;
-  const exports: Export[] = sessions.length
-    ? sessions.slice(0, allSessions ? undefined : 1)
-    : [{ uid: event.id, dates: slot ? timedDates(slot) : allDayDates(rangeStart(event, now), end), place: event }];
+  return [{ uid: event.id, dates: slot ? { slot } : { first: rangeStart(event, now), last: end }, place: event }];
+}
 
-  return exports.flatMap(({ uid, dates, place }) => {
-    const location = [place.location, place.address].filter(Boolean).join(", ");
+/** Slots are written in UTC so no VTIMEZONE block is needed; DTEND of an all-day event is exclusive. */
+const icsDates = (dates: ExportDates) =>
+  "slot" in dates
+    ? [`DTSTART:${compactUtc(dates.slot.start)}`, `DTEND:${compactUtc(dates.slot.finish)}`]
+    : [`DTSTART;VALUE=DATE:${compactDate(dates.first)}`, `DTEND;VALUE=DATE:${compactDate(addDays(dates.last, 1))}`];
+
+/** Joined as both exports write it. */
+export const placeText = (place: Place) => [place.location, place.address].filter(Boolean).join(", ");
+
+function vevents(event: Event, now: Date, allSessions: boolean): string[] {
+  return eventExports(event, now, allSessions).flatMap(({ uid, dates, place }) => {
+    const location = placeText(place);
     return [
       "BEGIN:VEVENT",
       `UID:${uid}@agenda-rouen`,
       `DTSTAMP:${compactUtc(now)}`,
-      ...dates,
+      ...icsDates(dates),
       `SUMMARY:${escapeText(event.title)}`,
       location && `LOCATION:${escapeText(location)}`,
       event.description && `DESCRIPTION:${escapeText(event.description)}`,
