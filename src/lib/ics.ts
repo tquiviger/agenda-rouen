@@ -144,8 +144,16 @@ function vevents(event: Event, now: Date, allSessions: boolean): string[] {
   });
 }
 
-function calendar(entries: string[]): string {
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Agenda Rouen//FR", "CALSCALE:GREGORIAN", ...entries, "END:VCALENDAR"];
+function calendar(entries: string[], properties: string[] = []): string {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Agenda Rouen//FR",
+    "CALSCALE:GREGORIAN",
+    ...properties,
+    ...entries,
+    "END:VCALENDAR",
+  ];
   return lines.map(fold).join("\r\n") + "\r\n";
 }
 
@@ -155,3 +163,18 @@ export const buildIcs = (event: Event, now: Date = new Date()): string => calend
 /** Several events in one calendar ("Mes sorties"): every remaining session of events with sessions, each its own entry. */
 export const buildCalendar = (events: Event[], now: Date = new Date()): string =>
   calendar(events.flatMap((e) => vevents(e, now, true)));
+
+/** Subscribers poll it; the site is rebuilt once a day. */
+const SUBSCRIPTION_REFRESH = "PT12H";
+
+/** A calendar people subscribe to: `buildCalendar`'s entries, under a name, with a refresh hint. */
+export const buildSubscription = (events: Event[], now: Date, name: string): string =>
+  calendar(
+    events.flatMap((e) => vevents(e, now, true)),
+    [
+      `X-WR-CALNAME:${escapeText(name)}`,
+      "X-WR-TIMEZONE:Europe/Paris",
+      `REFRESH-INTERVAL;VALUE=DURATION:${SUBSCRIPTION_REFRESH}`,
+      `X-PUBLISHED-TTL:${SUBSCRIPTION_REFRESH}`,
+    ],
+  );

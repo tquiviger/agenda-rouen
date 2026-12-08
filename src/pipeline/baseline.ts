@@ -1,15 +1,14 @@
 import { USER_AGENT } from "./http";
+import { productionHost } from "../lib/site";
 import type { SourceCounts } from "../lib/types";
 import type { PublishedHooks } from "./hooks";
 import type { BaselineFetcher } from "./types";
 
-const FALLBACK_PRODUCTION_URL = "https://agenda-rouen.vercel.app/events.json";
 /** Short and without retries: an unreachable production only skips the guard, it must not slow the build. */
 const TIMEOUT_MS = 5_000;
 
-/** `domain` is VERCEL_PROJECT_PRODUCTION_URL (no scheme), set by Vercel on every build, previews included. */
 export function productionEventsUrl(domain: string | undefined): string {
-  return domain ? `https://${domain}/events.json` : FALLBACK_PRODUCTION_URL;
+  return `https://${productionHost(domain)}/events.json`;
 }
 
 /**
