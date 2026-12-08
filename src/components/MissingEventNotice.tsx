@@ -2,21 +2,23 @@
 
 import Link from "next/link";
 import { Search } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { pathSearchWords } from "@/lib/event-page";
 import { urlSearch, DEFAULT_URL_STATE } from "@/lib/url-state";
 
-// The path does not change while the page is shown: read once after hydration, never subscribed to.
 const noSubscription = () => () => {};
 
 /**
- * On a missing event page, what happened and a search of its title words in the agenda. The not-found page is prerendered once for every
- * path, so the path is read after hydration: nothing renders before, nor outside `/evenements/`; no link when the path
- * has no title word.
+ * On a missing event page, what happened and a search of its title words in the agenda; nothing outside `/evenements/`,
+ * no link when the path has no title word.
  */
 export default function MissingEventNotice() {
-  const path = useSyncExternalStore(noSubscription, () => window.location.pathname, () => null);
-  if (!path?.startsWith("/evenements/")) return null;
+  const path = usePathname();
+  // The not-found page is prerendered once, as "/_not-found": rendering the real path before hydration ends would
+  // mismatch the HTML (React error 418).
+  const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
+  if (!hydrated || !path.startsWith("/evenements/")) return null;
   const words = pathSearchWords(path);
 
   return (

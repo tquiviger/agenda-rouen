@@ -1,11 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { alt as siteImageAlt, contentType as siteImageType, size as siteImageSize } from "@/app/opengraph-image";
 import MissingEventNotice from "@/components/MissingEventNotice";
 import SiteHeader from "@/components/SiteHeader";
 
+const title = "Page introuvable · Rouen/Sorties";
+const description = "Cette page n'existe pas ou n'existe plus. Toutes les sorties à Rouen et dans la métropole sont dans l'agenda.";
+
+// Next adds `noindex` to every not-found page. `openGraph` replaces the layout's whole: without its `url: "/"`, a shared
+// dead link does not preview as the agenda.
 export const metadata: Metadata = {
-  title: "Page introuvable · Rouen/Sorties",
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    locale: "fr_FR",
+    type: "website",
+    images: [{ url: "/opengraph-image", alt: siteImageAlt, ...siteImageSize, type: siteImageType }],
+  },
 };
 
 /**
