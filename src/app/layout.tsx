@@ -2,11 +2,14 @@ import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
+import { productionOrigin } from "@/lib/site-url";
 
 /** Variable width axis: `.headline` uses it for the condensed display style. */
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 export const metadata: Metadata = {
+  // Absolute og:image URLs: messaging apps do not resolve relative ones.
+  metadataBase: new URL(productionOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL)),
   title: "Rouen/Sorties · Que faire à Rouen ?",
   description:
     "Concerts, spectacles, expositions, sport et sorties à Rouen et dans la métropole, ce soir, ce week-end et les semaines suivantes.",
