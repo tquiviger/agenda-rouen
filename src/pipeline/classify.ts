@@ -44,23 +44,20 @@ const STATIC_CATEGORY_MAPPING: Record<string, Category | null> = {
   "Reggae à Rouen": "musique",
   "Rock / metal à Rouen": "musique",
   "Spectacle musical à Rouen": "spectacles",
-  "Spectacles à Rouen": "spectacles",
   "Théâtre à Rouen": "spectacles",
   "Visites à Rouen": "famille",
-  "Culture & Expos": "expositions",
-  "Dates majeures": "autre",
-  "Sports & Compétitions": "sport",
-  "Grands événements": "festival",
-  "Animations & Spectacles": "spectacles",
 };
 
-/** Raw categories too broad to mean anything: their events are classified like events without one. */
-const UNINFORMATIVE_CATEGORIES = new Set(["Manifestations à Rouen", "Bien-être à Rouen"]);
+/**
+ * Raw categories too broad to trust (JDS files workshops under "Spectacles"): their events are classified
+ * like events without one.
+ */
+const UNINFORMATIVE_CATEGORIES = new Set(["Manifestations à Rouen", "Bien-être à Rouen", "Spectacles à Rouen"]);
 
 const CATEGORY_LIST = CATEGORIES.join(", ");
 
 // Mirrors the static mapping where it names a category; the LLM cannot drop, so dropped kinds get "autre".
-const CATEGORY_HINTS = `Ateliers, initiations et cours, même gratuits ou pour adultes : ateliers. Visites guidées, balades, jeux de société et activités parents-enfants : famille. Marchés de Noël, fêtes, feux d'artifice : festival. Soirées festives, bars, karaoké : vie-nocturne. Conférences, débats, ventes et trocs : autre. Réserve "autre" à ce qui n'entre dans aucune catégorie.`;
+const CATEGORY_HINTS = `Ateliers, initiations et cours, même gratuits ou pour adultes : ateliers. Théâtre, humour, impro, cirque, comédie musicale et spectacles, même jeune public : spectacles. Visites guidées, balades, jeux de société et activités parents-enfants : famille. Marchés de Noël, fêtes, feux d'artifice : festival. Soirées festives, bars, karaoké : vie-nocturne. Conférences, débats, ventes et trocs : autre. Réserve "autre" à ce qui n'entre dans aucune catégorie.`;
 
 const CATEGORY_PROMPT = `Tu classes des événements culturels et sportifs à Rouen et ses environs.
 Catégories disponibles : ${CATEGORY_LIST}.
