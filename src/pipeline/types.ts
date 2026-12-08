@@ -50,7 +50,7 @@ export interface Source {
   scrape(window: DateWindow): Promise<RawEvent[]>;
 }
 
-/** A source the build runs: its name has a public label, shown in the footer (`SOURCE_LABELS`). */
+/** A source whose name has a public label in `SOURCE_LABELS`. */
 export type LabeledSource = Source & { name: SourceName };
 
 export interface DateWindow {
