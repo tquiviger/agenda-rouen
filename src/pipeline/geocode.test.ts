@@ -293,6 +293,26 @@ describe("geoplateformeGeocoder", () => {
       expect(requests.at(-1)?.searchParams.get("index")).toBe("address");
     });
 
+    it("takes the postal code of a venue written as a street, which knows Rouen's bank", async () => {
+      const real = JSON.parse(fixture("street"));
+      real.features[0].properties.postcode = "76100";
+      const quay = { location: "Quai Ferdinand de Lesseps", address: "76000 Rouen" };
+      const { fetch } = fakeService({ ...ANSWERS, "Quai Ferdinand de Lesseps, 76000 Rouen": JSON.stringify(real) });
+
+      const { venues } = await geoplateformeGeocoder({ cacheFile, fetch })([quay]);
+
+      expect(venues.get(placeKey(quay))?.postalCode).toBe("76100");
+    });
+
+    it("leaves venues without position, not failed, once the time budget is spent", async () => {
+      await geoplateformeGeocoder({ cacheFile, fetch: fakeService().fetch })(at("76000 Rouen"));
+      const { fetch, requests } = fakeService();
+
+      const { venues, failures } = await geoplateformeGeocoder({ cacheFile, fetch, budgetMs: 0 })([museum]);
+
+      expect([venues.size, failures, requests.length]).toEqual([0, [], 0]);
+    });
+
     it("does not look up the venue of an address with a street", async () => {
       const { fetch, requests } = fakeService();
       await geoplateformeGeocoder({ cacheFile, fetch })([
@@ -441,10 +461,10 @@ describe("withGeocodedPlaces", () => {
   });
 
   it("positions a place without street by its venue, with the sector of the written postal code", () => {
-    const museum = { location: "Le 106", address: "76100 Rouen" };
-    const venues = new Map([[placeKey(museum), { lat: 49.43, lng: 1.08, insee: "76540", postalCode: "76100" }]]);
+    const hall = { location: "Le 106", address: "76100 Rouen" };
+    const venues = new Map([[placeKey(hall), { lat: 49.43, lng: 1.08, insee: "76540", postalCode: "76100" }]]);
     const [byName, otherVenue] = withGeocodedPlaces(
-      [event(museum), event({ location: "Le 107", address: "76100 Rouen" })],
+      [event(hall), event({ location: "Le 107", address: "76100 Rouen" })],
       places,
       venues,
     );

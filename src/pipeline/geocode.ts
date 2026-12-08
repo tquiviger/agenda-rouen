@@ -103,7 +103,7 @@ export function geoplateformeGeocoder({
     const addresses = queries.map((q) => q.address);
     const keys = [...new Set(addresses.map(cacheKey))];
     const known = new Map<string, GeocodedPlace>();
-    const knownVenues = new Map<string, Position>();
+    const knownVenues = new Map<string, VenuePosition>();
     const notFoundKeys = new Set<string>();
     const refused: string[] = [];
     const failed = new Map<string, string>();
@@ -113,22 +113,31 @@ export function geoplateformeGeocoder({
     const spelling = new Map<string, string>(addresses.map((a): [string, string] => [cacheKey(a), a]).reverse());
 
     /** Runs each lookup (true when found) under the budget and the failure limit. */
-    const runAll = async (lookups: { label: string; run: () => Promise<boolean> }[], onNotFound: (i: number) => void) => {
+    const runAll = async (
+      lookups: { key: string; label: string; run: () => Promise<boolean> }[],
+      onNotFound: (key: string) => void,
+      /** Lookups the budget leaves out: failures by default; venues only improve a place, so they need not fail the build. */
+      onBudgetSpent: (label: string) => void = (label) => failed.set(label, "time budget spent"),
+    ) => {
       let next = 0;
       const worker = async () => {
         while (next < lookups.length) {
           const i = next++;
-          const { label, run } = lookups[i];
+          const { key, label, run } = lookups[i];
           // The build fails past the limit anyway: no need to wait for the rest.
-          if (Date.now() >= deadline || overLimit()) {
-            failed.set(label, overLimit() ? "not asked, the service is failing" : "time budget spent");
+          if (overLimit()) {
+            failed.set(label, "not asked, the service is failing");
+            continue;
+          }
+          if (Date.now() >= deadline) {
+            onBudgetSpent(label);
             continue;
           }
           try {
-            if (!(await run())) onNotFound(i);
+            if (!(await run())) onNotFound(key);
           } catch (err) {
             if (err instanceof Refused) {
-              onNotFound(i);
+              onNotFound(key);
               refused.push(`${label}: ${err.message}`);
             } else {
               failed.set(label, err instanceof Error ? err.message : String(err));
@@ -146,6 +155,7 @@ export function geoplateformeGeocoder({
     });
     await runAll(
       toAsk.map((key) => ({
+        key,
         label: spelling.get(key)!,
         run: async () => {
           const place = await geocode(spelling.get(key)!);
@@ -153,7 +163,7 @@ export function geoplateformeGeocoder({
           return !!place;
         },
       })),
-      (i) => notFoundKeys.add(toAsk[i]),
+      (key) => notFoundKeys.add(key),
     );
 
     // Places whose address gave only the commune: their venue name may position them.
@@ -170,10 +180,12 @@ export function geoplateformeGeocoder({
     });
     total += venueKeys.size;
     let venuesNotFound = 0;
+    let venuesNotAsked = 0;
     await runAll(
       venuesToAsk.map((key) => {
         const { location, address, insee } = venueKeys.get(key)!;
         return {
+          key,
           label: `${location}, ${address} (by name)`,
           run: async () => {
             const position = await findVenue(location, address, insee);
@@ -183,6 +195,7 @@ export function geoplateformeGeocoder({
         };
       }),
       () => venuesNotFound++,
+      () => venuesNotAsked++,
     );
 
     // Only this build's addresses: the cache does not grow day after day.
@@ -191,7 +204,7 @@ export function geoplateformeGeocoder({
     } catch (err) {
       console.warn(`Geocoding: cache not written, every address is asked again next build (${String(err)})`);
     }
-    if (refused.length) console.warn(`Geocoding: ${refused.length} addresses refused by the service (not found):`, refused);
+    if (refused.length) console.warn(`Geocoding: ${refused.length} lookups refused by the service (not found):`, refused);
 
     const places = new Map<string, GeocodedPlace>();
     for (const a of addresses) {
@@ -202,14 +215,16 @@ export function geoplateformeGeocoder({
     for (const query of queries) {
       const commune = places.get(query.address);
       const position = commune && knownVenues.get(venueKey(commune.insee, query.location));
-      if (position) venues.set(placeKey(query), { ...position, ...commune, ...position });
+      if (!position) continue;
+      const { lat, lng, postalCode = commune.postalCode } = position;
+      venues.set(placeKey(query), { lat, lng, insee: commune.insee, postalCode });
     }
     const notFound = [...notFoundKeys].map((key) => spelling.get(key)!);
     const failures = [...failed].map(([label, reason]) => `${label}: ${reason}`);
     console.log(
       `Geocoding: ${keys.length} addresses (${keys.length - toAsk.length} from cache, ${toAsk.length} asked), ` +
         `${notFound.length} not found; ${venueKeys.size} venues without street (${venueKeys.size - venuesToAsk.length} ` +
-        `from cache, ${venuesToAsk.length} asked), ${venuesNotFound} not matched; ${failures.length} failed in ` +
+        `from cache, ${venuesToAsk.length} asked), ${venuesNotFound} not matched, ${venuesNotAsked} left by the time budget; ${failures.length} failed in ` +
         `${Date.now() - started} ms`,
     );
     return { places, venues, notFound, failures, total };
@@ -235,12 +250,12 @@ export function geoplateformeGeocoder({
    * The point of interest named like the venue in its commune. Ambiguity means no position: no point of that name
    * (the index answers its nearest guess), or several apart.
    */
-  async function findVenue(location: string, address: string, insee: string): Promise<Position | null> {
+  async function findVenue(location: string, address: string, insee: string): Promise<VenuePosition | null> {
     if (isStreet(location)) {
       const street = `${location}, ${address}`;
       const place = toPlace(street, await search(street));
       return place?.lat !== undefined && place.lng !== undefined && place.insee === insee
-        ? { lat: place.lat, lng: place.lng }
+        ? { lat: place.lat, lng: place.lng, postalCode: place.postalCode }
         : null;
     }
     const body = await ask({ q: location, index: "poi", citycode: insee, limit: String(POI_LIMIT) });
@@ -269,7 +284,11 @@ export function geoplateformeGeocoder({
   }
 }
 
-type Position = { lat: number; lng: number };
+/**
+ * A street's postal code is the address index's, which knows Rouen's bank; a point of interest's is the written one,
+ * since the index answers every postal code of the commune (Rouen: 76000 and 76100).
+ */
+type VenuePosition = { lat: number; lng: number; postalCode?: string };
 
 /** Words that do not tell two places apart ("Musée des Beaux-Arts" and "Musée Beaux Arts"). */
 const STOPWORDS = new Set(["le", "la", "les", "l", "de", "du", "des", "d", "a", "au", "aux", "et", "en", "sur"]);
@@ -353,19 +372,18 @@ const writtenTown = (address: string) => {
 const cacheKey = normalizeName;
 
 /** Answers kept: by address key, and by `venueKey` for venues positioned by name. */
-type Cache = { places: Record<string, GeocodedPlace>; venues: Record<string, Position> };
+type Cache = { places: Record<string, GeocodedPlace>; venues: Record<string, VenuePosition> };
 
 /** A missing or unreadable cache is an empty one: everything is asked again. */
 async function readCache(file: string): Promise<Cache> {
+  const empty = { places: {}, venues: {} };
   try {
     const parsed = JSON.parse(await readFile(file, "utf8")) as { version?: number } & Partial<Cache>;
-    if (parsed.version === CACHE_VERSION && parsed.places && parsed.venues) {
-      return { places: parsed.places, venues: parsed.venues };
-    }
+    const valid = parsed.version === CACHE_VERSION && parsed.places && parsed.venues;
+    return valid ? { places: parsed.places!, venues: parsed.venues! } : empty;
   } catch {
-    // Unreadable: start empty.
+    return empty;
   }
-  return { places: {}, venues: {} };
 }
 
 /** Renamed into place, so an interrupted build leaves the previous cache whole. */
