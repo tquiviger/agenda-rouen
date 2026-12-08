@@ -31,7 +31,9 @@ async function main(): Promise<void> {
   }
 
   const sources = [...openAgendaSources(), jdsSource];
-  const classifier = geminiKey ? geminiClassifier(geminiKey, process.env.GEMINI_MODEL || undefined) : null;
+  const model = process.env.GEMINI_MODEL || undefined;
+  const classifier = geminiKey ? geminiClassifier(geminiKey, model) : null;
+  const hookWriter = geminiKey ? geminiClassifier(geminiKey, model, { retry: false }) : null;
 
   // Vercel restores .next/cache before each build, and `next build` leaves it in place.
   const copyImages = localImageCopier({ publicDir: "public", cacheDir: ".next/cache/event-images" });
@@ -42,6 +44,7 @@ async function main(): Promise<void> {
     baseline: productionBaseline(productionEventsUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL)),
     allowSourceDrop: allowSourceDrop(process.env.ALLOW_SOURCE_DROP),
     geocode,
+    hookWriter,
   });
 
   const json = JSON.stringify(file);

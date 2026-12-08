@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { FEATURED_COUNT } from "../lib/agenda";
+import type { Classifier } from "./classify";
 import { MAX_FAILED_GEOCODING_PERCENT, type Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
 import { MIN_EVENTS, PipelineError, runPipeline } from "./run";
@@ -153,7 +155,7 @@ describe("runPipeline", () => {
   });
 
   describe("source volume guard", () => {
-    const baseline = (counts: Record<string, number> | null) => async () => counts;
+    const baseline = (counts: Record<string, number> | null) => async () => counts && { sources: counts, hooks: new Map() };
 
     it("fails when a source drops by more than half since production, naming the counts and the override", async () => {
       const error = await runPipeline([source("jds", 40), source("b", MIN_EVENTS)], null, fakeCopier(), NOW, {
@@ -241,6 +243,50 @@ describe("runPipeline", () => {
         allowSourceDrop: true,
       });
       expect(file.sources).toEqual({ a: MIN_EVENTS });
+    });
+  });
+
+  describe("hooks", () => {
+    const description = "Le trio de Paul Martin joue ses compositions de jazz manouche au Hangar 23.";
+    const featuredSource: Source = {
+      name: "jds",
+      enabled: true,
+      scrape: async () =>
+        Array.from({ length: MIN_EVENTS }, (_, i) =>
+          rawEvent({
+            title: `Concert ${String(i).padStart(2, "0")}`,
+            raw_category: "Concerts à Rouen",
+            date_start: "2026-12-08",
+            image_url: `https://x/${i}.jpg`,
+            description,
+          }),
+        ),
+    };
+    const failingWriter: Classifier = async () => Promise.reject(new Error("Gemini: 429"));
+
+    it("writes hooks, then reuses the published ones, and a failing model never fails the build", async () => {
+      const writer = vi.fn<Classifier>(async (_system, items) => items.map(() => "Du jazz manouche au Hangar 23."));
+      const first = await runPipeline([featuredSource], null, fakeCopier(), NOW, { hookWriter: writer });
+      const hooked = first.file.events.filter((e) => e.hook);
+      expect(writer).toHaveBeenCalledTimes(1);
+      expect(hooked).toHaveLength(FEATURED_COUNT);
+
+      const published = new Map(hooked.map((e) => [e.id, { hook: e.hook!, key: e.hook_key! }]));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const second = await runPipeline([featuredSource], null, fakeCopier(), NOW, {
+        baseline: async () => ({ sources: { jds: MIN_EVENTS }, hooks: published }),
+        hookWriter: failingWriter,
+      });
+      warn.mockRestore();
+      expect(second.file.events.filter((e) => e.hook).map((e) => e.id)).toEqual(hooked.map((e) => e.id));
+    });
+
+    it("publishes without hooks when the model fails and nothing is published", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { file } = await runPipeline([featuredSource], null, fakeCopier(), NOW, { hookWriter: failingWriter });
+      expect(file.events.some((e) => e.hook)).toBe(false);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("Hooks: generation failed"));
+      warn.mockRestore();
     });
   });
 });

@@ -3,6 +3,7 @@ import { categorize, type Classifier } from "./classify";
 import { parisToday } from "../lib/dates";
 import { addressesToGeocode, MAX_FAILED_GEOCODING_PERCENT, withGeocodedPlaces, type Geocoder } from "./geocode";
 import type { ImageCopier } from "./images";
+import { withHooks } from "./hooks";
 import { mergeEvents } from "./merge";
 import type { BaselineFetcher, MergedEvent, RawEvent, Source } from "./types";
 
@@ -34,6 +35,8 @@ export interface PipelineOptions {
   allowSourceDrop?: boolean;
   /** Gives places without position (JDS) one from their address; by default none is geocoded. */
   geocode?: Geocoder;
+  /** Writes the hooks of featured events (see withHooks); without it, only production's are reused. */
+  hookWriter?: Classifier | null;
 }
 
 export interface PipelineResult {
@@ -44,14 +47,14 @@ export interface PipelineResult {
 /**
  * Scrape, classify, merge, geocode and copy images. Throws PipelineError if any enabled source fails or yields
  * nothing, drops by more than MAX_SOURCE_DROP_PERCENT since production, if most images cannot be copied, or if
- * the geocoding service fails on more than MAX_FAILED_GEOCODING_PERCENT of the addresses.
+ * the geocoding service fails on more than MAX_FAILED_GEOCODING_PERCENT of the addresses. Hooks never fail it.
  */
 export async function runPipeline(
   sources: Source[],
   classifier: Classifier | null,
   copyImages: ImageCopier,
   now: Date = new Date(),
-  { baseline = async () => null, allowSourceDrop = false, geocode = noGeocoding }: PipelineOptions = {},
+  { baseline = async () => null, allowSourceDrop = false, geocode = noGeocoding, hookWriter = null }: PipelineOptions = {},
 ): Promise<PipelineResult> {
   if (allowSourceDrop) {
     console.warn("WARNING: ALLOW_SOURCE_DROP is on, source drops will not fail the build. Remove it after this build.");
@@ -67,7 +70,7 @@ export async function runPipeline(
   const [results, previous] = await Promise.all([
     Promise.allSettled(enabled.map((s) => s.scrape(window))),
     baseline().catch((err: unknown) => {
-      console.warn(`Production counts unavailable (${String(err)}): source volume guard skipped`);
+      console.warn(`Production counts unavailable (${String(err)}): source volume guard skipped, hooks written again`);
       return null;
     }),
   ]);
@@ -82,7 +85,7 @@ export async function runPipeline(
       raw.push(...result.value);
     }
   });
-  const drops = previous ? sourceDrops(previous, counts) : [];
+  const drops = previous ? sourceDrops(previous.sources, counts) : [];
   if (allowSourceDrop) {
     if (drops.length) console.warn("ALLOW_SOURCE_DROP set, publishing despite:", drops);
   } else {
@@ -95,7 +98,9 @@ export async function runPipeline(
   if (merged.length < MIN_EVENTS) {
     throw new PipelineError([`only ${merged.length} events after merge (minimum ${MIN_EVENTS})`]);
   }
-  const events = await withLocalImages(await withPlaces(merged, geocode), copyImages);
+  const located = await withLocalImages(await withPlaces(merged, geocode), copyImages);
+  // After images: whether an event can be the hero depends on its image.
+  const events = await withHooks(located, hookWriter, previous?.hooks ?? new Map(), window.today);
   const withPosition = events.filter((e) => e.lat !== undefined).length;
   const withoutSector = events.filter((e) => !e.sector).length;
   console.log(`Places: ${withPosition}/${events.length} events with a position, ${withoutSector} without sector`);

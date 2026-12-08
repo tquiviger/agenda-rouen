@@ -31,8 +31,15 @@ export function isTransient(err: unknown): boolean {
 /** Empty or truncated output happens occasionally; one more try usually fixes it. */
 const MAX_PARSE_RETRIES = 1;
 
-/** Items are sent as {"0": item, ...} and answers read back by index, so rewritten keys cannot cause misses. */
-export function geminiClassifier(apiKey: string, model: string = DEFAULT_MODEL): Classifier {
+/**
+ * Items are sent as {"0": item, ...} and answers read back by index, so rewritten keys cannot cause misses.
+ * `retry: false` makes a single request: for optional work, which must not spend the daily quota on retries.
+ */
+export function geminiClassifier(
+  apiKey: string,
+  model: string = DEFAULT_MODEL,
+  { retry = true }: { retry?: boolean } = {},
+): Classifier {
   const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: TIMEOUT_MS } });
 
   return async (system, items) => {
@@ -53,7 +60,7 @@ export function geminiClassifier(apiKey: string, model: string = DEFAULT_MODEL):
         });
         text = response.text;
       } catch (err) {
-        if (isTransient(err) && attempt < MAX_RETRIES) {
+        if (retry && isTransient(err) && attempt < MAX_RETRIES) {
           await new Promise((r) => setTimeout(r, BACKOFF_BASE_MS * 2 ** attempt));
           continue;
         }
@@ -62,7 +69,7 @@ export function geminiClassifier(apiKey: string, model: string = DEFAULT_MODEL):
       try {
         return parseAnswers(text, items.length, model);
       } catch (err) {
-        if (parseFailures++ < MAX_PARSE_RETRIES) continue;
+        if (retry && parseFailures++ < MAX_PARSE_RETRIES) continue;
         throw err;
       }
     }

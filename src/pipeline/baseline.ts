@@ -1,5 +1,6 @@
 import { USER_AGENT } from "./http";
 import type { SourceCounts } from "../lib/types";
+import type { PublishedHooks } from "./hooks";
 import type { BaselineFetcher } from "./types";
 
 const FALLBACK_PRODUCTION_URL = "https://agenda-rouen.vercel.app/events.json";
@@ -23,15 +24,28 @@ export function productionBaseline(url: string, fetchImpl: typeof fetch = fetch)
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const { sources } = (await res.json()) as { sources?: unknown };
+      const { sources, events } = (await res.json()) as { sources?: unknown; events?: unknown };
       if (!isCounts(sources)) throw new Error("no valid `sources` field");
       if (!Object.keys(sources).length) throw new Error("empty `sources` field");
-      return sources;
+      return { sources, hooks: publishedHooks(events) };
     } catch (err) {
-      console.warn(`Production counts unavailable at ${url} (${String(err)}): source volume guard skipped`);
+      console.warn(`Production counts unavailable at ${url} (${String(err)}): source volume guard skipped, hooks written again`);
       return null;
     }
   };
+}
+
+/** Lenient: a malformed entry only costs its hook being written again. */
+function publishedHooks(events: unknown): PublishedHooks {
+  const hooks: PublishedHooks = new Map();
+  if (!Array.isArray(events)) return hooks;
+  for (const e of events as unknown[]) {
+    const { id, hook, hook_key } = (e ?? {}) as { id?: unknown; hook?: unknown; hook_key?: unknown };
+    if (typeof id === "string" && typeof hook === "string" && typeof hook_key === "string") {
+      hooks.set(id, { hook, key: hook_key });
+    }
+  }
+  return hooks;
 }
 
 function isCounts(value: unknown): value is SourceCounts {

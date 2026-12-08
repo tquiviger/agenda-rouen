@@ -72,6 +72,10 @@ export interface Event extends Located {
   continuous?: boolean;
   /** True free for everyone, false priced; absent when unknown or when the sources disagree. */
   free?: boolean;
+  /** Editorial line written at build for events that may be featured (src/pipeline/hooks.ts); absent otherwise. */
+  hook?: string;
+  /** Short hash of the description the hook was written from: the next build reuses the hook while it matches. */
+  hook_key?: string;
 }
 
 /** Raw event count per source name, before dedup. */

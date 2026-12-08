@@ -1,4 +1,5 @@
 import type { Event, Located, Session, SourceCounts } from "../lib/types";
+import type { PublishedHooks } from "./hooks";
 
 /** Event as scraped from a source, before classification. Dates are YYYY-MM-DD. `Located` fields: its place's. */
 export interface RawEvent extends Located {
@@ -31,8 +32,14 @@ export interface RawEvent extends Located {
 /** Event after merge, still pointing at the source's image. */
 export type MergedEvent = Omit<Event, "image_id"> & { image_url: string };
 
-/** Counts of the deployment in production, or null when unknown. */
-export type BaselineFetcher = () => Promise<SourceCounts | null>;
+/** What the build reuses or checks against from the deployment in production. */
+export interface Baseline {
+  sources: SourceCounts;
+  hooks: PublishedHooks;
+}
+
+/** The deployment in production, or null when unknown. */
+export type BaselineFetcher = () => Promise<Baseline | null>;
 
 export interface Source {
   name: string;

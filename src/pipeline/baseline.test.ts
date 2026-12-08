@@ -12,7 +12,25 @@ const json = (body: unknown, status = 200) => async () => new Response(JSON.stri
 describe("productionBaseline", () => {
   it("returns the per-source counts of the production file", async () => {
     const fetchImpl = fakeFetch(json({ generated_at: "x", sources: { jds: 216, openagenda_rouen: 182 }, events: [] }));
-    expect(await productionBaseline(EVENTS_URL, fetchImpl)()).toEqual({ jds: 216, openagenda_rouen: 182 });
+    expect((await productionBaseline(EVENTS_URL, fetchImpl)())?.sources).toEqual({ jds: 216, openagenda_rouen: 182 });
+  });
+
+  it("returns the published hooks by event id, ignoring malformed entries", async () => {
+    const events = [
+      { id: "a", hook: "Du jazz manouche au Hangar.", hook_key: "1234abcd" },
+      { id: "b" },
+      { id: "c", hook: 42, hook_key: "x" },
+      { id: "d", hook: "Sans clé." },
+      null,
+    ];
+    const fetchImpl = fakeFetch(json({ sources: { jds: 216 }, events }));
+    const baseline = await productionBaseline(EVENTS_URL, fetchImpl)();
+    expect(baseline?.hooks).toEqual(new Map([["a", { hook: "Du jazz manouche au Hangar.", key: "1234abcd" }]]));
+  });
+
+  it("returns no hooks when the production file has no events array", async () => {
+    const fetchImpl = fakeFetch(json({ sources: { jds: 216 } }));
+    expect((await productionBaseline(EVENTS_URL, fetchImpl)())?.hooks).toEqual(new Map());
   });
 
   it.each([
