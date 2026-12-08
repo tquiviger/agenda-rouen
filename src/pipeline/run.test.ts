@@ -109,16 +109,20 @@ describe("runPipeline", () => {
     /** Finds every address, except the not found and failing ones. */
     const fakeGeocoder =
       ({ notFound = [] as string[], failing = [] as string[] } = {}): Geocoder =>
-      async (addresses) => ({
-        places: new Map(
-          addresses
-            .filter((a) => !notFound.includes(a) && !failing.includes(a))
-            .map((a) => [a, { lat: 49.44, lng: 1.09, insee: "76540", postalCode: "76000" }]),
-        ),
-        notFound: notFound.filter((a) => addresses.includes(a)),
-        failures: failing.filter((a) => addresses.includes(a)).map((a) => `${a}: HTTP 503`),
-        total: addresses.length,
-      });
+      async (toGeocode) => {
+        const addresses = toGeocode.map((p) => p.address);
+        return {
+          places: new Map(
+            addresses
+              .filter((a) => !notFound.includes(a) && !failing.includes(a))
+              .map((a) => [a, { lat: 49.44, lng: 1.09, insee: "76540", postalCode: "76000" }]),
+          ),
+          venues: new Map(),
+          notFound: notFound.filter((a) => addresses.includes(a)),
+          failures: failing.filter((a) => addresses.includes(a)).map((a) => `${a}: HTTP 503`),
+          total: addresses.length,
+        };
+      };
     const address = (i: number) => `${i} Rue X, 76000 Rouen`;
 
     it("gives JDS places their geocoded position and sector, and leaves those not found without", async () => {
