@@ -12,7 +12,8 @@ import {
   type GeoJSONSourceSpecification,
 } from "maplibre-gl";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { distanceKm, mapPointKey, type MapPoint, type Position } from "@/lib/agenda";
+import { mapPointKey, type MapPoint, type Position } from "@/lib/agenda";
+import { framedPositions, ROUEN_CENTER } from "@/lib/map-frame";
 import type { Event } from "@/lib/types";
 
 // Loaded by MapLibre from its own URL at runtime: the bundler only sees it through this reference.
@@ -20,12 +21,7 @@ setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url)
 
 /** OpenFreeMap's public server: no key, attribution comes with its tiles. */
 const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
-const ROUEN: [number, number] = [1.0993, 49.4431];
 const MAX_FIT_ZOOM = 15;
-/** Farther from Rouen (Le Havre is still in FRAME_AREA), the visitor's dot is shown but not framed. */
-const USER_FRAME_KM = 15;
-/** About 70 km around Rouen: a source's misplaced point (a namesake commune far away) is shown but not framed. */
-const FRAME_AREA = { south: 48.8, north: 50.1, west: 0, east: 2.2 };
 // MapLibre paints need literal colours: keep in step with --accent and --accent-ink in globals.css.
 const ACCENT = "#d7ff3b";
 const ACCENT_INK = "#0d0d0f";
@@ -73,22 +69,54 @@ function toGeoJson(points: MapPoint[]) {
   };
 }
 
-const inFrameArea = (p: Position) =>
-  p.lat >= FRAME_AREA.south && p.lat <= FRAME_AREA.north && p.lng >= FRAME_AREA.west && p.lng <= FRAME_AREA.east;
+/** OSMF attribution guidelines: collapsible credits must show first, and may fold on their own after 5 s. */
+const CREDITS_FOLD_MS = 5000;
 
 /**
- * Frames the points around Rouen (all of them when none is), Rouen itself when there are none. The visitor's
- * position, within USER_FRAME_KM of Rouen, is kept in the frame.
+ * MapLibre opens compact credits once they fill in, over the bottom of a phone-sized map, and folds them only on a
+ * drag or its "i" button: folded CREDITS_FOLD_MS after they first show, unless the visitor used "i" meanwhile.
+ * Relies on MapLibre 6's class and `<details>` state: check it on a MapLibre upgrade. Returns the cleanup.
  */
-function frame(map: MapLibreMap, all: Position[], animate: boolean, user?: Position) {
-  const near = all.filter(inFrameArea);
-  const points = [...(near.length ? near : all), ...(user && distanceKm(user, { lat: ROUEN[1], lng: ROUEN[0] }) <= USER_FRAME_KM ? [user] : [])];
-  if (!points.length) {
-    map.jumpTo({ center: ROUEN, zoom: 12 });
+function foldCreditsLater(map: MapLibreMap): () => void {
+  const credits = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+  const button = credits?.querySelector(".maplibregl-ctrl-attrib-button");
+  if (!credits || !button) return () => {};
+  const shown = () => credits.classList.contains("maplibregl-compact-show");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const observer = new MutationObserver(() => {
+    if (shown()) startTimer();
+  });
+  const startTimer = () => {
+    observer.disconnect();
+    timer = setTimeout(fold, CREDITS_FOLD_MS);
+  };
+  const stop = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    button.removeEventListener("click", stop);
+  };
+  const fold = () => {
+    stop();
+    // Not shown: a drag folded them already.
+    if (!shown()) return;
+    credits.classList.remove("maplibregl-compact-show");
+    credits.removeAttribute("open");
+  };
+  // A visitor's own toggle is never undone.
+  button.addEventListener("click", stop);
+  if (shown()) startTimer();
+  else observer.observe(credits, { attributeFilter: ["class"] });
+  return stop;
+}
+
+function frame(map: MapLibreMap, points: MapPoint[], animate: boolean, user?: Position) {
+  const framed = framedPositions(points, user);
+  if (!framed.length) {
+    map.jumpTo({ center: ROUEN_CENTER, zoom: 12 });
     return;
   }
   const bounds = new LngLatBounds();
-  for (const p of points) bounds.extend([p.lng, p.lat]);
+  for (const p of framed) bounds.extend([p.lng, p.lat]);
   map.fitBounds(bounds, { padding: 48, maxZoom: MAX_FIT_ZOOM, animate });
 }
 
@@ -193,7 +221,7 @@ export default function EventMap({ className, points, onOpen, origin }: Props) {
     const map = new MapLibreMap({
       container: container.current,
       style: STYLE_URL,
-      center: ROUEN,
+      center: ROUEN_CENTER,
       zoom: 12,
       attributionControl: { compact: true },
       locale: LOCALE,
@@ -201,6 +229,7 @@ export default function EventMap({ className, points, onOpen, origin }: Props) {
       cooperativeGestures: true,
     });
     mapRef.current = map;
+    const stopFoldingCredits = foldCreditsLater(map);
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
     // Fatal: the style, or a source's TileJSON, never loading. A tile, sprite or glyph in error only leaves a gap.
@@ -244,6 +273,7 @@ export default function EventMap({ className, points, onOpen, origin }: Props) {
     }
 
     return () => {
+      stopFoldingCredits();
       map.remove();
       mapRef.current = null;
     };
