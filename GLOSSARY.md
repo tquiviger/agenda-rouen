@@ -52,6 +52,10 @@ _Avoid_ : favori, kept
 Le fichier `.ics` des événements d'une catégorie, mis à jour à chaque build, auquel le visiteur s'abonne depuis son agenda. Dans le code : *feed*.
 _Avoid_ : flux, export (réservé à l'ajout d'un événement ou de « Mes sorties »)
 
+**Flux RSS** :
+Le fichier `/rss.xml` des événements des 7 jours qui suivent le build, mis à jour à chaque build, que le visiteur suit dans un lecteur RSS. Seul emploi admis de « flux ». Dans le code : *rss* (*feed* désigne le calendrier de catégorie).
+_Avoid_ : fil, newsletter
+
 **Accroche** :
 La phrase de 15 mots au plus, tirée de la description, que le site affiche sous le titre d'un événement mis en avant (en tête d'onglet ou dans le carrousel). Dans le code : *hook*.
 _Avoid_ : résumé, teaser, chapeau
