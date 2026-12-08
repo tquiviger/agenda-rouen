@@ -69,6 +69,23 @@ function toGeoJson(points: MapPoint[]) {
   };
 }
 
+/**
+ * MapLibre opens compact credits the first time they fill in (the style's sources loaded), over the bottom of a
+ * phone-sized map: folded once instead, as after a drag. Its "i" button opens them. Returns the cleanup.
+ */
+function foldCreditsOnce(map: MapLibreMap): () => void {
+  const credits = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+  if (!credits) return () => {};
+  const observer = new MutationObserver(() => {
+    if (!credits.classList.contains("maplibregl-compact-show")) return;
+    observer.disconnect();
+    credits.classList.remove("maplibregl-compact-show");
+    credits.removeAttribute("open");
+  });
+  observer.observe(credits, { attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
+
 /** Fits the view to `framedPositions`, Rouen itself when there is nothing to frame. */
 function frame(map: MapLibreMap, points: MapPoint[], animate: boolean, user?: Position) {
   const framed = framedPositions(points, user);
@@ -190,6 +207,7 @@ export default function EventMap({ className, points, onOpen, origin }: Props) {
       cooperativeGestures: true,
     });
     mapRef.current = map;
+    const stopFoldingCredits = foldCreditsOnce(map);
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
     // Fatal: the style, or a source's TileJSON, never loading. A tile, sprite or glyph in error only leaves a gap.
@@ -233,6 +251,7 @@ export default function EventMap({ className, points, onOpen, origin }: Props) {
     }
 
     return () => {
+      stopFoldingCredits();
       map.remove();
       mapRef.current = null;
     };
