@@ -1,11 +1,12 @@
 import { isContinuousBySessions } from "../../lib/continuity";
 import { addDays, isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
+import type { SourceName } from "../../lib/sources";
 import type { Located, Session } from "../../lib/types";
 import { webUrl } from "../../lib/web-url";
 import { detectFree } from "../free";
 import { fetchJson } from "../http";
 import { locatedFields, roundCoordinate, sectorOf } from "../places";
-import type { DateWindow, RawEvent, Source } from "../types";
+import type { DateWindow, LabeledSource, RawEvent } from "../types";
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 50;
@@ -13,7 +14,7 @@ const MAX_PAGES = 50;
 export const AGENDAS = {
   openagenda_metropole: 11362982,
   openagenda_bibliotheques: 8049538,
-} as const;
+} as const satisfies Partial<Record<SourceName, number>>;
 
 type Multilingual = string | Record<string, string> | null | undefined;
 
@@ -47,8 +48,8 @@ interface OaPage {
   sort?: (string | number)[];
 }
 
-export function openAgendaSources(): Source[] {
-  return Object.entries(AGENDAS).map(([name, uid]) => ({
+export function openAgendaSources(): LabeledSource[] {
+  return (Object.entries(AGENDAS) as [keyof typeof AGENDAS, number][]).map(([name, uid]) => ({
     name,
     enabled: true,
     scrape: (window) => scrapeAgenda(name, uid, window),
