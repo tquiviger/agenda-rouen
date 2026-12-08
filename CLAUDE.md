@@ -27,4 +27,5 @@ Static Next.js site on Vercel, no database. A daily cron redeploys; the build ru
 - Never compute today or now during render: use `useNow` (the page is prerendered, hydration mismatch otherwise).
 - Canonical, Open Graph and feed URLs use `productionOrigin()`, previews included.
 - No image from a third-party host; the service worker (`public/sw.js`) must be checked when adding a route.
+- The category placeholder (`src/lib/placeholder.ts`) never counts as an image: cover choice keeps requiring `image_id`.
 - Source tests use real captured fixtures (`__fixtures__/`); recapture when a site changes.
