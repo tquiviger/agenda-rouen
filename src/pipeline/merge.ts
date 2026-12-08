@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { EVENT_ID_LENGTH, type Category, type Located, type Session } from "../lib/types";
+import { searchText } from "../lib/text";
 import { webUrl } from "../lib/web-url";
 import { SOURCE_CATEGORY_OVERRIDES } from "./classify";
 import { locatedFields } from "./places";
@@ -15,15 +16,14 @@ import type { MergedEvent, RawEvent } from "./types";
  * also matches, on the same day and place: see `titleKeys`.
  *
  * A group is dropped only if every entry in it has a dropped category. The kept entry is the first
- * non-dropped one from an overridden source, else the one with the richest description.
+ * non-dropped one from an overridden source, else the one with the richest `keyText`. The event takes the richest
+ * description of its non-dropped entries, whichever one has it.
  *
  * Then series (one announcement per date) become one event with sessions: see `groupSeries`.
  */
 export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category | null>): MergedEvent[] {
   const priority = (e: RawEvent) => (e.source in SOURCE_CATEGORY_OVERRIDES ? 0 : 1);
-  const sorted = [...raw].sort(
-    (a, b) => priority(a) - priority(b) || b.description.length - a.description.length,
-  );
+  const sorted = [...raw].sort((a, b) => priority(a) - priority(b) || keyText(b).length - keyText(a).length);
 
   // Events with sessions start the groups, so cards for different session days all join theirs.
   const groupingOrder = [...sorted].sort((a, b) => Number(hasSessionDays(b)) - Number(hasSessionDays(a)));
@@ -43,20 +43,44 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
     groupsByTitle.set(title, groups);
   }
 
-  const events: MergedEvent[] = [];
+  const merged: Keyed[] = [];
   const rank = new Map(sorted.map((e, i) => [e, i]));
   for (const unordered of [...groupsByTitle.values()].flat()) {
     const group = unordered.sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
     const kept = group.find((e) => categories.get(e) !== null);
     if (!kept) continue;
-    events.push(toEvent(kept, group, categories.get(kept) ?? "autre"));
+    // `kept` is the first non-dropped entry, so it wins ties.
+    const described = richest(group.filter((e) => categories.get(e) !== null), (e) => e.description);
+    merged.push({ event: toEvent(kept, group, categories.get(kept) ?? "autre", described), keyText: keyText(kept) });
   }
-  return groupSeries(events).sort((a, b) => a.date_start.localeCompare(b.date_start) || a.title.localeCompare(b.title, "fr"));
+  return groupSeries(merged).sort((a, b) => a.date_start.localeCompare(b.date_start) || a.title.localeCompare(b.title, "fr"));
 }
 
-function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedEvent {
+/**
+ * Ranks entries and keys series: a source's summary, never the longer text that replaced it as description, so that
+ * text changes no id, place, time, series or series title.
+ */
+const keyText = (e: RawEvent) => e.summary ?? e.description;
+
+/** A merged event with the `keyText` of its kept entry. */
+interface Keyed {
+  event: MergedEvent;
+  keyText: string;
+}
+
+/** The description of `e`, and the summary it replaced when it does not contain it, so search still finds it. */
+function describedBy(e: { description: string; summary?: string }): { description: string; summary?: string } {
+  const { description, summary } = e;
+  return summary && !searchText(description).includes(searchText(summary)) ? { description, summary } : { description };
+}
+
+/** The first entry with the longest `text`. */
+const richest = <T,>(entries: T[], text: (e: T) => string): T =>
+  entries.reduce((best, e) => (text(e).length > text(best).length ? e : best));
+
+function toEvent(kept: RawEvent, group: RawEvent[], category: Category, described: RawEvent): MergedEvent {
   const withImage = [kept, ...group].find((e) => e.image_url);
-  // Only OpenAgenda lists sessions: its entry gives them, whichever entry is kept for the text.
+  // Only OpenAgenda lists sessions: its entry gives them, whichever entry is kept.
   const withSessions = [kept, ...group].find((e) => e.sessions);
   // A card for one session day gives only its text: it must not change the id (ICS UID), place or time.
   const identity = withSessions && isSessionDayOf(kept, withSessions) ? withSessions : kept;
@@ -69,14 +93,14 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
   const id =
     hasSessionDays(identity) || subtitled.length === group.length ? eventId(identity) : subtitled.map(eventId).sort()[0];
   const dateStart = group.reduce((min, e) => (e.date_start < min ? e.date_start : min), kept.date_start);
-  // The entry kept for its text may cover fewer days than another source (e.g. remaining sessions).
+  // The kept entry may cover fewer days than another source (e.g. remaining sessions).
   const lastEnd = group.reduce((max, e) => (endOf(e) > max ? endOf(e) : max), endOf(kept));
   // A JDS card without street address: an entry with a position (OpenAgenda) gives the whole place, kept consistent.
   const place = (!hasStreetAddress(identity) && group.find((e) => e.lat !== undefined && hasStreetAddress(e))) || identity;
   return {
     id,
     title,
-    description: kept.description,
+    ...describedBy(described),
     date_start: dateStart,
     date_end: lastEnd === dateStart ? kept.date_end : lastEnd,
     time: identity.time,
@@ -95,41 +119,46 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category): MergedE
 }
 
 /**
- * Events sharing their normalized title and the first words of their description are one series,
+ * Events sharing their normalized title and the first words of their `keyText` are one series,
  * wherever each date takes place. Only single-day events and events with sessions, with a
- * description and a place, join one: continuous events and date ranges stay as they are.
+ * `keyText` and a place, join one: continuous events and date ranges stay as they are.
  */
-function groupSeries(events: MergedEvent[]): MergedEvent[] {
-  const byKey = new Map<string, MergedEvent[]>();
+function groupSeries(merged: Keyed[]): MergedEvent[] {
+  const byKey = new Map<string, Keyed[]>();
   const result: MergedEvent[] = [];
-  for (const e of events) {
-    // Without a description, a title (often with just a city on JDS) is too weak a match.
+  for (const keyed of merged) {
+    const { event: e, keyText } = keyed;
+    // Without a `keyText`, a title (often with just a city on JDS) is too weak a match.
     const canJoinSeries =
-      (hasSessionDays(e) || (isSingleDay(e) && !e.continuous)) && !!normalize(e.description) && !!normalize(e.location);
+      (hasSessionDays(e) || (isSingleDay(e) && !e.continuous)) && !!normalize(keyText) && !!normalize(e.location);
     if (!canJoinSeries) {
       result.push(e);
       continue;
     }
-    const key = seriesKey(e);
-    byKey.set(key, [...(byKey.get(key) ?? []), e]);
+    const key = seriesKey(e.title, keyText);
+    byKey.set(key, [...(byKey.get(key) ?? []), keyed]);
   }
-  for (const [key, members] of byKey) result.push(members.length > 1 ? toSeries(key, members) : members[0]);
+  for (const [key, members] of byKey) result.push(members.length > 1 ? toSeries(key, members) : members[0].event);
   return result;
 }
 
-const DESCRIPTION_START_WORDS = 10;
+const KEY_TEXT_START_WORDS = 10;
 
-// JDS cuts its excerpts at varying lengths, so only the start of the description is compared.
-const seriesKey = (e: MergedEvent) =>
-  [normalize(e.title), normalize(e.description).split(" ").slice(0, DESCRIPTION_START_WORDS).join(" ")].join("|");
+// JDS cuts its excerpts at varying lengths, so only the start of the `keyText` is compared.
+const seriesKey = (title: string, keyText: string) =>
+  [normalize(title), normalize(keyText).split(" ").slice(0, KEY_TEXT_START_WORDS).join(" ")].join("|");
 
-function toSeries(key: string, members: MergedEvent[]): MergedEvent {
-  const byDate = [...members].sort((a, b) => a.date_start.localeCompare(b.date_start) || a.time.localeCompare(b.time));
+function toSeries(key: string, members: Keyed[]): MergedEvent {
+  const keyedByDate = [...members].sort(
+    ({ event: a }, { event: b }) => a.date_start.localeCompare(b.date_start) || a.time.localeCompare(b.time),
+  );
+  const byDate = keyedByDate.map((m) => m.event);
   // A place without address is usually a JDS card whose detail page failed or gave none, often just the city: it never gives the event its place or links.
   const isVague = (e: MergedEvent) => !e.address && byDate.some((other) => other.address);
   const first = byDate.find((e) => !isVague(e)) ?? byDate[0];
   const dateStart = byDate[0].date_start;
-  const richest = byDate.reduce((best, e) => (e.description.length > best.description.length ? e : best));
+  // Gives the title (in the page path), category and image; the text comes from the richest description.
+  const { event: lead } = richest(keyedByDate, (m) => m.keyText);
   const placed = (some: MergedEvent[]) => some.flatMap((e) => sessionsOf(e).map((s) => withPlace(s, e, first, byDate)));
   const precise = placed(byDate.filter((e) => !isVague(e)));
   const preciseSlots = new Set(precise.map((s) => `${s.date} ${s.start}`));
@@ -139,17 +168,17 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   const sessionsUntil = byDate.map((e) => e.sessions_until ?? "").sort().at(-1);
   return {
     id: seriesId(key, byDate),
-    title: richest.title,
-    description: richest.description,
+    title: lead.title,
+    ...describedBy(richest(byDate, (e) => e.description)),
     date_start: dateStart,
     date_end: lastEnd === dateStart ? null : lastEnd,
     time: first.time,
     location: first.location,
     address: first.address,
     ...positionAt(first.location, byDate),
-    category: richest.category,
+    category: lead.category,
     urls: first.urls,
-    image_url: [richest, ...byDate].find((e) => e.image_url)?.image_url ?? "",
+    image_url: [lead, ...byDate].find((e) => e.image_url)?.image_url ?? "",
     sources: unique(byDate.flatMap((e) => e.sources)),
     ...freeField(byDate),
     sessions,
@@ -182,7 +211,7 @@ function positionAt(location: string, entries: (Located & { location: string })[
  * Id policy (the id is the ICS UID): it must not change between builds because the window moves, a date
  * joins or leaves, or another source wins the text. Events outside series keep `eventId`. A series
  * takes the id of its event with sessions over several days, which a card joining it must not change,
- * else hashes its key (title and start of description): no dates, no place, since the first date and
+ * else hashes its key (title and start of `keyText`, never a source's long text): no dates, no place, since the first date and
  * its place change as dates leave the window. A series that drops to one date takes that
  * date's own id again, and one with several events with sessions (one per place) takes the smallest
  * of their ids, which changes when that event leaves: unavoidable without keeping state between builds.

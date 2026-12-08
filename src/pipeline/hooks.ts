@@ -34,7 +34,7 @@ export const MAX_HOOKS_PER_BUILD = 150;
 
 /** Under this, a description ("Visite guidée") has no fact for a hook. */
 const MIN_DESCRIPTION_WORDS = 6;
-/** Sources give 200 at most today: a guard on the request size should one start sending full texts. */
+/** OpenAgenda texts are cut near 500 already, the others are 200 at most: a guard on the request size. */
 const MAX_DESCRIPTION_CHARS = 500;
 /** 15 words of normal length fit; catches an answer made of a few run-together words or a URL. */
 const MAX_HOOK_CHARS = 140;
@@ -65,7 +65,8 @@ export const descriptionKey = (description: string): string =>
 export function validHook(text: string, title: string, description: string): string | null {
   const hook = unquoted(text.trim());
   if (!hook || /[\n!"«»“”—–]|\s-\s|\p{Extended_Pictographic}/u.test(hook) || LINK.test(hook)) return null;
-  if (sentences(hook).length > 1) return null;
+  // The split hooks were published under: a published hook is checked again on reuse and must stay accepted.
+  if (sentences(hook, { frenchSpacing: false }).length > 1) return null;
   if (hook.length > MAX_HOOK_CHARS || hook.split(/\s+/).length > HOOK_MAX_WORDS) return null;
   if (comparable(hook) === comparable(title)) return null;
   const own = significantWords(description);
@@ -180,9 +181,12 @@ export async function withHooks(
 }
 
 function hasFacts(e: Event): boolean {
-  const description = squash(e.description);
-  return description.split(" ").length >= MIN_DESCRIPTION_WORDS && comparable(description) !== comparable(e.title);
+  return hasEnoughWords(e.description) && comparable(e.description) !== comparable(e.title);
 }
+
+/** Whether a description is long enough to write a hook from, whatever it says. */
+export const hasEnoughWords = (description: string): boolean =>
+  squash(description).split(" ").length >= MIN_DESCRIPTION_WORDS;
 
 function hookItem(e: Event): string {
   return `titre : ${e.title} | description : ${[...squash(e.description)].slice(0, MAX_DESCRIPTION_CHARS).join("")}`;

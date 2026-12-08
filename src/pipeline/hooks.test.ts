@@ -222,6 +222,11 @@ describe("validHook", () => {
     expect(validHook(hook, title, "Le chœur de Paul Dupont chante la Passion selon saint Jean.")).toBe(hook);
   });
 
+  it("keeps a question written the French way, as published hooks have it", () => {
+    const hook = "Vous apprenez le français ? Ce rendez-vous est pour vous";
+    expect(validHook(hook, "Ateliers de conversation", "Vous apprenez le français ? Ce rendez-vous est pour vous.")).toBe(hook);
+  });
+
   it.each([
     ["empty", "  "],
     ["more than 15 words", "un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize"],

@@ -6,6 +6,11 @@ import type { PublishedHooks } from "./hooks";
 export interface RawEvent extends Located {
   title: string;
   description: string;
+  /**
+   * The source's own summary, only when `description` holds a longer text instead. The merge ranks entries and keys
+   * series on it, so that text changes no id (see `keyText` in merge.ts), and keeps it for search (`Event.summary`).
+   */
+  summary?: string;
   date_start: string;
   date_end: string | null;
   /** HH:MM, or "" when unknown. */

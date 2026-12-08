@@ -24,7 +24,7 @@ Static Next.js site on Vercel, no database. A daily cron redeploys; the build ru
 ## Rules
 
 - Failing the build is the error-handling strategy (`PipelineError`): Vercel keeps the previous deployment. Never swallow source or classification errors.
-- The event id (ICS UID, page slug, saved events key) must stay stable between builds. Read the comment on `seriesId` before touching ids.
+- The event id (ICS UID, page slug, saved events key) must stay stable between builds. Read the comment on `seriesId` before touching ids. Series ids and the merge's kept entry read a source's summary: a source that replaces it with a longer `description` keeps it in `summary`.
 - Dates are `YYYY-MM-DD` strings (`src/lib/dates.ts`), never local `Date` objects.
 - Never compute today or now during render: use `useNow` (the page is prerendered, hydration mismatch otherwise).
 - Canonical, Open Graph and feed URLs use `productionOrigin()`, previews included.

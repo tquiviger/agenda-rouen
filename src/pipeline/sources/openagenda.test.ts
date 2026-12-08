@@ -131,6 +131,7 @@ describe("parseOpenAgendaEvent on a real API page", () => {
       "S'emparer du paysage",
       "Installations lumineuses à l'Aître Saint-Maclou",
       "Ensemble nous sommes Monet, l’incroyable défi",
+      "Sorcellerie",
     ]);
   });
 
@@ -151,7 +152,26 @@ describe("parseOpenAgendaEvent on a real API page", () => {
       ["Maison de l'Université", 49.45823, 1.0685, "metropole"],
       ["Aître Saint-Maclou", 49.43986, 1.09944, "rive-droite"],
       ["Porte 10 Espace d'exposition au CHU", 49.44057, 1.107, "rive-droite"],
+      ["Place Saint-Sever", 49.43063, 1.08533, "rive-gauche"],
     ]);
+  });
+
+  it("keeps a summary of 6 words or more, even with a long description", () => {
+    expect(events.slice(0, 3).map((e) => [e?.description, e?.summary])).toEqual([
+      ["Cela fait 3 ans que notre puzzle est assemblé en moins de 10 jours.", undefined],
+      [expect.stringMatching(/^Chaque jour, nous traversons des paysages/), "Automne Curieux"],
+      ["Un Noël tropical et lumineux s’empare de l’Aître Saint-Maclou pour les fêtes", undefined],
+    ]);
+  });
+
+  it("cuts a long description of more than 500 characters at a line or sentence end past 400, else at a word", () => {
+    const sorcellerie = events.find((e) => e?.title === "Sorcellerie")!;
+    expect(sorcellerie.description).toBe(
+      "Sorcellerie est une quadrilogie de livres dont vous êtes le héros, publiée dans les années 80 et écrite par l’un des maîtres du genre, Steve Jackson. Guillaume Alix l’adapte en une série de quatre spectacles interactifs dans un univers entre Harry Potter et le Seigneur des Anneaux. Les spectateurs, munis d’une télécommande, votent et contrôlent un inventaire projeté sur scène et font évoluer l’histoire au gré de leurs décisions…",
+    );
+    const ends = ["moins de 10 jours.", "en avion ou même en…", "pour les fêtes", "en passant par Londres…", "de leurs décisions…"];
+    // The description itself when it does not end as expected, so a failure shows it.
+    expect(events.map((e, i) => (e?.description.endsWith(ends[i]) ? ends[i] : e?.description))).toEqual(ends);
   });
 });
 
@@ -243,6 +263,44 @@ describe("parseOpenAgendaEvent edge cases", () => {
   it("rejects events without title or start date", () => {
     expect(parseOpenAgendaEvent({ ...base, title: "" }, "x", WINDOW)).toBeNull();
     expect(parseOpenAgendaEvent({ ...base, firstTiming: null }, "x", WINDOW)).toBeNull();
+  });
+});
+
+describe("parseOpenAgendaEvent description", () => {
+  const described = (description: string, longDescription?: string) =>
+    parseOpenAgendaEvent({ ...base, description, longDescription }, "x", WINDOW)!;
+
+  it("replaces a summary of under 6 words with the long description, as plain text, and keeps the summary aside", () => {
+    const event = described("Rouen Givrée", "Un spectacle **interactif** dont vous êtes le héros.  \nÀ partir de 6 ans");
+    expect(event.description).toBe("Un spectacle interactif dont vous êtes le héros.\nÀ partir de 6 ans");
+    expect(event.summary).toBe("Rouen Givrée");
+  });
+
+  it("keeps a short summary when there is no long description", () => {
+    for (const longDescription of [undefined, "", "  \n"]) {
+      const event = described("Rouen Givrée", longDescription);
+      expect([event.description, event.summary]).toEqual(["Rouen Givrée", undefined]);
+    }
+  });
+
+  const words = (count: number) => Array.from({ length: count }, (_, i) => `mot${i}`).join(" ");
+
+  it("cuts at the last word before 500 characters when no line or sentence ends after the first 400", () => {
+    // 15 + 10 × 5 + 72 × 6 = 497 characters, then "mot82" crosses 500.
+    expect(described("Atelier", `Ouvert à tous. ${words(120)}`).description).toBe(`Ouvert à tous. ${words(82)}…`);
+    // The sentence ends at 314 characters; "mot31" crosses 500.
+    expect(described("Atelier", `${words(54)}. Suite ${words(120)}`).description).toBe(`${words(54)}. Suite ${words(31)}…`);
+  });
+
+  it("cuts after a question or exclamation mark written with a space before it, as French writes it", () => {
+    // The question ends at 422 characters.
+    expect(described("Projection", `${words(70)} des plumes ? À travers ${words(40)}`).description).toBe(`${words(70)} des plumes…`);
+    expect(described("Projection", `${words(70)} des plumes\u202f! À travers ${words(40)}`).description).toBe(`${words(70)} des plumes…`);
+  });
+
+  it("ends a cut after an exclamation or a question with the ellipsis alone", () => {
+    // The first line ends at 422 characters.
+    expect(described("Atelier", `${words(70)} de chaleur !\nSuite : ${words(40)}`).description).toBe(`${words(70)} de chaleur…`);
   });
 });
 

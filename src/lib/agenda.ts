@@ -162,7 +162,7 @@ function matchesSearch(original: Event, shown: Event, query: string): boolean {
     parts = {
       head: searchText(`${original.title} ${original.location}`),
       places: searchText(sessionPlaces(original)),
-      tail: searchText(original.description),
+      tail: searchText(`${original.description} ${original.summary ?? ""}`),
     };
     searchParts.set(original, parts);
   }

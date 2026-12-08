@@ -122,6 +122,11 @@ describe("visibleEvents", () => {
     expect(titles(visibleEvents([visit], { ...NO_FILTER, query: "l'aitre saint-maclou" }, TODAY))).toEqual([visit.title]);
     expect(titles(visibleEvents([visit], { ...NO_FILTER, query: "saint maclou rouen" }, TODAY))).toEqual([]);
   });
+
+  it("finds an event by the source summary its description replaced", () => {
+    const show = event({ title: "Sorcellerie", description: "Un spectacle interactif dont vous êtes le héros.", summary: "Rouen Givrée" });
+    expect(titles(visibleEvents([show], { ...NO_FILTER, query: "rouen givree" }, TODAY))).toEqual(["Sorcellerie"]);
+  });
 });
 
 describe("buildTab", () => {
