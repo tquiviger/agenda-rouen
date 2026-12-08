@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Located } from "../lib/types";
 import { fetchWithRetry } from "./http";
-import { locatedFields, normalizeName, postalDigits, roundCoordinate, sectorOf } from "./places";
+import { locatedFields, normalizeName, postalDigits, ROUEN, roundCoordinate, sectorOf } from "./places";
 import type { MergedEvent } from "./types";
 
 /** What the geocoding of an address keeps: no position when only the commune is known. */
@@ -33,8 +33,8 @@ export interface GeocodeResult {
   /** "address: reason" for each address the service failed on (network, timeout, 429, 5xx), after retries. */
   failures: string[];
   /**
-   * Distinct lookups, the base of the failure limit: addresses (spellings that differ only by case, accents or
-   * punctuation count once), then venues looked up by name.
+   * Distinct addresses (spellings that differ only by case, accents or punctuation count once): the base of the failure
+   * limit. Venues looked up by name never count: their failures leave the place in its commune.
    */
   total: number;
 }
@@ -66,7 +66,7 @@ const GEOCODE_RETRIES = 2;
 const GEOCODE_BUDGET_MS = 60_000;
 
 /** Bumped when what an entry means changes, so older entries are asked again. */
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 
 /**
  * "76000 Rouen", "76 000 Rouen", "76037 Rouen Cedex 1", "Rouen": a town, maybe a postal code, no street. Also matches
@@ -85,7 +85,7 @@ type Feature = {
 /** The points of interest index answers lists: names, and every postal code and commune the point touches. */
 type PoiFeature = {
   geometry?: { coordinates?: [number, number] };
-  properties?: { score?: number; name?: string[]; toponym?: string; citycode?: string[] };
+  properties?: { score?: number; name?: string[]; toponym?: string; citycode?: string[]; postcode?: string[] };
 };
 
 /** Enough to see two points of the same name apart, and to look past the duplicates the index holds. */
@@ -107,17 +107,15 @@ export function geoplateformeGeocoder({
     const notFoundKeys = new Set<string>();
     const refused: string[] = [];
     const failed = new Map<string, string>();
-    let total = keys.length;
-    const overLimit = () => failed.size * 100 > total * MAX_FAILED_GEOCODING_PERCENT;
+    const overLimit = () => failed.size * 100 > keys.length * MAX_FAILED_GEOCODING_PERCENT;
     // One address per key: its first spelling.
     const spelling = new Map<string, string>(addresses.map((a): [string, string] => [cacheKey(a), a]).reverse());
 
-    /** Runs each lookup (true when found) under the budget and the failure limit. */
+    /** Runs each lookup (true when found) under the budget and the failure limit on addresses. */
     const runAll = async (
       lookups: { key: string; label: string; run: () => Promise<boolean> }[],
       onNotFound: (key: string) => void,
-      /** Lookups the budget leaves out: failures by default; venues only improve a place, so they need not fail the build. */
-      onBudgetSpent: (label: string) => void = (label) => failed.set(label, "time budget spent"),
+      onFailure: (label: string, reason: string) => void,
     ) => {
       let next = 0;
       const worker = async () => {
@@ -126,11 +124,11 @@ export function geoplateformeGeocoder({
           const { key, label, run } = lookups[i];
           // The build fails past the limit anyway: no need to wait for the rest.
           if (overLimit()) {
-            failed.set(label, "not asked, the service is failing");
+            onFailure(label, "not asked, the service is failing");
             continue;
           }
           if (Date.now() >= deadline) {
-            onBudgetSpent(label);
+            onFailure(label, "time budget spent");
             continue;
           }
           try {
@@ -140,7 +138,7 @@ export function geoplateformeGeocoder({
               onNotFound(key);
               refused.push(`${label}: ${err.message}`);
             } else {
-              failed.set(label, err instanceof Error ? err.message : String(err));
+              onFailure(label, err instanceof Error ? err.message : String(err));
             }
           }
         }
@@ -164,6 +162,7 @@ export function geoplateformeGeocoder({
         },
       })),
       (key) => notFoundKeys.add(key),
+      (label, reason) => failed.set(label, reason),
     );
 
     // Places whose address gave only the commune: their venue name may position them.
@@ -171,16 +170,18 @@ export function geoplateformeGeocoder({
     for (const { location, address } of queries) {
       const commune = known.get(cacheKey(address));
       if (!commune || commune.lat !== undefined || !(isStreet(location) || venueName(location, address))) continue;
-      venueKeys.set(venueKey(commune.insee, location), { location, address, insee: commune.insee });
+      const key = venueKey(commune.insee, location);
+      // The first place asks: its address only gives the commune's name, ignored in the venue's.
+      if (!venueKeys.has(key)) venueKeys.set(key, { location, address, insee: commune.insee });
     }
     const venuesToAsk = [...venueKeys.keys()].filter((key) => {
       const cached = cache.venues[key];
       if (cached) knownVenues.set(key, cached);
       return !cached;
     });
-    total += venueKeys.size;
     let venuesNotFound = 0;
-    let venuesNotAsked = 0;
+    // A venue only improves a place already in its commune: its failures leave the place there, without failing the build.
+    const venueFailures: string[] = [];
     await runAll(
       venuesToAsk.map((key) => {
         const { location, address, insee } = venueKeys.get(key)!;
@@ -195,8 +196,11 @@ export function geoplateformeGeocoder({
         };
       }),
       () => venuesNotFound++,
-      () => venuesNotAsked++,
+      (label, reason) => venueFailures.push(`${label}: ${reason}`),
     );
+    if (venueFailures.length) {
+      console.warn(`Geocoding: ${venueFailures.length} venues not looked up (left in their commune):`, venueFailures);
+    }
 
     // Only this build's addresses: the cache does not grow day after day.
     try {
@@ -214,8 +218,9 @@ export function geoplateformeGeocoder({
     const venues = new Map<string, GeocodedPlace>();
     for (const query of queries) {
       const commune = places.get(query.address);
-      const position = commune && knownVenues.get(venueKey(commune.insee, query.location));
-      if (!position) continue;
+      if (!commune || commune.lat !== undefined) continue;
+      const position = knownVenues.get(venueKey(commune.insee, query.location));
+      if (!position || !bankAgrees(position, commune)) continue;
       const { lat, lng, postalCode = commune.postalCode } = position;
       venues.set(placeKey(query), { lat, lng, insee: commune.insee, postalCode });
     }
@@ -224,10 +229,10 @@ export function geoplateformeGeocoder({
     console.log(
       `Geocoding: ${keys.length} addresses (${keys.length - toAsk.length} from cache, ${toAsk.length} asked), ` +
         `${notFound.length} not found; ${venueKeys.size} venues without street (${venueKeys.size - venuesToAsk.length} ` +
-        `from cache, ${venuesToAsk.length} asked), ${venuesNotFound} not matched, ${venuesNotAsked} left by the time budget; ${failures.length} failed in ` +
-        `${Date.now() - started} ms`,
+        `from cache, ${venuesToAsk.length} asked), ${venuesNotFound} not matched, ${venueFailures.length} failed; ` +
+        `${failures.length} addresses failed in ${Date.now() - started} ms`,
     );
-    return { places, venues, notFound, failures, total };
+    return { places, venues, notFound, failures, total: keys.length };
   };
 
   async function geocode(address: string): Promise<GeocodedPlace | null> {
@@ -268,7 +273,7 @@ export function geoplateformeGeocoder({
       const poiNames = [...(props.name ?? []), props.toponym ?? ""].map((n) => nameWords(n, town));
       if (!poiNames.some((n) => n && names.includes(n))) return [];
       const [lng, lat] = coordinates;
-      return [{ lat: roundCoordinate(lat), lng: roundCoordinate(lng) }];
+      return [{ lat: roundCoordinate(lat), lng: roundCoordinate(lng), postcodes: props.postcode ?? [] }];
     });
     const distinct = new Set(matches.map(({ lat, lng }) => `${lat},${lng}`));
     return distinct.size === 1 ? matches[0] : null;
@@ -285,10 +290,14 @@ export function geoplateformeGeocoder({
 }
 
 /**
- * A street's postal code is the address index's, which knows Rouen's bank; a point of interest's is the written one,
- * since the index answers every postal code of the commune (Rouen: 76000 and 76100).
+ * A street's `postalCode` is the address index's, which knows Rouen's bank. A point of interest keeps the written one;
+ * its `postcodes` are those it touches, often every one of the commune (Rouen: 76000 and 76100).
  */
-type VenuePosition = { lat: number; lng: number; postalCode?: string };
+type VenuePosition = { lat: number; lng: number; postalCode?: string; postcodes?: string[] };
+
+/** In Rouen, a point of interest must have the written postal code: otherwise its bank and the sector may disagree. */
+const bankAgrees = ({ postcodes }: VenuePosition, { insee, postalCode }: GeocodedPlace) =>
+  !postcodes || insee !== ROUEN || (!!postalCode && postcodes.includes(postalCode));
 
 /** Words that do not tell two places apart ("Musée des Beaux-Arts" and "Musée Beaux Arts"). */
 const STOPWORDS = new Set(["le", "la", "les", "l", "de", "du", "des", "d", "a", "au", "aux", "et", "en", "sur"]);
@@ -320,7 +329,7 @@ const GENERIC_WORDS = new Set(
 function venueName(location: string, address: string): string[] | null {
   const town = writtenTown(address);
   const names = location
-    .split(/\s+[/–-]\s+|[,()]/)
+    .split(/\s*\/\s*|\s+[–-]\s+|[,()]/)
     .map((part) => nameWords(part, town))
     .filter((words) => words.split(" ").some((w) => w && !GENERIC_WORDS.has(w)));
   return names.length ? names : null;

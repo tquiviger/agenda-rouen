@@ -142,7 +142,7 @@ async function withPlaces(merged: MergedEvent[], geocode: Geocoder): Promise<Mer
   const { places, venues, notFound, failures, total } = await geocode(toGeocode);
   if (failures.length * 100 > total * MAX_FAILED_GEOCODING_PERCENT) {
     throw new PipelineError([
-      `${failures.length}/${total} geocoding lookups failed (addresses, venues by name; limit ${MAX_FAILED_GEOCODING_PERCENT}%), first: ${failures[0]}`,
+      `${failures.length}/${total} addresses could not be geocoded (limit ${MAX_FAILED_GEOCODING_PERCENT}%), first: ${failures[0]}`,
     ]);
   }
   if (failures.length) console.warn(`Geocoding: ${failures.length} failed (left without position):`, failures);

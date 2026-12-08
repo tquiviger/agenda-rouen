@@ -142,11 +142,11 @@ describe("runPipeline", () => {
       expect(file.events.filter((e) => e.lat === undefined)).toHaveLength(failing.length);
     });
 
-    it("measures failures against distinct lookups, whatever their spelling", async () => {
+    it("measures failures against distinct addresses, whatever their spelling", async () => {
       const failing = Array.from({ length: (MIN_EVENTS * MAX_FAILED_GEOCODING_PERCENT) / 100 }, (_, i) => address(i));
       const geocode: Geocoder = async (addresses) => ({ ...(await fakeGeocoder({ failing })(addresses)), total: MIN_EVENTS / 2 });
       await expect(runPipeline([placedSource], null, fakeCopier(), NOW, { geocode })).rejects.toThrow(
-        new RegExp(`${failing.length}/${MIN_EVENTS / 2} geocoding lookups`),
+        new RegExp(`${failing.length}/${MIN_EVENTS / 2} addresses`),
       );
     });
 
@@ -154,7 +154,7 @@ describe("runPipeline", () => {
       const failing = Array.from({ length: (MIN_EVENTS * MAX_FAILED_GEOCODING_PERCENT) / 100 + 1 }, (_, i) => address(i));
       await expect(
         runPipeline([placedSource], null, fakeCopier(), NOW, { geocode: fakeGeocoder({ failing }) }),
-      ).rejects.toThrow(new RegExp(`${failing.length}/${MIN_EVENTS} geocoding lookups failed`));
+      ).rejects.toThrow(new RegExp(`${failing.length}/${MIN_EVENTS} addresses could not be geocoded`));
     });
   });
 

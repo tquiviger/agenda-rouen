@@ -321,15 +321,42 @@ describe("geoplateformeGeocoder", () => {
       expect(requests).toHaveLength(1);
     });
 
-    it("counts a venue the service fails on as a failure, and one it does not know as nothing", async () => {
+    it("counts neither a venue the service fails on nor one it does not know: the failure limit is on addresses", async () => {
       const unknown = { location: "Le 106", address: "76000 Rouen" };
       const { fetch } = fakeService({ ...ANSWERS, "Musée des Beaux-Arts de Rouen|poi": 503 });
 
-      const { notFound, failures, total } = await geoplateformeGeocoder({ cacheFile, fetch })([museum, unknown]);
+      const { venues, notFound, failures, total } = await geoplateformeGeocoder({ cacheFile, fetch })([museum, unknown]);
 
-      expect(failures).toEqual(["Musée des Beaux-Arts de Rouen, 76000 Rouen (by name): HTTP 503"]);
-      expect(notFound).toEqual([]);
-      expect(total).toBe(3);
+      expect([venues.size, failures, notFound, total]).toEqual([0, [], [], 1]);
+    });
+
+    it("does not give a venue position to a place whose address has a street", async () => {
+      const street = { location: museum.location, address: "42 Rue Henri II Plantagenêt, 76100 Rouen" };
+      const { venues } = await geoplateformeGeocoder({ cacheFile, fetch: fakeService().fetch })([museum, street]);
+      expect([...venues.keys()]).toEqual([placeKey(museum)]);
+    });
+
+    it("in Rouen, keeps the commune only unless the point of interest has the written postal code", async () => {
+      const real = JSON.parse(fixture("poi"));
+      for (const f of real.features) f.properties.postcode = ["76000"];
+      const leftBank = { location: museum.location, address: "76100 Rouen" };
+      const noPostalCode = { location: museum.location, address: "Rouen" };
+      const { fetch } = fakeService({
+        ...ANSWERS,
+        Rouen: fixture("municipality"),
+        "Musée des Beaux-Arts de Rouen|poi": JSON.stringify(real),
+      });
+
+      const { venues } = await geoplateformeGeocoder({ cacheFile, fetch })([museum, leftBank, noPostalCode]);
+
+      expect([...venues.keys()]).toEqual([placeKey(museum)]);
+    });
+
+    it("reads a venue's names on either side of a slash", async () => {
+      const both = { location: "Château de Martainville/Musée des Beaux-Arts de Rouen", address: "76000 Rouen" };
+      const { fetch } = fakeService({ ...ANSWERS, [`${both.location}|poi`]: fixture("poi") });
+      const { venues } = await geoplateformeGeocoder({ cacheFile, fetch })([both]);
+      expect(venues.get(placeKey(both))?.lat).toBe(49.4448);
     });
 
     it("reuses the venues of an earlier build without asking the service again", async () => {
