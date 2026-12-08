@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   applicationName: "Rouen/Sorties",
   appleWebApp: { capable: true, title: "Rouen/Sorties", statusBarStyle: "black-translucent" },
   openGraph: {
+    url: "/",
     title: "Rouen/Sorties",
     description: "Que faire à Rouen ? Tous les événements de la métropole, mis à jour chaque jour.",
     locale: "fr_FR",

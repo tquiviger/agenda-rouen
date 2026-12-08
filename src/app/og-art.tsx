@@ -6,7 +6,7 @@ import type { ReactElement } from "react";
 /** Size messaging apps and social networks expect for a large preview (1.91:1). */
 export const OG_SIZE = { width: 1200, height: 630 };
 
-/** Site tokens from globals.css: Satori does not read CSS variables. */
+/** Site tokens from globals.css, for every next/og image (icons included): Satori does not read CSS variables. */
 export const OG_COLORS = { bg: "#0d0d0f", ink: "#f2f2f2", ink3: "#a3a3ac", line: "#34343c", accent: "#d7ff3b" };
 
 /**
