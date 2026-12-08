@@ -1303,6 +1303,13 @@ describe("Ce soir in Aujourd'hui", () => {
     expect(tabSectors([series], "today", NO_FILTER, TODAY, "", { evening: true })).toEqual(["rive-gauche"]);
   });
 
+  it("judges an event with a single session (no continuity flag) on that session, as for what is over", () => {
+    const merged = event({ title: "Fusionné", time: "17:00", sessions: [{ date: TODAY, start: "20:00", end: "" }] });
+    const afternoon = event({ title: "Après-midi", time: "20:00", sessions: [{ date: TODAY, start: "15:00", end: "" }] });
+    const content = buildTab([merged, afternoon], "today", NO_FILTER, TODAY, "", { evening: true });
+    expect(titles(content.featured)).toEqual(["Fusionné"]);
+  });
+
   it("is ignored outside Aujourd'hui", () => {
     for (const tab of ["weekend", "upcoming", "ongoing"] as const) {
       expect(buildTab(all, tab, NO_FILTER, TODAY, "", { evening: true })).toEqual(buildTab(all, tab, NO_FILTER, TODAY));

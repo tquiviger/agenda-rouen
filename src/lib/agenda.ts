@@ -448,7 +448,11 @@ const EVENING_START = "18:00";
 function eveningEvents(visible: Event[], today: string): Event[] {
   return visible.flatMap((e) => {
     if (isContinuous(e) || !listedIn(e, today, today)) return [];
-    if (!hasSessionDays(e)) return timeOn(e, today) >= EVENING_START ? [e] : [];
+    if (!hasSessionDays(e)) {
+      // As in `remaining`: a merged event's own time may differ from its session's.
+      const start = e.sessions?.find((s) => s.date === today)?.start ?? timeOn(e, today);
+      return start >= EVENING_START ? [e] : [];
+    }
     const sessions = e.sessions.filter((s) => s.date !== today || s.start >= EVENING_START);
     if (!sessions.some((s) => s.date === today)) return [];
     return [sessions.length === e.sessions.length ? e : { ...e, sessions }];
