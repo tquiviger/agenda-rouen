@@ -3,7 +3,7 @@ import { copyFile, mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/p
 import { basename, dirname, join } from "node:path";
 import sharp from "sharp";
 import { IMAGE_DIR, IMAGE_FORMATS, IMAGE_WIDTHS, imagePath, type ImageFormat, type ImageWidth } from "../lib/images";
-import { USER_AGENT } from "./http";
+import { discard, USER_AGENT } from "./http";
 
 export interface ImageCopyResult {
   /** Source URL → local image id (src/lib/images.ts), for each image copied. */
@@ -93,7 +93,10 @@ export function localImageCopier({ publicDir, cacheDir, fetch = fetchOnce }: Ima
 
   async function download(url: string): Promise<Buffer> {
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      await discard(res);
+      throw new Error(`HTTP ${res.status}`);
+    }
     return Buffer.from(await res.arrayBuffer());
   }
 
