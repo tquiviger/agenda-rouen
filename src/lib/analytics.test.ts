@@ -13,7 +13,17 @@ describe("withoutSearchText", () => {
 
   it("drops the search text the agenda writes in the URL", () => {
     const search = urlSearch({ ...DEFAULT_URL_STATE, tab: "weekend", query: "concert jazz" });
-    expect(withoutSearchText(view(`https://agenda-rouen.vercel.app/${search}`)).url).toBe("https://agenda-rouen.vercel.app/?tab=weekend");
+    expect(withoutSearchText(view(`https://agenda-rouen.vercel.app/${search}`))?.url).toBe("https://agenda-rouen.vercel.app/?tab=weekend");
+  });
+
+  it("reads a relative URL against the site's origin", () => {
+    expect(withoutSearchText(view("/?tab=weekend&q=jazz"), "https://agenda-rouen.vercel.app")).toEqual(
+      view("https://agenda-rouen.vercel.app/?tab=weekend"),
+    );
+  });
+
+  it("drops the event when the URL cannot be read, so the search text never leaves", () => {
+    expect(withoutSearchText(view("https://[::1/?q=jazz"))).toBeNull();
   });
 
   it("leaves the bare page URL when the search was the only filter", () => {
