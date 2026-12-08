@@ -388,7 +388,7 @@ describe("hero and carousel", () => {
     expect(featured([square, poster])[0]).toBe("Affiche");
   });
 
-  it("in En cours, prefers a landscape image to an event open today", () => {
+  it("in En cours, prefers an event open today, then a landscape image", () => {
     const expo = (title: string, image_ratio: number, sessions: Session[]) =>
       event({
         title,
@@ -404,7 +404,7 @@ describe("hero and carousel", () => {
     const closedLandscape = expo("Fermée, paysage", 1.5, [{ date: "2026-12-10", start: "10:00", end: "18:00" }]);
     const openPoster = expo("Ouverte, affiche", 0.7, [{ date: TODAY, start: "10:00", end: "18:00" }]);
     const openLandscape = expo("Ouverte, paysage", 1.5, [{ date: TODAY, start: "10:00", end: "18:00" }]);
-    expect(featured([closedLandscape, openPoster], "ongoing")[0]).toBe("Fermée, paysage");
+    expect(featured([closedLandscape, openPoster], "ongoing")[0]).toBe("Ouverte, affiche");
     expect(featured([closedLandscape, openPoster, openLandscape], "ongoing")[0]).toBe("Ouverte, paysage");
   });
 

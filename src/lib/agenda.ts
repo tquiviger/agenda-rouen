@@ -384,12 +384,12 @@ function featuring(
     .filter(({ e }) => isFeaturable(e))
     .sort((a, b) => b.score - a.score || a.index - b.index);
   // Tried in turn, the first one some event passes picks the hero. A low-key event open today stays behind a
-  // headline exhibition closed today: its score alone could not, as `preferred` wins over any score. A landscape
-  // image fills the hero frame, so it wins over `preferred` too; a poster leads only when no tier has a landscape one.
+  // headline exhibition closed today: its score alone could not, as `preferred` wins over any score. Within each of
+  // those, a landscape image, which fills the hero frame, wins over a poster.
   const coverTiers = preferred
     ? [(e: Event) => preferred(e) && isCover(e) && !LOW_KEY_CATEGORIES.has(e.category), isCover]
     : [isCover];
-  const heroTiers = [...coverTiers.map((tier) => (e: Event) => tier(e) && !showsWhole(e)), ...coverTiers];
+  const heroTiers = coverTiers.flatMap((tier) => [(e: Event) => tier(e) && !showsWhole(e), tier]);
   const hero = heroTiers.map((tier) => ranked.find(({ e }) => tier(e))).find(Boolean);
   const carousel = ranked
     .filter((r) => r !== hero)
