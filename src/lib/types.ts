@@ -58,6 +58,11 @@ export interface Event extends Located {
   id: string;
   title: string;
   description: string;
+  /**
+   * The source's summary, when a longer description replaced it without containing it: searched, never shown. It
+   * often names a festival or season ("Rouen Givrée") that visitors search for.
+   */
+  summary?: string;
   date_start: string;
   date_end: string | null;
   time: string;

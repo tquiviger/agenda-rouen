@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { EVENT_ID_LENGTH, type Category, type Located, type Session } from "../lib/types";
+import { searchText } from "../lib/text";
 import { webUrl } from "../lib/web-url";
 import { SOURCE_CATEGORY_OVERRIDES } from "./classify";
 import { locatedFields } from "./places";
@@ -49,8 +50,8 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
     const kept = group.find((e) => categories.get(e) !== null);
     if (!kept) continue;
     // `kept` is the first non-dropped entry, so it wins ties.
-    const { description } = richest(group.filter((e) => categories.get(e) !== null), (e) => e.description);
-    merged.push({ event: toEvent(kept, group, categories.get(kept) ?? "autre", description), keyText: keyText(kept) });
+    const described = richest(group.filter((e) => categories.get(e) !== null), (e) => e.description);
+    merged.push({ event: toEvent(kept, group, categories.get(kept) ?? "autre", described), keyText: keyText(kept) });
   }
   return groupSeries(merged).sort((a, b) => a.date_start.localeCompare(b.date_start) || a.title.localeCompare(b.title, "fr"));
 }
@@ -67,11 +68,17 @@ interface Keyed {
   keyText: string;
 }
 
+/** The description of `e`, and the summary it replaced when it does not contain it, so search still finds it. */
+function describedBy(e: { description: string; summary?: string }): { description: string; summary?: string } {
+  const { description, summary } = e;
+  return summary && !searchText(description).includes(searchText(summary)) ? { description, summary } : { description };
+}
+
 /** The first entry with the longest `text`. */
 const richest = <T,>(entries: T[], text: (e: T) => string): T =>
   entries.reduce((best, e) => (text(e).length > text(best).length ? e : best));
 
-function toEvent(kept: RawEvent, group: RawEvent[], category: Category, description: string): MergedEvent {
+function toEvent(kept: RawEvent, group: RawEvent[], category: Category, described: RawEvent): MergedEvent {
   const withImage = [kept, ...group].find((e) => e.image_url);
   // Only OpenAgenda lists sessions: its entry gives them, whichever entry is kept.
   const withSessions = [kept, ...group].find((e) => e.sessions);
@@ -93,7 +100,7 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category, descript
   return {
     id,
     title,
-    description,
+    ...describedBy(described),
     date_start: dateStart,
     date_end: lastEnd === dateStart ? kept.date_end : lastEnd,
     time: identity.time,
@@ -162,7 +169,7 @@ function toSeries(key: string, members: Keyed[]): MergedEvent {
   return {
     id: seriesId(key, byDate),
     title: lead.title,
-    description: richest(byDate, (e) => e.description).description,
+    ...describedBy(richest(byDate, (e) => e.description)),
     date_start: dateStart,
     date_end: lastEnd === dateStart ? null : lastEnd,
     time: first.time,

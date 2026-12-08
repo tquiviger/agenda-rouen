@@ -7,7 +7,7 @@ export interface RawEvent extends Located {
   description: string;
   /**
    * The source's own summary, only when `description` holds a longer text instead. The merge ranks entries and keys
-   * series on it, so that text changes no id (see `keyText` in merge.ts).
+   * series on it, so that text changes no id (see `keyText` in merge.ts), and keeps it for search (`Event.summary`).
    */
   summary?: string;
   date_start: string;

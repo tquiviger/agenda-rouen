@@ -610,7 +610,16 @@ describe("mergeEvents", () => {
       const withText = oa(longText, "Rouen Givrée");
       const [after, ...rest] = mergeEvents([jds, withText], categorized([jds, withText]));
       expect(rest).toHaveLength(0);
-      expect(after).toEqual({ ...before, description: longText });
+      expect(after).toEqual({ ...before, description: longText, summary: "Rouen Givrée" });
+    });
+
+    it("keeps the summary for search only when its description does not contain it", () => {
+      const oa = (description: string) =>
+        rawEvent({ ...show("2026-12-12"), source: "openagenda_metropole", location: "Place Saint-Sever", description, summary: "Rouen Givrée" });
+      const replaced = oa(longText);
+      const containing = oa(`${longText} Un rendez-vous de Rouen givrée.`);
+      expect(mergeEvents([replaced], categorized([replaced]))[0].summary).toBe("Rouen Givrée");
+      expect(mergeEvents([containing], categorized([containing]))[0]).not.toHaveProperty("summary");
     });
 
     it("leaves a series as it was, members and id, the key reading the summary", () => {
@@ -646,7 +655,7 @@ describe("mergeEvents", () => {
       const [before] = mergeEvents([first, later], categories);
       const [after, ...rest] = mergeEvents([first, laterWithText], categories);
       expect(rest).toHaveLength(0);
-      expect(after).toEqual({ ...before, description: longText });
+      expect(after).toEqual({ ...before, description: longText, summary: "Rouen Givrée" });
     });
   });
 
