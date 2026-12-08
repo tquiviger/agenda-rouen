@@ -12,7 +12,8 @@ import {
   type GeoJSONSourceSpecification,
 } from "maplibre-gl";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { distanceKm, mapPointKey, type MapPoint, type Position } from "@/lib/agenda";
+import { mapPointKey, type MapPoint, type Position } from "@/lib/agenda";
+import { framedPositions, ROUEN } from "@/lib/map-frame";
 import type { Event } from "@/lib/types";
 
 // Loaded by MapLibre from its own URL at runtime: the bundler only sees it through this reference.
@@ -20,12 +21,7 @@ setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url)
 
 /** OpenFreeMap's public server: no key, attribution comes with its tiles. */
 const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
-const ROUEN: [number, number] = [1.0993, 49.4431];
 const MAX_FIT_ZOOM = 15;
-/** Farther from Rouen (Le Havre is still in FRAME_AREA), the visitor's dot is shown but not framed. */
-const USER_FRAME_KM = 15;
-/** About 70 km around Rouen: a source's misplaced point (a namesake commune far away) is shown but not framed. */
-const FRAME_AREA = { south: 48.8, north: 50.1, west: 0, east: 2.2 };
 // MapLibre paints need literal colours: keep in step with --accent and --accent-ink in globals.css.
 const ACCENT = "#d7ff3b";
 const ACCENT_INK = "#0d0d0f";
@@ -73,22 +69,15 @@ function toGeoJson(points: MapPoint[]) {
   };
 }
 
-const inFrameArea = (p: Position) =>
-  p.lat >= FRAME_AREA.south && p.lat <= FRAME_AREA.north && p.lng >= FRAME_AREA.west && p.lng <= FRAME_AREA.east;
-
-/**
- * Frames the points around Rouen (all of them when none is), Rouen itself when there are none. The visitor's
- * position, within USER_FRAME_KM of Rouen, is kept in the frame.
- */
-function frame(map: MapLibreMap, all: Position[], animate: boolean, user?: Position) {
-  const near = all.filter(inFrameArea);
-  const points = [...(near.length ? near : all), ...(user && distanceKm(user, { lat: ROUEN[1], lng: ROUEN[0] }) <= USER_FRAME_KM ? [user] : [])];
-  if (!points.length) {
+/** Fits the view to `framedPositions`, Rouen itself when there is nothing to frame. */
+function frame(map: MapLibreMap, points: MapPoint[], animate: boolean, user?: Position) {
+  const framed = framedPositions(points, user);
+  if (!framed.length) {
     map.jumpTo({ center: ROUEN, zoom: 12 });
     return;
   }
   const bounds = new LngLatBounds();
-  for (const p of points) bounds.extend([p.lng, p.lat]);
+  for (const p of framed) bounds.extend([p.lng, p.lat]);
   map.fitBounds(bounds, { padding: 48, maxZoom: MAX_FIT_ZOOM, animate });
 }
 
