@@ -598,6 +598,45 @@ describe("mergeEvents", () => {
     expect(event.sources).toEqual(expect.arrayContaining(["jds", "openagenda_metropole"]));
   });
 
+  describe("an OpenAgenda entry whose long description replaces its summary", () => {
+    const show = (date: string) => ({ title: "Sorcellerie", date_start: date, time: "14:00" });
+    const longText = "Sorcellerie est une quadrilogie de livres dont vous êtes le héros, adaptée en spectacles interactifs.";
+
+    it("gives the text of a JDS event without changing its id, place or time", () => {
+      const jds = rawEvent({ ...show("2026-12-12"), source: "jds", location: "Rouen", description: "Un spectacle interactif au Refuge givré." });
+      const oa = (description: string, summary?: string) =>
+        rawEvent({ ...show("2026-12-12"), source: "openagenda_metropole", location: "Place Saint-Sever", address: "Place Saint-Sever, 76100 Rouen", time: "", description, summary });
+      const [before] = mergeEvents([jds, oa("Rouen Givrée")], categorized([jds, oa("Rouen Givrée")]));
+      const withText = oa(longText, "Rouen Givrée");
+      const [after, ...rest] = mergeEvents([jds, withText], categorized([jds, withText]));
+      expect(rest).toHaveLength(0);
+      expect(after).toEqual({ ...before, description: longText });
+    });
+
+    it("leaves a series as it was, members and id, the key reading the summary", () => {
+      const date = (day: string, description = "Rouen Givrée", summary?: string) =>
+        rawEvent({ ...show(day), source: "openagenda_metropole", location: "Place Saint-Sever", description, summary });
+      const summaries = [date("2026-12-12"), date("2026-12-19")];
+      const before = mergeEvents(summaries, categorized(summaries));
+      expect(before).toHaveLength(1);
+      const sameText = [date("2026-12-12", longText, "Rouen Givrée"), date("2026-12-19", longText, "Rouen Givrée")];
+      const otherTexts = [date("2026-12-12", longText, "Rouen Givrée"), date("2026-12-19", "Un autre texte, sur une autre date.", "Rouen Givrée")];
+      for (const dates of [sameText, otherTexts]) {
+        expect(mergeEvents(dates, categorized(dates)).map((e) => [e.id, e.description])).toEqual([[before[0].id, longText]]);
+      }
+    });
+
+    it("joins no series when its summary is empty, as before", () => {
+      const date = (day: string, description = "", summary?: string) =>
+        rawEvent({ ...show(day), source: "openagenda_metropole", location: "Place Saint-Sever", description, summary });
+      const summaries = [date("2026-12-12"), date("2026-12-19")];
+      const withText = [date("2026-12-12", longText, ""), date("2026-12-19", longText, "")];
+      const ids = (dates: RawEvent[]) => mergeEvents(dates, categorized(dates)).map((e) => e.id);
+      expect(ids(withText)).toEqual(ids(summaries));
+      expect(ids(withText)).toHaveLength(2);
+    });
+  });
+
   describe("a title and the same title with a subtitle, on the same day", () => {
     const library = { location: "Bibliothèque Aretha-Franklin", address: "Rue Jean-Baptiste Lully, 76800 Saint-Étienne-du-Rouvray", time: "10:30" };
     const short = rawEvent({ ...library, title: "Comptines signées", source: "openagenda_metropole", url: "https://oa.fr/short", description: "Des comptines en langue des signes." });
