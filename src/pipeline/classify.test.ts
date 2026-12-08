@@ -98,9 +98,9 @@ describe("categorize", () => {
     expect((await categorize([e], null)).get(e)).toBe("autre");
   });
 
-  it("classifies JDS 'Spectacles à Rouen' events one by one, like events without a raw category", async () => {
+  it("classifies JDS 'Spectacles à Rouen' events by title, place and description, like events without a raw category", async () => {
     const classifier = vi.fn<Classifier>(async (_system, items) => items.map(() => "ateliers"));
-    await categorize([rawEvent({ title: "Soirée Jazz" })], classifier);
+    const uncategorized = rawEvent({ title: "Soirée Jazz" });
     const e = rawEvent({
       title: "Les Tricotines",
       location: "Salle Delaporte",
@@ -108,16 +108,17 @@ describe("categorize", () => {
       raw_category: "Spectacles à Rouen",
     });
 
-    const result = await categorize([e], classifier);
+    const result = await categorize([uncategorized, e], classifier);
 
     expect(result.get(e)).toBe("ateliers");
-    expect(classifier).toHaveBeenCalledTimes(2);
-    const [[eventPrompt], [system, items]] = classifier.mock.calls;
-    expect(system).toBe(eventPrompt);
-    expect(items).toEqual(["Les Tricotines | lieu : Salle Delaporte | description : Atelier tricot"]);
+    expect(classifier).toHaveBeenCalledOnce();
+    expect(classifier.mock.calls[0][1]).toEqual([
+      "Soirée Jazz",
+      "Les Tricotines | lieu : Salle Delaporte | description : Atelier tricot",
+    ]);
   });
 
-  it("keeps the precise JDS show rubrics in 'spectacles' without asking the LLM", async () => {
+  it("keeps the precise JDS show raw categories in 'spectacles' without asking the LLM", async () => {
     const classifier = vi.fn<Classifier>();
     const play = rawEvent({ title: "Le Misanthrope", raw_category: "Théâtre à Rouen" });
     const standUp = rawEvent({ title: "Stand-up", raw_category: "Humour à Rouen" });
