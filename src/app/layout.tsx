@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
+import { RSS_PATH, RSS_TITLE } from "@/lib/rss";
 import { productionOrigin } from "@/lib/site-url";
 
 /** Variable width axis: `.headline` uses it for the condensed display style. */
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
   description:
     "Concerts, spectacles, expositions, sport et sorties à Rouen et dans la métropole, ce soir, ce week-end et les semaines suivantes.",
   manifest: "/manifest.json",
+  // Lets feed readers and browser extensions find the feed from any page.
+  alternates: { types: { "application/rss+xml": [{ url: RSS_PATH, title: RSS_TITLE }] } },
   applicationName: "Rouen/Sorties",
   appleWebApp: { capable: true, title: "Rouen/Sorties", statusBarStyle: "black-translucent" },
   openGraph: {
