@@ -40,6 +40,10 @@ _Avoid_ : page détail (réservé aux sources), permalien, fiche (pour la page)
 La page qu'une source consacre à un seul événement, distincte de ses listes par jour.
 _Avoid_ : fiche (pour la source), page événement
 
+**Résumé** :
+Le texte court qu'une source donne pour un événement à côté de sa description longue (OpenAgenda). Dans le code : *summary*.
+_Avoid_ : accroche, chapeau
+
 **Fenêtre** :
 La période de 30 jours, à partir du jour du build, que couvre chaque mise à jour du site.
 _Avoid_ : horizon, période de scraping

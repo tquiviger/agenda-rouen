@@ -42,25 +42,34 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
     groupsByTitle.set(title, groups);
   }
 
-  const keyTexts = new Map<MergedEvent, string>();
+  const merged: Keyed[] = [];
   const rank = new Map(sorted.map((e, i) => [e, i]));
   for (const unordered of [...groupsByTitle.values()].flat()) {
     const group = unordered.sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
     const kept = group.find((e) => categories.get(e) !== null);
     if (!kept) continue;
-    const description = group
-      .filter((e) => categories.get(e) !== null)
-      .reduce((richest, e) => (e.description.length > richest.length ? e.description : richest), kept.description);
-    keyTexts.set(toEvent(kept, group, categories.get(kept) ?? "autre", description), keyText(kept));
+    // `kept` is the first non-dropped entry, so it wins ties.
+    const { description } = richest(group.filter((e) => categories.get(e) !== null));
+    merged.push({ event: toEvent(kept, group, categories.get(kept) ?? "autre", description), keyText: keyText(kept) });
   }
-  return groupSeries(keyTexts).sort((a, b) => a.date_start.localeCompare(b.date_start) || a.title.localeCompare(b.title, "fr"));
+  return groupSeries(merged).sort((a, b) => a.date_start.localeCompare(b.date_start) || a.title.localeCompare(b.title, "fr"));
 }
 
 /**
- * The source's summary when a longer text replaced it as description, else the description. It ranks entries and
- * keys series as the description did before sources sent longer texts: those texts change no id, place or time.
+ * Ranks entries and keys series: a source's summary, never the longer text that replaced it as description, so that
+ * text changes no id, place, time or series.
  */
 const keyText = (e: RawEvent) => e.summary ?? e.description;
+
+/** A merged event with the `keyText` of its kept entry. */
+interface Keyed {
+  event: MergedEvent;
+  keyText: string;
+}
+
+/** The first entry with the longest description. */
+const richest = <T extends { description: string }>(entries: T[]): T =>
+  entries.reduce((best, e) => (e.description.length > best.description.length ? e : best));
 
 function toEvent(kept: RawEvent, group: RawEvent[], category: Category, description: string): MergedEvent {
   const withImage = [kept, ...group].find((e) => e.image_url);
@@ -105,31 +114,31 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category, descript
 /**
  * Events sharing their normalized title and the first words of their `keyText` are one series,
  * wherever each date takes place. Only single-day events and events with sessions, with a
- * description and a place, join one: continuous events and date ranges stay as they are.
+ * `keyText` and a place, join one: continuous events and date ranges stay as they are.
  */
-function groupSeries(keyTexts: Map<MergedEvent, string>): MergedEvent[] {
+function groupSeries(merged: Keyed[]): MergedEvent[] {
   const byKey = new Map<string, MergedEvent[]>();
   const result: MergedEvent[] = [];
-  for (const [e, text] of keyTexts) {
-    // Without a description, a title (often with just a city on JDS) is too weak a match.
+  for (const { event: e, keyText } of merged) {
+    // Without a `keyText`, a title (often with just a city on JDS) is too weak a match.
     const canJoinSeries =
-      (hasSessionDays(e) || (isSingleDay(e) && !e.continuous)) && !!normalize(text) && !!normalize(e.location);
+      (hasSessionDays(e) || (isSingleDay(e) && !e.continuous)) && !!normalize(keyText) && !!normalize(e.location);
     if (!canJoinSeries) {
       result.push(e);
       continue;
     }
-    const key = seriesKey(e.title, text);
+    const key = seriesKey(e.title, keyText);
     byKey.set(key, [...(byKey.get(key) ?? []), e]);
   }
   for (const [key, members] of byKey) result.push(members.length > 1 ? toSeries(key, members) : members[0]);
   return result;
 }
 
-const DESCRIPTION_START_WORDS = 10;
+const KEY_TEXT_START_WORDS = 10;
 
-// JDS cuts its excerpts at varying lengths, so only the start of the description is compared.
-const seriesKey = (title: string, text: string) =>
-  [normalize(title), normalize(text).split(" ").slice(0, DESCRIPTION_START_WORDS).join(" ")].join("|");
+// JDS cuts its excerpts at varying lengths, so only the start of the `keyText` is compared.
+const seriesKey = (title: string, keyText: string) =>
+  [normalize(title), normalize(keyText).split(" ").slice(0, KEY_TEXT_START_WORDS).join(" ")].join("|");
 
 function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   const byDate = [...members].sort((a, b) => a.date_start.localeCompare(b.date_start) || a.time.localeCompare(b.time));
@@ -137,7 +146,7 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   const isVague = (e: MergedEvent) => !e.address && byDate.some((other) => other.address);
   const first = byDate.find((e) => !isVague(e)) ?? byDate[0];
   const dateStart = byDate[0].date_start;
-  const richest = byDate.reduce((best, e) => (e.description.length > best.description.length ? e : best));
+  const richestDate = richest(byDate);
   const placed = (some: MergedEvent[]) => some.flatMap((e) => sessionsOf(e).map((s) => withPlace(s, e, first, byDate)));
   const precise = placed(byDate.filter((e) => !isVague(e)));
   const preciseSlots = new Set(precise.map((s) => `${s.date} ${s.start}`));
@@ -147,17 +156,17 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   const sessionsUntil = byDate.map((e) => e.sessions_until ?? "").sort().at(-1);
   return {
     id: seriesId(key, byDate),
-    title: richest.title,
-    description: richest.description,
+    title: richestDate.title,
+    description: richestDate.description,
     date_start: dateStart,
     date_end: lastEnd === dateStart ? null : lastEnd,
     time: first.time,
     location: first.location,
     address: first.address,
     ...positionAt(first.location, byDate),
-    category: richest.category,
+    category: richestDate.category,
     urls: first.urls,
-    image_url: [richest, ...byDate].find((e) => e.image_url)?.image_url ?? "",
+    image_url: [richestDate, ...byDate].find((e) => e.image_url)?.image_url ?? "",
     sources: unique(byDate.flatMap((e) => e.sources)),
     ...freeField(byDate),
     sessions,

@@ -33,7 +33,7 @@ const FEATURED_TIMES = ["", "12:00", "18:00", "21:00"];
 export const MAX_HOOKS_PER_BUILD = 150;
 
 /** Under this, a description ("Visite guidée") has no fact for a hook. */
-export const MIN_DESCRIPTION_WORDS = 6;
+const MIN_DESCRIPTION_WORDS = 6;
 /** OpenAgenda texts are cut near 500 already, the others are 200 at most: a guard on the request size. */
 const MAX_DESCRIPTION_CHARS = 500;
 /** 15 words of normal length fit; catches an answer made of a few run-together words or a URL. */
@@ -180,9 +180,12 @@ export async function withHooks(
 }
 
 function hasFacts(e: Event): boolean {
-  const description = squash(e.description);
-  return description.split(" ").length >= MIN_DESCRIPTION_WORDS && comparable(description) !== comparable(e.title);
+  return hasEnoughWords(e.description) && comparable(e.description) !== comparable(e.title);
 }
+
+/** Whether a description is long enough to write a hook from, whatever it says. */
+export const hasEnoughWords = (description: string): boolean =>
+  squash(description).split(" ").length >= MIN_DESCRIPTION_WORDS;
 
 function hookItem(e: Event): string {
   return `titre : ${e.title} | description : ${[...squash(e.description)].slice(0, MAX_DESCRIPTION_CHARS).join("")}`;

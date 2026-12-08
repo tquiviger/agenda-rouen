@@ -1,10 +1,10 @@
 import { isContinuousBySessions } from "../../lib/continuity";
 import { addDays, isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
-import { sentences, squash } from "../../lib/hook";
+import { sentences } from "../../lib/hook";
 import type { Located, Session } from "../../lib/types";
 import { webUrl } from "../../lib/web-url";
 import { detectFree } from "../free";
-import { MIN_DESCRIPTION_WORDS } from "../hooks";
+import { hasEnoughWords } from "../hooks";
 import { fetchJson } from "../http";
 import { markdownToText } from "../markdown";
 import { locatedFields, roundCoordinate, sectorOf } from "../places";
@@ -104,7 +104,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
   const dateEnd = lastDay(raw.lastTiming);
   const free = detectFree(fr(raw.conditions));
   const summary = fr(raw.description).trim();
-  const description = eventText(summary, fr(raw.longDescription));
+  const description = descriptionFrom(summary, fr(raw.longDescription));
 
   return {
     title,
@@ -125,27 +125,24 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
   };
 }
 
-/**
- * The summary, unless it is too short to write a hook from: then the long description as plain text, if any, cut near
- * MAX_TEXT_CHARS.
- */
-function eventText(summary: string, longDescription: string): string {
-  if (squash(summary).split(" ").length >= MIN_DESCRIPTION_WORDS) return summary;
+/** The summary, unless it is too short to write a hook from: then the long description, if any. */
+function descriptionFrom(summary: string, longDescription: string): string {
+  if (hasEnoughWords(summary)) return summary;
   const text = markdownToText(longDescription);
   return text ? excerpt(text) : summary;
 }
 
-/** Every event's text is in the home page's payload. */
+/** "…" included. Every event's text is in the home page's payload. */
 const MAX_TEXT_CHARS = 500;
 /** A cut at a line or sentence end keeping less than this falls at a word instead. */
 const MIN_CUT_CHARS = 300;
 
-/** `text` up to MAX_TEXT_CHARS, cut after its last full line or sentence, else at a word, and ended with "…". */
+/** Prefers a line or sentence end, so the text rarely stops mid-sentence. */
 function excerpt(text: string): string {
   const chars = [...text];
   if (chars.length <= MAX_TEXT_CHARS) return text;
   // Code points, so an emoji is never split.
-  const head = chars.slice(0, MAX_TEXT_CHARS).join("");
+  const head = chars.slice(0, MAX_TEXT_CHARS - 1).join("");
   const end = lastSentenceEnd(text, head);
   const cut = end >= MIN_CUT_CHARS ? head.slice(0, end) : /\s/u.test(text[head.length]) ? head : head.replace(/\s+\S*$/u, "");
   return `${cut.replace(/[\s,;:.…–-]+$/u, "")}…`;
