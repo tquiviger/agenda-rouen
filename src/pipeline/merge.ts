@@ -49,7 +49,7 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
     const kept = group.find((e) => categories.get(e) !== null);
     if (!kept) continue;
     // `kept` is the first non-dropped entry, so it wins ties.
-    const { description } = richest(group.filter((e) => categories.get(e) !== null));
+    const { description } = richest(group.filter((e) => categories.get(e) !== null), (e) => e.description);
     merged.push({ event: toEvent(kept, group, categories.get(kept) ?? "autre", description), keyText: keyText(kept) });
   }
   return groupSeries(merged).sort((a, b) => a.date_start.localeCompare(b.date_start) || a.title.localeCompare(b.title, "fr"));
@@ -57,7 +57,7 @@ export function mergeEvents(raw: RawEvent[], categories: Map<RawEvent, Category 
 
 /**
  * Ranks entries and keys series: a source's summary, never the longer text that replaced it as description, so that
- * text changes no id, place, time or series.
+ * text changes no id, place, time, series or series title.
  */
 const keyText = (e: RawEvent) => e.summary ?? e.description;
 
@@ -67,9 +67,9 @@ interface Keyed {
   keyText: string;
 }
 
-/** The first entry with the longest description. */
-const richest = <T extends { description: string }>(entries: T[]): T =>
-  entries.reduce((best, e) => (e.description.length > best.description.length ? e : best));
+/** The first entry with the longest `text`. */
+const richest = <T,>(entries: T[], text: (e: T) => string): T =>
+  entries.reduce((best, e) => (text(e).length > text(best).length ? e : best));
 
 function toEvent(kept: RawEvent, group: RawEvent[], category: Category, description: string): MergedEvent {
   const withImage = [kept, ...group].find((e) => e.image_url);
@@ -117,9 +117,10 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category, descript
  * `keyText` and a place, join one: continuous events and date ranges stay as they are.
  */
 function groupSeries(merged: Keyed[]): MergedEvent[] {
-  const byKey = new Map<string, MergedEvent[]>();
+  const byKey = new Map<string, Keyed[]>();
   const result: MergedEvent[] = [];
-  for (const { event: e, keyText } of merged) {
+  for (const keyed of merged) {
+    const { event: e, keyText } = keyed;
     // Without a `keyText`, a title (often with just a city on JDS) is too weak a match.
     const canJoinSeries =
       (hasSessionDays(e) || (isSingleDay(e) && !e.continuous)) && !!normalize(keyText) && !!normalize(e.location);
@@ -128,9 +129,9 @@ function groupSeries(merged: Keyed[]): MergedEvent[] {
       continue;
     }
     const key = seriesKey(e.title, keyText);
-    byKey.set(key, [...(byKey.get(key) ?? []), e]);
+    byKey.set(key, [...(byKey.get(key) ?? []), keyed]);
   }
-  for (const [key, members] of byKey) result.push(members.length > 1 ? toSeries(key, members) : members[0]);
+  for (const [key, members] of byKey) result.push(members.length > 1 ? toSeries(key, members) : members[0].event);
   return result;
 }
 
@@ -140,13 +141,17 @@ const KEY_TEXT_START_WORDS = 10;
 const seriesKey = (title: string, keyText: string) =>
   [normalize(title), normalize(keyText).split(" ").slice(0, KEY_TEXT_START_WORDS).join(" ")].join("|");
 
-function toSeries(key: string, members: MergedEvent[]): MergedEvent {
-  const byDate = [...members].sort((a, b) => a.date_start.localeCompare(b.date_start) || a.time.localeCompare(b.time));
+function toSeries(key: string, members: Keyed[]): MergedEvent {
+  const keyedByDate = [...members].sort(
+    ({ event: a }, { event: b }) => a.date_start.localeCompare(b.date_start) || a.time.localeCompare(b.time),
+  );
+  const byDate = keyedByDate.map((m) => m.event);
   // A place without address is usually a JDS card whose detail page failed or gave none, often just the city: it never gives the event its place or links.
   const isVague = (e: MergedEvent) => !e.address && byDate.some((other) => other.address);
   const first = byDate.find((e) => !isVague(e)) ?? byDate[0];
   const dateStart = byDate[0].date_start;
-  const richestDate = richest(byDate);
+  // Gives the title (in the page path), category and image; the text comes from the richest description.
+  const { event: lead } = richest(keyedByDate, (m) => m.keyText);
   const placed = (some: MergedEvent[]) => some.flatMap((e) => sessionsOf(e).map((s) => withPlace(s, e, first, byDate)));
   const precise = placed(byDate.filter((e) => !isVague(e)));
   const preciseSlots = new Set(precise.map((s) => `${s.date} ${s.start}`));
@@ -156,17 +161,17 @@ function toSeries(key: string, members: MergedEvent[]): MergedEvent {
   const sessionsUntil = byDate.map((e) => e.sessions_until ?? "").sort().at(-1);
   return {
     id: seriesId(key, byDate),
-    title: richestDate.title,
-    description: richestDate.description,
+    title: lead.title,
+    description: richest(byDate, (e) => e.description).description,
     date_start: dateStart,
     date_end: lastEnd === dateStart ? null : lastEnd,
     time: first.time,
     location: first.location,
     address: first.address,
     ...positionAt(first.location, byDate),
-    category: richestDate.category,
+    category: lead.category,
     urls: first.urls,
-    image_url: [richestDate, ...byDate].find((e) => e.image_url)?.image_url ?? "",
+    image_url: [lead, ...byDate].find((e) => e.image_url)?.image_url ?? "",
     sources: unique(byDate.flatMap((e) => e.sources)),
     ...freeField(byDate),
     sessions,

@@ -635,6 +635,19 @@ describe("mergeEvents", () => {
       expect(ids(withText)).toEqual(ids(summaries));
       expect(ids(withText)).toHaveLength(2);
     });
+
+    it("leaves the title (page path), category and image of a series as they were when a later date gains it", () => {
+      const date = (day: string, title: string, description = "Rouen Givrée", summary?: string) =>
+        rawEvent({ ...show(day), title, source: "openagenda_metropole", location: "Place Saint-Sever", image_url: `https://img/${day}.jpg`, description, summary });
+      const first = date("2026-12-12", "Sorcellerie 2026");
+      const later = date("2026-12-19", "Sorcellerie");
+      const laterWithText = date("2026-12-19", "Sorcellerie", longText, "Rouen Givrée");
+      const categories = new Map<RawEvent, Category | null>([[first, "spectacles"], [later, "festival"], [laterWithText, "festival"]]);
+      const [before] = mergeEvents([first, later], categories);
+      const [after, ...rest] = mergeEvents([first, laterWithText], categories);
+      expect(rest).toHaveLength(0);
+      expect(after).toEqual({ ...before, description: longText });
+    });
   });
 
   describe("a title and the same title with a subtitle, on the same day", () => {
