@@ -32,7 +32,7 @@ import {
 } from "@/lib/agenda";
 import { WINDOW_DAYS, windowLastDay } from "@/lib/dates";
 import { downloadIcs } from "@/lib/download";
-import { filterControls } from "@/lib/filter-controls";
+import { filterControls, type ActiveFilter } from "@/lib/filter-controls";
 import { buildCalendar } from "@/lib/ics";
 import { searchText } from "@/lib/text";
 import { CATEGORIES, CATEGORY_LABELS, SECTOR_LABELS, SECTORS, type Category, type Event, type Sector } from "@/lib/types";
@@ -274,7 +274,7 @@ export default function Magazine({ events, buildDay }: Props) {
 
   const resetFilters = () => applyUrlState({ ...DEFAULT_URL_STATE, tab, day, view });
 
-  const removeFilter = (key: "category" | "free" | "sector") => {
+  const removeFilter = (key: ActiveFilter["key"]) => {
     if (key === "category") changeCategory(null);
     else if (key === "sector") changeSector(null);
     else toggleFree();
