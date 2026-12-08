@@ -44,7 +44,6 @@ const STATIC_CATEGORY_MAPPING: Record<string, Category | null> = {
   "Reggae à Rouen": "musique",
   "Rock / metal à Rouen": "musique",
   "Spectacle musical à Rouen": "spectacles",
-  "Spectacles à Rouen": "spectacles",
   "Théâtre à Rouen": "spectacles",
   "Visites à Rouen": "famille",
   "Culture & Expos": "expositions",
@@ -54,8 +53,11 @@ const STATIC_CATEGORY_MAPPING: Record<string, Category | null> = {
   "Animations & Spectacles": "spectacles",
 };
 
-/** Raw categories too broad to mean anything: their events are classified like events without one. */
-const UNINFORMATIVE_CATEGORIES = new Set(["Manifestations à Rouen", "Bien-être à Rouen"]);
+/**
+ * Raw categories too broad to trust (JDS files workshops under "Spectacles"): their events are classified
+ * like events without one.
+ */
+const UNINFORMATIVE_CATEGORIES = new Set(["Manifestations à Rouen", "Bien-être à Rouen", "Spectacles à Rouen"]);
 
 const CATEGORY_LIST = CATEGORIES.join(", ");
 
