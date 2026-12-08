@@ -33,8 +33,8 @@ const FEATURED_TIMES = ["", "12:00", "18:00", "21:00"];
 export const MAX_HOOKS_PER_BUILD = 150;
 
 /** Under this, a description ("Visite guidée") has no fact for a hook. */
-const MIN_DESCRIPTION_WORDS = 6;
-/** Sources give 200 at most today: a guard on the request size should one start sending full texts. */
+export const MIN_DESCRIPTION_WORDS = 6;
+/** OpenAgenda texts are cut near 500 already, the others are 200 at most: a guard on the request size. */
 const MAX_DESCRIPTION_CHARS = 500;
 /** 15 words of normal length fit; catches an answer made of a few run-together words or a URL. */
 const MAX_HOOK_CHARS = 140;

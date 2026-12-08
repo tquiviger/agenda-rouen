@@ -1,9 +1,12 @@
 import { isContinuousBySessions } from "../../lib/continuity";
 import { addDays, isoDatePart, parisOffset, windowLastDay } from "../../lib/dates";
+import { sentences, squash } from "../../lib/hook";
 import type { Located, Session } from "../../lib/types";
 import { webUrl } from "../../lib/web-url";
 import { detectFree } from "../free";
+import { MIN_DESCRIPTION_WORDS } from "../hooks";
 import { fetchJson } from "../http";
+import { markdownToText } from "../markdown";
 import { locatedFields, roundCoordinate, sectorOf } from "../places";
 import type { DateWindow, RawEvent, Source } from "../types";
 
@@ -19,7 +22,10 @@ type Multilingual = string | Record<string, string> | null | undefined;
 
 export interface OaEvent {
   title?: Multilingual;
+  /** Summary, 200 characters at most. */
   description?: Multilingual;
+  /** Markdown, sent with `detailed=1`. */
+  longDescription?: Multilingual;
   /** Free text on price and registration ("Gratuit, sur inscription"). */
   conditions?: Multilingual;
   firstTiming?: { begin?: string; end?: string } | null;
@@ -97,10 +103,13 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
 
   const dateEnd = lastDay(raw.lastTiming);
   const free = detectFree(fr(raw.conditions));
+  const summary = fr(raw.description).trim();
+  const description = eventText(summary, fr(raw.longDescription));
 
   return {
     title,
-    description: fr(raw.description).trim(),
+    description,
+    ...(description === summary ? {} : { summary }),
     date_start: dateStart,
     date_end: dateEnd,
     time: begin.includes("T") ? begin.split("T")[1].slice(0, 5) : "",
@@ -114,6 +123,45 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
     ...positionAndSector(loc),
     ...sessionFields(raw.timings ?? [], { start: dateStart, end: dateEnd ?? dateStart }, window),
   };
+}
+
+/**
+ * The summary, unless it is too short to write a hook from: then the long description as plain text, if any, cut near
+ * MAX_TEXT_CHARS.
+ */
+function eventText(summary: string, longDescription: string): string {
+  if (squash(summary).split(" ").length >= MIN_DESCRIPTION_WORDS) return summary;
+  const text = markdownToText(longDescription);
+  return text ? excerpt(text) : summary;
+}
+
+/** Every event's text is in the home page's payload. */
+const MAX_TEXT_CHARS = 500;
+/** A cut at a line or sentence end keeping less than this falls at a word instead. */
+const MIN_CUT_CHARS = 300;
+
+/** `text` up to MAX_TEXT_CHARS, cut after its last full line or sentence, else at a word, and ended with "…". */
+function excerpt(text: string): string {
+  const chars = [...text];
+  if (chars.length <= MAX_TEXT_CHARS) return text;
+  // Code points, so an emoji is never split.
+  const head = chars.slice(0, MAX_TEXT_CHARS).join("");
+  const end = lastSentenceEnd(text, head);
+  const cut = end >= MIN_CUT_CHARS ? head.slice(0, end) : /\s/u.test(text[head.length]) ? head : head.replace(/\s+\S*$/u, "");
+  return `${cut.replace(/[\s,;:.…–-]+$/u, "")}…`;
+}
+
+/** Where the last line or sentence `head` holds in full ends, 0 when there is none. `head` starts `text`. */
+function lastSentenceEnd(text: string, head: string): number {
+  let last = Math.max(head.lastIndexOf("\n"), 0);
+  let from = 0;
+  for (const sentence of sentences(head)) {
+    const end = head.indexOf(sentence, from) + sentence.length;
+    from = end;
+    // The end of `head` may cut "3.50" or "M. Dupont" after the dot.
+    if (/[.!?…]$/u.test(sentence) && /\s/u.test(text[end] ?? "")) last = Math.max(last, end);
+  }
+  return last;
 }
 
 /** Position as entered by the organizer, sector from the commune and postal code: no extra request. */
