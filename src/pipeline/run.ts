@@ -105,7 +105,11 @@ export async function runPipeline(
   }
   // Independent network steps: geocoding leaves image_url alone.
   const [geocoded, imageIds] = await Promise.all([withPlaces(merged, geocode), localImageIds(merged, copyImages)]);
-  const located = geocoded.map(({ image_url, ...event }): Event => ({ ...event, image_id: imageIds.get(image_url) ?? "" }));
+  const located = geocoded.map(({ image_url, image_credit, ...event }): Event => {
+    const image_id = imageIds.get(image_url) ?? "";
+    // Without a copy the fiche shows the category placeholder, which credits no one.
+    return { ...event, image_id, ...(image_id && image_credit ? { image_credit } : {}) };
+  });
   // After images: whether an event can be the hero depends on its image.
   const events = await withHooks(located, hookWriter, previous?.hooks ?? new Map(), window.today);
   const withPosition = events.filter((e) => e.lat !== undefined).length;

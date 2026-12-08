@@ -89,6 +89,21 @@ describe("runPipeline", () => {
     expect(byTitle.get("Concert 1")?.image_id).toBe("");
   });
 
+  it("publishes an image credit only with the copy of its image", async () => {
+    const stock = "https://x/stock.webp";
+    const urls = [stock, stock, stock, "https://x/a.jpg", "https://x/b.jpg"];
+    const events = Array.from({ length: MIN_EVENTS }, (_, i) =>
+      rawEvent({ title: `Concert ${i}`, raw_category: "Concerts à Rouen", image_url: urls[i] ?? "", image_credit: "Studio" }),
+    );
+    const jds: Source = { name: "jds", enabled: true, scrape: async () => events };
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const { file } = await runPipeline([jds], null, fakeCopier(["https://x/b.jpg"]), NOW);
+    vi.mocked(console.log).mockRestore();
+
+    const credited = file.events.filter((e) => "image_credit" in e);
+    expect(credited.map((e) => [e.title, e.image_credit])).toEqual([["Concert 3", "Studio"]]);
+  });
+
   it("drops images shared by three titles before copying them, and logs it", async () => {
     const stock = "https://x/stock.webp";
     const copier = vi.fn(fakeCopier());

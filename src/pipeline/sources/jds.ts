@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 import { addDays, parseFrDate } from "../../lib/dates";
+import { imageCredit } from "../credits";
 import { detectFree } from "../free";
 import { discard, fetchWithRetry } from "../http";
 import type { DateWindow, LabeledSource, RawEvent } from "../types";
@@ -241,7 +242,7 @@ export function parseDayPage(html: string, pageDay: string): RawEvent[] {
 }
 
 /** Fields a detail page gives; an absent one keeps the day-list value. */
-export type JdsDetail = Partial<Pick<RawEvent, "date_start" | "date_end" | "time" | "location" | "address" | "image_url" | "free">> & {
+export type JdsDetail = Partial<Pick<RawEvent, "date_start" | "date_end" | "time" | "location" | "address" | "image_url" | "image_credit" | "free">> & {
   /** schema.org `eventStatus` as a bare name ("EventCancelled"), only from the Event of the card's URL. */
   status?: string;
 };
@@ -319,6 +320,9 @@ export function parseDetailPage(html: string, url?: string): JdsDetail | null {
 
   const image = typeof ld.image === "string" ? ld.image : ld.image?.url;
   if (image) detail.image_url = image;
+  // The JSON-LD image is another crop of the visual this credit sits under.
+  const credit = imageCredit($(".image.detail .copyright").first().text());
+  if (credit) detail.image_credit = credit;
   // Another event's status must not drop or move the card.
   const status = own && parseEventStatus(own.eventStatus);
   if (status) detail.status = status;

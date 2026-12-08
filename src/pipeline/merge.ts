@@ -109,7 +109,7 @@ function toEvent(kept: RawEvent, group: RawEvent[], category: Category, describe
     ...positionAt(place.location, [place, ...group]),
     category,
     urls: unique([kept, ...group].map((e) => webUrl(e.url)).filter(Boolean)),
-    image_url: withImage?.image_url ?? "",
+    ...imageOf(withImage),
     sources: unique([kept, ...group].map((e) => e.source)),
     ...freeField(group),
     ...(withSessions
@@ -178,7 +178,7 @@ function toSeries(key: string, members: Keyed[]): MergedEvent {
     ...positionAt(first.location, byDate),
     category: lead.category,
     urls: first.urls,
-    image_url: [lead, ...byDate].find((e) => e.image_url)?.image_url ?? "",
+    ...imageOf([lead, ...byDate].find((e) => e.image_url)),
     sources: unique(byDate.flatMap((e) => e.sources)),
     ...freeField(byDate),
     sessions,
@@ -238,6 +238,11 @@ function uniqueSessions(sessions: Session[], eventLocation: string): Session[] {
       .map((s) => [`${s.date} ${s.start} ${normalize(s.location ?? eventLocation)}`, s]),
   );
   return [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+}
+
+/** The image of `e` with its own credit: a credit never comes with another entry's image. */
+function imageOf(e: Pick<RawEvent, "image_url" | "image_credit"> | undefined): Pick<RawEvent, "image_url" | "image_credit"> {
+  return { image_url: e?.image_url ?? "", ...(e?.image_credit ? { image_credit: e.image_credit } : {}) };
 }
 
 /** What the entries that say it agree on; absent when they disagree or none says it. */

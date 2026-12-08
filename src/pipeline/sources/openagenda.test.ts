@@ -325,3 +325,31 @@ describe("parseOpenAgendaEvent price conditions (real events captured on 2026-12
     expect(events[4]).not.toHaveProperty("free");
   });
 });
+
+const withCredits = JSON.parse(
+  readFileSync(new URL("./__fixtures__/openagenda-credits.json", import.meta.url), "utf8"),
+) as { events: OaEvent[] };
+
+describe("parseOpenAgendaEvent image credit (real events captured on 2026-12-08)", () => {
+  const events = withCredits.events.map((raw) => parseOpenAgendaEvent(raw, "openagenda_metropole", WINDOW));
+
+  it("keeps the credit the source gives with the image", () => {
+    expect(events.map((e) => [e?.title, e?.image_credit])).toEqual([
+      ["S'emparer du paysage", "Claire Lebreton"],
+      ["Plein les yeux !", "Studio Frank Horvat"],
+      ["Puzzle participatif", undefined],
+    ]);
+  });
+
+  it("omits the field when the source gives no credit", () => {
+    expect(events[2]?.image_url).not.toBe("");
+    expect(events[2]).not.toHaveProperty("image_credit");
+  });
+
+  it("gives no credit without an image", () => {
+    const [credited] = withCredits.events;
+    expect(parseOpenAgendaEvent({ ...credited, image: null }, "openagenda_metropole", WINDOW)).not.toHaveProperty(
+      "image_credit",
+    );
+  });
+});

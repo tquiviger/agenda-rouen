@@ -20,6 +20,8 @@ export interface RawEvent extends Located {
   url: string;
   /** Largest image the source offers; the build makes its own smaller variants. */
   image_url: string;
+  /** Who the source credits `image_url` to, cleaned by `imageCredit`; absent when it names no one. */
+  image_credit?: string;
   source: string;
   /** Category as labeled by the source site, "" when the source has none. */
   raw_category: string;

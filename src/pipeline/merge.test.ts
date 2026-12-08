@@ -802,3 +802,43 @@ describe("mergeEvents", () => {
     });
   });
 });
+
+describe("mergeEvents image credit", () => {
+  const merge = (events: RawEvent[]) => mergeEvents(events, categorized(events));
+  const jds = rawEvent({ title: "Ça pirouette", source: "jds", description: "Un concert pour les petits, avec des chansons." });
+  const oa = rawEvent({ title: "Ça pirouette !", source: "openagenda_metropole", description: "Concert" });
+
+  it("comes with the image from the entry that gives it", () => {
+    const [event] = merge([jds, { ...oa, image_url: "https://img/oa.jpg", image_credit: "Gilles Brunet" }]);
+    expect(event).toMatchObject({ image_url: "https://img/oa.jpg", image_credit: "Gilles Brunet" });
+  });
+
+  it("never credits the image of another entry", () => {
+    const [event] = merge([{ ...jds, image_url: "https://jds.fr/a.webp" }, { ...oa, image_url: "https://img/oa.jpg", image_credit: "Gilles Brunet" }]);
+    expect(event.image_url).toBe("https://jds.fr/a.webp");
+    expect(event).not.toHaveProperty("image_credit");
+  });
+
+  describe("in a series", () => {
+    const date = (day: string, description: string, image?: { image_url: string; image_credit?: string }) =>
+      rawEvent({ title: "Atelier couture", source: "jds", url: `https://jds.fr/couture-${day}`, location: "Salle Delaporte", date_start: day, description, ...image });
+    const text = "Venez apprendre à coudre avec l'association du village, machines et fils fournis";
+
+    it("comes with the image from the date that gives it", () => {
+      const lead = date("2026-12-09", `${text} et tissus offerts.`);
+      const credited = date("2026-12-16", text, { image_url: "https://jds.fr/couture.webp", image_credit: "Association HAUGR" });
+      const [event, ...rest] = merge([lead, credited]);
+      expect(rest).toHaveLength(0);
+      expect(event).toMatchObject({ image_url: "https://jds.fr/couture.webp", image_credit: "Association HAUGR" });
+    });
+
+    it("never credits the lead's image with another date's credit", () => {
+      const lead = date("2026-12-09", `${text} et tissus offerts.`, { image_url: "https://jds.fr/lead.webp" });
+      const credited = date("2026-12-16", text, { image_url: "https://jds.fr/couture.webp", image_credit: "Association HAUGR" });
+      const [event, ...rest] = merge([lead, credited]);
+      expect(rest).toHaveLength(0);
+      expect(event.image_url).toBe("https://jds.fr/lead.webp");
+      expect(event).not.toHaveProperty("image_credit");
+    });
+  });
+});

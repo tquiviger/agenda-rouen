@@ -108,6 +108,7 @@ describe("parseDetailPage", () => {
       address: "2 Rue du Sergent Major Tiremberg, 76300 Sotteville-lès-Rouen",
       image_url:
         "https://www.jds.fr/medias/image/d88acb5db3fc9718bcf7698d9f19083c2a1459026665dc83-1165866-1200-630.webp",
+      image_credit: "Maison Pour Tous",
       free: false,
     });
   });
@@ -187,6 +188,13 @@ describe("parseDetailPage", () => {
     expect(parseDetailPage(twoParagraphs)?.free).toBe(true);
     const listed = freeDetail.replace('<div class="tarifs"><p>Gratuit</p>', '<div class="tarifs"><ul><li>Entrée libre</li><li>Enfants : atelier sur inscription</li></ul>');
     expect(parseDetailPage(listed)?.free).toBe(true);
+  });
+
+  it("reads the credit under the detail image, without its leading ©", () => {
+    expect(parseDetailPage(freeDetail)?.image_credit).toBe("Alliance Française de Normandie");
+    // "&copy; ©Gilles-Brunet": JDS adds its own © to the one the organizer wrote.
+    expect(parseDetailPage(pricedDetail)?.image_credit).toBe("Gilles-Brunet");
+    expect(parseDetailPage(expoDetail)).not.toHaveProperty("image_credit");
   });
 
   it("fails on a page without a readable Event block", () => {

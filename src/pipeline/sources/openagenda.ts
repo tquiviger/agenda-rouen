@@ -4,6 +4,7 @@ import { sentences } from "../../lib/hook";
 import type { SourceName } from "../../lib/sources";
 import type { Located, Session } from "../../lib/types";
 import { webUrl } from "../../lib/web-url";
+import { imageCredit } from "../credits";
 import { detectFree } from "../free";
 import { hasEnoughWords } from "../hooks";
 import { fetchJson } from "../http";
@@ -43,6 +44,7 @@ export interface OaEvent {
     insee?: string | null;
   } | null;
   image?: { base?: string; filename?: string } | null;
+  imageCredits?: string | null;
   registration?: { type?: string; value?: string }[];
   links?: { link?: string }[];
   canonicalUrl?: string;
@@ -101,6 +103,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
   // `base` alone is a directory prefix ("https://img.openagenda.com/main/"), not an image.
   const image = raw.image;
   const imageUrl = image?.base && image.filename ? image.base + image.filename : "";
+  const credit = imageUrl ? imageCredit(raw.imageCredits) : "";
 
   const dateEnd = lastDay(raw.lastTiming);
   const free = detectFree(fr(raw.conditions));
@@ -118,6 +121,7 @@ export function parseOpenAgendaEvent(raw: OaEvent, source: string, window: DateW
     address,
     url: eventUrl(raw),
     image_url: imageUrl,
+    ...(credit ? { image_credit: credit } : {}),
     source,
     raw_category: "",
     ...(free === null ? {} : { free }),
