@@ -52,19 +52,25 @@ function dateTime(day: string, time: string): string {
 
 type Dates = Pick<EventData, "startDate" | "endDate">;
 
-/** A session's dates: its end the next day when it ends before it starts, without `end_date`; no end without a time. */
+/**
+ * A session's dates: its end the next day when it ends before it starts, without `end_date`; no end without a time,
+ * nor when it ends at its start that day (unknown end, as in ics.ts).
+ */
 function sessionDates({ date, start, end, end_date }: Session): Dates {
   if (!TIME.test(start)) return { startDate: date, endDate: end_date ?? date };
-  if (!TIME.test(end)) return { startDate: dateTime(date, start) };
+  if (!TIME.test(end) || (!end_date && end === start)) return { startDate: dateTime(date, start) };
   const endDay = end_date ?? (end < start ? addDays(date, 1) : date);
   return { startDate: dateTime(date, start), endDate: dateTime(endDay, end) };
 }
 
-/** Without sessions by day: a one-day event at its time (ended by its session there), else its days alone. */
+/**
+ * Without sessions by day: a one-day event at its session that day, whatever its own time (as `isOverAt` reads it: a
+ * merged event's time may come from another source), else at its time; a longer one, its days alone.
+ */
 function eventDates(e: Event): Dates {
   const last = endOf(e);
   if (last !== e.date_start) return { startDate: e.date_start, endDate: last };
-  const session = e.sessions?.find((s) => s.date === e.date_start && s.start === e.time);
+  const session = e.sessions?.find((s) => s.date === e.date_start);
   return sessionDates(session ?? { date: e.date_start, start: e.time, end: "" });
 }
 

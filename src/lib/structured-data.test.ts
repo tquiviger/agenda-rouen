@@ -65,6 +65,12 @@ describe("eventStructuredData", () => {
     expect(first(e)).toMatchObject({ startDate: "2026-12-12T20:00:00+01:00", endDate: "2026-12-12T22:30:00+01:00" });
   });
 
+  it("takes the single session of the day whatever the event's time, as the page does", () => {
+    // Merged with a JDS card, the event's time may come from another source.
+    const e = event({ time: "19:30", sessions: [{ date: "2026-12-12", start: "20:00", end: "22:30" }] });
+    expect(first(e)).toMatchObject({ startDate: "2026-12-12T20:00:00+01:00", endDate: "2026-12-12T22:30:00+01:00" });
+  });
+
   it("ends a session that ends before it starts on the next day", () => {
     const e = event({ time: "23:00", sessions: [{ date: "2026-12-12", start: "23:00", end: "04:00" }] });
     expect(first(e).endDate).toBe("2026-12-13T04:00:00+01:00");
@@ -73,6 +79,11 @@ describe("eventStructuredData", () => {
   it("ends a session on its end_date", () => {
     const e = event({ time: "22:00", sessions: [{ date: "2026-12-12", start: "22:00", end: "23:00", end_date: "2026-12-13" }] });
     expect(first(e).endDate).toBe("2026-12-13T23:00:00+01:00");
+  });
+
+  it("leaves the end out when the session ends at its start, as the calendar export does", () => {
+    const e = event({ sessions: [{ date: "2026-12-12", start: "20:00", end: "20:00" }] });
+    expect(first(e)).not.toHaveProperty("endDate");
   });
 
   it("gives a one-day event without time its day", () => {
