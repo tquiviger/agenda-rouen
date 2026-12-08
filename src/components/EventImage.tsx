@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
 import { IMAGE_WIDTHS, imagePath, imageSrcSet } from "@/lib/images";
 import { placeholderArt } from "@/lib/placeholder";
@@ -20,6 +20,12 @@ interface Props {
 /** Images were copied and encoded at build (src/pipeline/images.ts), so there is no optimizer in front of them. */
 export default function EventImage({ event, sizes, className = "", priority = false, showLabel = false }: Props) {
   const [failed, setFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+  // An image that failed before hydration fired its error event before React listened.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img?.complete && img.naturalWidth === 0) setFailed(true);
+  }, []);
   const id = event.image_id;
 
   if (!id || failed) {
@@ -70,6 +76,7 @@ export default function EventImage({ event, sizes, className = "", priority = fa
         fetchPriority={priority ? "high" : "auto"}
         decoding="async"
         onError={() => setFailed(true)}
+        ref={imgRef}
         className={`bg-surface-2 object-cover ${className}`}
       />
     </picture>
