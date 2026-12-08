@@ -134,8 +134,8 @@ function descriptionFrom(summary: string, longDescription: string): string {
 
 /** "…" included. Every event's text is in the home page's payload. */
 const MAX_TEXT_CHARS = 500;
-/** A cut at a line or sentence end keeping less than this falls at a word instead. */
-const MIN_CUT_CHARS = 300;
+/** A cut at a line or sentence end keeping less than this falls at a word instead: the text stays near 500. */
+const MIN_CUT_CHARS = 400;
 
 /** Prefers a line or sentence end, so the text rarely stops mid-sentence. */
 function excerpt(text: string): string {
@@ -145,7 +145,7 @@ function excerpt(text: string): string {
   const head = chars.slice(0, MAX_TEXT_CHARS - 1).join("");
   const end = lastSentenceEnd(text, head);
   const cut = end >= MIN_CUT_CHARS ? head.slice(0, end) : /\s/u.test(text[head.length]) ? head : head.replace(/\s+\S*$/u, "");
-  return `${cut.replace(/[\s,;:.…–-]+$/u, "")}…`;
+  return `${cut.replace(/[\s,;:.!?…–-]+$/u, "")}…`;
 }
 
 /** Where the last line or sentence `head` holds in full ends, 0 when there is none. `head` starts `text`. */

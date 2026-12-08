@@ -164,12 +164,12 @@ describe("parseOpenAgendaEvent on a real API page", () => {
     ]);
   });
 
-  it("cuts a long description of more than 500 characters at the last line or sentence end before them", () => {
+  it("cuts a long description of more than 500 characters at a line or sentence end past 400, else at a word", () => {
     const sorcellerie = events.find((e) => e?.title === "Sorcellerie")!;
     expect(sorcellerie.description).toBe(
       "Sorcellerie est une quadrilogie de livres dont vous êtes le héros, publiée dans les années 80 et écrite par l’un des maîtres du genre, Steve Jackson. Guillaume Alix l’adapte en une série de quatre spectacles interactifs dans un univers entre Harry Potter et le Seigneur des Anneaux. Les spectateurs, munis d’une télécommande, votent et contrôlent un inventaire projeté sur scène et font évoluer l’histoire au gré de leurs décisions…",
     );
-    const ends = ["moins de 10 jours.", "un bateau ou un magasin…", "pour les fêtes", "en passant par Londres…", "de leurs décisions…"];
+    const ends = ["moins de 10 jours.", "en avion ou même en…", "pour les fêtes", "en passant par Londres…", "de leurs décisions…"];
     // The description itself when it does not end as expected, so a failure shows it.
     expect(events.map((e, i) => (e?.description.endsWith(ends[i]) ? ends[i] : e?.description))).toEqual(ends);
   });
@@ -283,10 +283,18 @@ describe("parseOpenAgendaEvent description", () => {
     }
   });
 
-  it("cuts at the last word before 500 characters when no line or sentence ends after the first 300", () => {
-    const words = (count: number) => Array.from({ length: count }, (_, i) => `mot${i}`).join(" ");
+  const words = (count: number) => Array.from({ length: count }, (_, i) => `mot${i}`).join(" ");
+
+  it("cuts at the last word before 500 characters when no line or sentence ends after the first 400", () => {
     // 15 + 10 × 5 + 72 × 6 = 497 characters, then "mot82" crosses 500.
     expect(described("Atelier", `Ouvert à tous. ${words(120)}`).description).toBe(`Ouvert à tous. ${words(82)}…`);
+    // The sentence ends at 314 characters; "mot31" crosses 500.
+    expect(described("Atelier", `${words(54)}. Suite ${words(120)}`).description).toBe(`${words(54)}. Suite ${words(31)}…`);
+  });
+
+  it("ends a cut after an exclamation or a question with the ellipsis alone", () => {
+    // The first line ends at 422 characters.
+    expect(described("Atelier", `${words(70)} de chaleur !\nSuite : ${words(40)}`).description).toBe(`${words(70)} de chaleur…`);
   });
 });
 
