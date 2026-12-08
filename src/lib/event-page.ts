@@ -1,6 +1,6 @@
 import { effectiveDay, formatMoreDates, formatWhen, hasSessionDays, placeOn, timeOn } from "./agenda";
 import { slugify } from "./download";
-import type { Event } from "./types";
+import { EVENT_ID, type Event } from "./types";
 
 const MAX_DESCRIPTION_LENGTH = 160;
 
@@ -15,6 +15,26 @@ export const eventPath = (e: Event): string => `/evenements/${eventSlug(e)}`;
 /** The event published at `/evenements/<slug>`, null when none (a title or an id that changed). */
 export function findEventBySlug(events: Event[], slug: string): Event | null {
   return events.find((e) => eventSlug(e) === slug) ?? null;
+}
+
+const EVENT_PAGE_PATH = /^\/evenements\/([^/]+)\/?$/;
+
+/**
+ * The title words of an event page path, "l aitre saint maclou" for "/evenements/l-aitre-saint-maclou-<id>", to search the
+ * agenda for an event whose page is gone. Null outside event pages and when no word is left.
+ */
+export function pathSearchWords(pathname: string): string | null {
+  const slug = EVENT_PAGE_PATH.exec(pathname)?.[1];
+  if (!slug) return null;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {
+    return null;
+  }
+  const words = decoded.split("-").filter(Boolean);
+  if (EVENT_ID.test(words.at(-1) ?? "")) words.pop();
+  return words.length > 0 ? words.join(" ") : null;
 }
 
 /** "Samedi 12 décembre à 20h00 (+2 dates)": the next session for an event with sessions, else `formatWhen`. */

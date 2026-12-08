@@ -1,11 +1,10 @@
+import { normalizeText } from "./text";
+
 const MAX_SLUG_LENGTH = 60;
 
-/** Lowercase words without accents joined by hyphens, cut at a word within 60 characters; "" without letters or digits. */
+/** `normalizeText` words joined by hyphens, cut at a word within 60 characters; "" without letters or digits. */
 export function slugify(text: string): string {
-  const full = text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
+  const full = normalizeText(text)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
   if (full.length <= MAX_SLUG_LENGTH) return full;
