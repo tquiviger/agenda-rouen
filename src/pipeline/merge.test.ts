@@ -727,7 +727,7 @@ describe("mergeEvents", () => {
     });
 
     it("move a title and all its same-titled twins to the subtitled entry", () => {
-      const twin = { ...short, source: "openagenda_metropole", url: "https://oa.fr/twin" };
+      const twin = { ...short, url: "https://oa.fr/twin" };
       expect(merge([short, twin, long])).toHaveLength(1);
     });
 
