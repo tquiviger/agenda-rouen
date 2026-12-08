@@ -48,6 +48,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Category calendars are read by calendar apps, not the site: never serve a stale copy or "/" in their place.
+  if (url.pathname.startsWith("/calendriers/") && url.pathname.endsWith(".ics")) {
+    return;
+  }
+
   // Next.js static assets (_next/static) → cache-first
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(request));

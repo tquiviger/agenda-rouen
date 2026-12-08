@@ -13,10 +13,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   const category = categoryOfSlug(file.replace(/\.ics$/, ""));
   if (!category) return new Response("Not found", { status: 404 });
   return new Response(buildCategoryFeed(await loadEvents(), category), {
-    headers: {
-      "Content-Type": "text/calendar; charset=utf-8",
-      // Replaced by each daily build; calendar servers poll on their own schedule.
-      "Cache-Control": "public, max-age=3600",
-    },
+    // Cache-Control is set in next.config.ts.
+    headers: { "Content-Type": "text/calendar; charset=utf-8" },
   });
 }

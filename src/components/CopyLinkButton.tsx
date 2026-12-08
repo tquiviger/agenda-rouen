@@ -1,22 +1,26 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const TEXT = { idle: "Copier l’adresse", copied: "Adresse copiée", failed: "Copie impossible" };
 
 /** `name` tells screen readers which of several buttons this is. */
 export default function CopyLinkButton({ url, name }: { url: string; name: string }) {
   const [state, setState] = useState<keyof typeof TEXT>("idle");
+  const reset = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(reset.current), []);
 
   const copy = async () => {
+    clearTimeout(reset.current);
     try {
       await navigator.clipboard.writeText(url);
       setState("copied");
     } catch {
       setState("failed");
     }
-    setTimeout(() => setState("idle"), 2500);
+    reset.current = setTimeout(() => setState("idle"), 2500);
   };
 
   return (
