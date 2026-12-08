@@ -1,7 +1,9 @@
+import path from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import sharp from "sharp";
 import { alt as siteImageAlt, contentType as siteImageType, size as siteImageSize } from "@/app/opengraph-image";
 import EventPage from "@/components/EventPage";
 import SiteFooter from "@/components/SiteFooter";
@@ -9,6 +11,10 @@ import SiteHeader from "@/components/SiteHeader";
 import { loadEvents } from "@/lib/data";
 import { parisToday } from "@/lib/dates";
 import { eventPath, eventSlug, findEventBySlug, pageDescription } from "@/lib/event-page";
+import { imagePath } from "@/lib/images";
+import { productionOrigin } from "@/lib/site-url";
+import { eventStructuredData, jsonLdScript } from "@/lib/structured-data";
+import type { Event } from "@/lib/types";
 
 export const dynamic = "force-static";
 // Only the build's events have a page: any other slug is a 404, never rendered on demand.
@@ -48,16 +54,48 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       locale: "fr_FR",
       type: "website",
-      images: [{ url: "/opengraph-image", alt: siteImageAlt, ...siteImageSize, type: siteImageType }],
+      images: [await previewImage(event)],
     },
   };
 }
 
+interface OgImage {
+  url: string;
+  alt: string;
+  width?: number;
+  height?: number;
+  type: string;
+}
+
+/** The event's 1200 px WebP, else the site image. Its size varies: never enlarged, any height. */
+async function previewImage(event: Event): Promise<OgImage> {
+  if (!event.image_id) return { url: "/opengraph-image", alt: siteImageAlt, ...siteImageSize, type: siteImageType };
+  const url = imagePath(event.image_id, 1200, "webp");
+  // Next.js builds and serves from the project root, as og-art.tsx reads its fonts.
+  const file = path.join(process.cwd(), "public", url);
+  try {
+    const { width, height } = await sharp(file).metadata();
+    return { url, alt: event.title, width, height, type: "image/webp" };
+  } catch (err) {
+    // The tags still name the file, without its size.
+    console.warn(`og:image size unknown for ${event.id}: cannot read ${file}`, err);
+    return { url, alt: event.title, type: "image/webp" };
+  }
+}
+
 export default async function EventRoute({ params }: Props) {
   const { event, generatedAt, buildDay } = await pageEvent(params);
+  const structuredData = eventStructuredData(
+    event,
+    buildDay,
+    productionOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL),
+  );
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-8">
+      {structuredData.length > 0 && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(structuredData) }} />
+      )}
       <SiteHeader />
       <main className="mx-auto w-full max-w-[34rem] flex-1 pt-3 pb-16">
         <EventPage event={event} buildDay={buildDay} />
