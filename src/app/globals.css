@@ -30,6 +30,9 @@
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* A mouse or a trackpad, unlike a finger. A mouse wheel only scrolls vertically. */
+@custom-variant pointer-fine (@media (pointer: fine));
+
 /* Condensed uppercase display type (Archivo's width axis). */
 @utility headline {
   font-weight: 900;

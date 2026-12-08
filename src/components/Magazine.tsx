@@ -4,7 +4,8 @@ import { ArrowLeft, ArrowRight, CalendarPlus, ChevronDown, LocateFixed, Map as M
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Fragment, useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from "react";
-import ChipGroup, { chipClass, type ChipOption } from "@/components/ChipGroup";
+import Carousel from "@/components/Carousel";
+import ChipGroup,{ chipClass, type ChipOption } from "@/components/ChipGroup";
 import DayStrip from "@/components/DayStrip";
 import { CarouselCard, EventRow, HeroCard } from "@/components/EventCards";
 import EventModal from "@/components/EventModal";
@@ -535,16 +536,11 @@ export default function Magazine({ events, buildDay }: Props) {
             )}
 
             {carousel.length > 0 && (
-              <section aria-labelledby="next-title" className="mt-9">
-                <h2 id="next-title" className="headline mb-3 text-lg tracking-wider sm:text-xl">
-                  À suivre
-                </h2>
-                <div className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-8 sm:scroll-px-8 sm:gap-5 sm:px-8">
-                  {carousel.map((event) => (
-                    <CarouselCard key={event.id} event={event} today={today} from={content.featuredFrom} {...cardProps(event)} />
-                  ))}
-                </div>
-              </section>
+              <Carousel id="next-title" title="À suivre">
+                {carousel.map((event) => (
+                  <CarouselCard key={event.id} event={event} today={today} from={content.featuredFrom} {...cardProps(event)} />
+                ))}
+              </Carousel>
             )}
 
             {visible.sections.map((section) => (
