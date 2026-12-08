@@ -136,7 +136,7 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
           )}
         </dl>
 
-        {event.description && <p className="leading-relaxed text-ink-2">{event.description}</p>}
+        {event.description && <p className="leading-relaxed whitespace-pre-line text-ink-2">{event.description}</p>}
 
         <div className="space-y-3 border-t border-line pt-5">
           {mainUrl && (
