@@ -39,7 +39,7 @@ describe("buildRss", () => {
       event({ id: "4", title: "Ce soir", date_start: "2026-12-08", time: "20:00" }),
       event({ id: "5", title: "Exposition en cours", date_start: "2026-10-01", date_end: "2027-01-31", continuous: true }),
     ]);
-    expect(itemTitles(xml)).toEqual(["Exposition en cours", "Ce soir", "Lundi prochain"]);
+    expect(itemTitles(xml)).toEqual(["Ce soir", "Exposition en cours", "Lundi prochain"]);
   });
 
   it("lists an event with sessions once, only when one of its sessions falls in the 7 days", () => {
@@ -51,13 +51,15 @@ describe("buildRss", () => {
     expect(itemTitles(xml)).toEqual(["Tournée"]);
   });
 
-  it("orders events of the same day by time, untimed first", () => {
+  it("orders events of the same day as the site: by their own time, untimed last, then by title", () => {
     const xml = feed([
       event({ id: "1", title: "Soir", time: "20:30" }),
       event({ id: "2", title: "Midi", time: "12:00" }),
       event({ id: "3", title: "Journée", time: "" }),
+      event({ id: "4", title: "Atelier", time: "" }),
+      event({ id: "5", title: "Salon", date_start: "2026-12-07", date_end: "2026-12-09", time: "10:00" }),
     ]);
-    expect(itemTitles(xml)).toEqual(["Journée", "Midi", "Soir"]);
+    expect(itemTitles(xml)).toEqual(["Salon", "Midi", "Soir", "Atelier", "Journée"]);
   });
 
   it("links each item to its event page on production, with the event id as a stable guid", () => {

@@ -1,4 +1,4 @@
-import { effectiveDay, hasSessionDays, overlaps, timeOn } from "./agenda";
+import { byDate, hasSessionDays, overlaps } from "./agenda";
 import { addDays, parisToday } from "./dates";
 import { eventPath, pageDescription } from "./event-page";
 import { CATEGORY_LABELS, type Event, type EventsFile } from "./types";
@@ -36,20 +36,16 @@ function item(e: Event, today: string, origin: string): string {
 }
 
 /**
- * RSS 2.0 feed of the events with a day in the RSS_DAYS days from the build day (`generated_at`, Paris), by next day
- * then time. Items have no pubDate: the build keeps no state, so it cannot know when an event first appeared, and a
- * reader dates an item from when it first sees its guid.
+ * RSS 2.0 feed of the events with a day in the RSS_DAYS days from the build day (`generated_at`, Paris), in the
+ * site's list order (`byDate`). Items have no pubDate: the build keeps no state, so it cannot know when an event first
+ * appeared, and a reader dates an item from when it first sees its guid.
  */
 export function buildRss(file: EventsFile, origin: string): string {
   const from = parisToday(new Date(file.generated_at));
   const to = addDays(from, RSS_DAYS - 1);
   const listed = file.events
     .filter((e) => inSpan(e, from, to))
-    .map((e) => {
-      const day = effectiveDay(e, from);
-      return { e, key: `${day} ${timeOn(e, day)}` };
-    })
-    .sort((a, b) => a.key.localeCompare(b.key));
+    .sort(byDate(from));
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
@@ -60,7 +56,7 @@ export function buildRss(file: EventsFile, origin: string): string {
     "<language>fr</language>",
     `<lastBuildDate>${new Date(file.generated_at).toUTCString()}</lastBuildDate>`,
     `<atom:link href="${escapeXml(origin + RSS_PATH)}" rel="self" type="application/rss+xml"/>`,
-    ...listed.map(({ e }) => item(e, from, origin)),
+    ...listed.map((e) => item(e, from, origin)),
     "</channel>",
     "</rss>",
     "",

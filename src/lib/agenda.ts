@@ -235,7 +235,8 @@ export function formatTimeAndMoreDates(e: Event, today: string, day: string): st
   return [time && formatTime(time), formatMoreDates(e, today, day)].filter(Boolean).join(" · ");
 }
 
-function byDate(from: string) {
+/** List order from `from`: next day, then time (untimed last), then title. */
+export function byDate(from: string) {
   // Events without sessions keep sorting by their own time, displayed or not.
   const sortTime = (e: Event, day: string) => (hasSessionDays(e) ? timeOn(e, day) : e.time) || "99";
   return (a: Event, b: Event) => {
