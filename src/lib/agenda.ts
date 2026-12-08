@@ -744,9 +744,9 @@ export function formatWhen(e: Event, today: string): string {
 }
 
 /**
- * Where else `filters` find events, with their count: each period tab as a visitor lands on it (whole, as `changeTab`
- * shows it), in tab order. The current tab is cited too when `options` narrow it (a picked day, Ce soir) and its whole
- * holds more. Counts are not deduplicated across tabs that overlap.
+ * Where else `filters` find events, with their count: each period tab as a visitor lands on it (whole, without a picked
+ * day or Ce soir), in tab order. The current tab is cited too when `options` hide some of its matches. Counts are not
+ * deduplicated across tabs that overlap.
  */
 export function otherTabMatches(
   events: Event[],
@@ -756,9 +756,8 @@ export function otherTabMatches(
   time = "",
   options: TabOptions = {},
 ): { tab: Exclude<Tab, "saved">; count: number }[] {
-  const narrowed = (tab === "upcoming" && !!options.day) || (tab === "today" && !!options.evening);
-  const shown = narrowed ? buildTab(events, tab, filters, today, time, options).total : 0;
-  return TABS.filter((t) => t.value !== tab || narrowed)
-    .map((t) => ({ tab: t.value, count: buildTab(events, t.value, filters, today, time).total }))
-    .filter((m) => m.count > (m.tab === tab ? shown : 0));
+  const shown = (t: Tab) => (t === tab ? buildTab(events, tab, filters, today, time, options).total : 0);
+  return TABS.map((t) => ({ tab: t.value, count: buildTab(events, t.value, filters, today, time).total })).filter(
+    (m) => m.count > shown(m.tab),
+  );
 }

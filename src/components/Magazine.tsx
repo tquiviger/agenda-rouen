@@ -282,6 +282,9 @@ export default function Magazine({ events, buildDay }: Props) {
     () => (searchTerm ? otherTabMatches(events, tab, filters, today, time, contentOptions) : []),
     [searchTerm, events, tab, filters, today, time, contentOptions],
   );
+  // The current tab is only cited when a picked day or Ce soir hides some of its matches: its link shows it whole.
+  const matchLabel = (other: Exclude<Tab, "saved">) =>
+    other !== tab ? TABS.find((t) => t.value === other)?.label : other === "today" ? "Toute la journée" : "Tout À venir";
   const nearest = day && !hasContent ? nearestDays(strip, day) : null;
   const filtered = category !== null || free || evening || sector !== null || searchTerm !== "";
   const period = day ? `le ${formatDayLong(day, today)}` : evening ? "ce soir" : PERIOD_LABELS[tab];
@@ -414,7 +417,7 @@ export default function Magazine({ events, buildDay }: Props) {
                   onClick={() => changeTab(other)}
                   className="inline-flex min-h-11 items-center font-bold text-ink-2 underline decoration-line underline-offset-4 hover:decoration-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
                 >
-                  {TABS.find((t) => t.value === other)?.label} {count}
+                  {matchLabel(other)} {count}
                 </button>
               </Fragment>
             ))}
@@ -476,7 +479,7 @@ export default function Magazine({ events, buildDay }: Props) {
             )}
             {elsewhere.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                <p className="w-full text-ink-2">Dans les autres onglets :</p>
+                <p className="w-full text-ink-2">Ailleurs :</p>
                 {elsewhere.map(({ tab: other, count }) => (
                   <button
                     key={other}
@@ -484,7 +487,7 @@ export default function Magazine({ events, buildDay }: Props) {
                     onClick={() => changeTab(other)}
                     className="h-11 rounded-full border border-line px-5 text-sm font-bold transition-colors hover:border-ink-3 focus-visible:outline-2 focus-visible:outline-accent"
                   >
-                    {TABS.find((t) => t.value === other)?.label} <span className="font-normal text-ink-3">({count})</span>
+                    {matchLabel(other)} <span className="font-normal text-ink-3">({count})</span>
                   </button>
                 ))}
               </div>
