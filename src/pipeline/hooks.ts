@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { buildTab, NO_FILTERS, TABS } from "../lib/agenda";
+import { buildTab, NO_FILTERS, TABS, visibleEvents } from "../lib/agenda";
 import { addDays } from "../lib/dates";
-import { comparable, HOOK_MAX_WORDS, squash } from "../lib/hook";
+import { comparable, HOOK_MAX_WORDS, sentences, squash } from "../lib/hook";
 import { CATEGORIES, type Event } from "../lib/types";
 import type { Classifier } from "./classify";
 
@@ -43,7 +43,7 @@ const HOOK_PROMPT = `Tu écris des accroches éditoriales pour un agenda des sor
 Tu reçois un objet JSON dont les clés sont des numéros et les valeurs des événements : le titre, puis la description.
 Pour chacun, écris une seule phrase d'accroche en français, de ${HOOK_MAX_WORDS} mots au maximum.
 Utilise uniquement les faits de la description. N'invente rien : aucun nom, date, prix, lieu ou qualité qu'elle ne mentionne pas.
-Ne recopie pas le titre. Pas d'emoji, pas de point d'exclamation, pas de guillemets, pas de tiret cadratin.
+Ne recopie pas le titre. Pas d'emoji, pas de point d'exclamation, pas de guillemets, pas de tiret entre deux mots.
 Si la description ne permet pas d'écrire une accroche fidèle, réponds par une chaîne vide.
 Réponds en JSON strict : un objet avec les mêmes numéros comme clés et l'accroche comme valeur.`;
 
@@ -52,13 +52,20 @@ export const descriptionKey = (description: string): string =>
 
 /** The hook as published, or null when it breaks a rule of the prompt (the card then falls back on the description). */
 export function validHook(text: string, title: string): string | null {
-  const hook = text.trim().replace(/^["«“]\s*/u, "").replace(/\s*["»”]$/u, "");
-  if (!hook || /[\n!—]|\p{Extended_Pictographic}/u.test(hook)) return null;
-  // A sentence end followed by more text: two sentences.
-  if (/[.?…]\s+\S/u.test(hook)) return null;
+  const hook = unquoted(text.trim());
+  if (!hook || /[\n!"«»“”—–]|\s-\s|\p{Extended_Pictographic}/u.test(hook)) return null;
+  if (sentences(hook).length > 1) return null;
   if (hook.length > MAX_HOOK_CHARS || hook.split(/\s+/).length > HOOK_MAX_WORDS) return null;
   if (comparable(hook) === comparable(title)) return null;
   return hook;
+}
+
+const QUOTE_PAIRS: Record<string, string> = { '"': '"', "«": "»", "“": "”" };
+
+/** Without its outer quotes when they are a pair; an unpaired one is left for `validHook` to reject. */
+function unquoted(text: string): string {
+  const close = QUOTE_PAIRS[text[0]];
+  return close && text.length > 1 && text.endsWith(close) ? text.slice(1, -1).trim() : text;
 }
 
 /**
@@ -68,26 +75,45 @@ export function validHook(text: string, title: string): string | null {
  * description fallback.
  */
 export function featuredIds(events: Event[], today: string): string[] {
-  const ids = new Set<string>();
+  const firstDay = new Map<string, number>();
+  // Filters that select nothing, or the same events as no filter, add nothing.
+  const categories = [null, ...CATEGORIES.filter((c) => events.some((e) => e.category === c))];
+  const frees = events.some((e) => e.free) ? [false, true] : [false];
   for (let d = 0; d < FEATURED_DAYS; d++) {
-    for (const time of FEATURED_TIMES) {
-      for (const free of [false, true]) {
-        for (const category of [null, ...CATEGORIES]) {
+    const day = addDays(today, d);
+    for (const time of timesThatMatter(events, day)) {
+      for (const free of frees) {
+        for (const category of categories) {
           for (const { value } of TABS) {
-            const { featured } = buildTab(events, value, { ...NO_FILTERS, category, free }, addDays(today, d), time);
-            for (const e of featured) ids.add(e.id);
+            const { featured } = buildTab(events, value, { ...NO_FILTERS, category, free }, day, time);
+            for (const e of featured) if (!firstDay.has(e.id)) firstDay.set(e.id, d);
           }
         }
       }
     }
   }
-  return [...ids];
+  // Stable sort: within a day, the order found (no filter before filters) is kept.
+  return [...firstDay.keys()].sort((a, b) => firstDay.get(a)! - firstDay.get(b)!);
+}
+
+/** FEATURED_TIMES at which something more is over on `day` than at the previous one. */
+function timesThatMatter(events: Event[], day: string): string[] {
+  let previous = "";
+  return FEATURED_TIMES.filter((time) => {
+    const left = visibleEvents(events, NO_FILTERS, day, time)
+      .map((e) => `${e.id}:${e.sessions?.length ?? 0}`)
+      .join();
+    if (time && left === previous) return false;
+    previous = left;
+    return true;
+  });
 }
 
 /**
- * Gives a hook to the events `featuredIds` returns: the published one while their description is unchanged,
- * else one written by `write` in a single request. Never throws: a failed or invalid answer leaves the event
- * without hook (warned), and its card shows the start of its description.
+ * Keeps every published hook whose description is unchanged, so an event leaving and re-entering the carousel
+ * costs nothing. Events `featuredIds` returns without one get a hook written by `write` in a single request.
+ * Never throws: a failed or invalid answer leaves the event without hook (warned), and its card shows the start
+ * of its description.
  */
 export async function withHooks(
   events: Event[],
@@ -97,19 +123,19 @@ export async function withHooks(
 ): Promise<Event[]> {
   const byId = new Map(events.map((e) => [e.id, e]));
   const hooks: PublishedHooks = new Map();
-  const toWrite: Event[] = [];
-  for (const id of featuredIds(events, today)) {
-    const e = byId.get(id)!;
-    const key = descriptionKey(e.description);
-    const previous = published.get(id);
-    if (previous?.key === key && validHook(previous.hook, e.title)) hooks.set(id, previous);
-    else if (hasFacts(e)) toWrite.push(e);
+  for (const e of events) {
+    const previous = published.get(e.id);
+    if (previous?.key === descriptionKey(e.description) && validHook(previous.hook, e.title)) hooks.set(e.id, previous);
   }
   const reused = hooks.size;
+  const toWrite = featuredIds(events, today)
+    .map((id) => byId.get(id)!)
+    .filter((e) => !hooks.has(e.id) && hasFacts(e));
 
   const batch = toWrite.slice(0, MAX_HOOKS_PER_BUILD);
+  const problems: string[] = [];
   if (toWrite.length > batch.length) {
-    console.warn(`Hooks: ${toWrite.length - batch.length} events over the limit of ${MAX_HOOKS_PER_BUILD}, left for the next build`);
+    problems.push(`${toWrite.length - batch.length} over the limit of ${MAX_HOOKS_PER_BUILD}, left for the next build`);
   }
   if (write && batch.length) {
     try {
@@ -120,12 +146,14 @@ export async function withHooks(
         if (hook) hooks.set(e.id, { hook, key: descriptionKey(e.description) });
         else invalid++;
       });
-      if (invalid) console.warn(`Hooks: ${invalid}/${batch.length} answers missing or invalid (description fallback shown)`);
+      if (invalid) problems.push(`${invalid}/${batch.length} answers missing or invalid`);
     } catch (err) {
-      console.warn(`Hooks: generation failed (description fallback shown): ${err instanceof Error ? err.message : String(err)}`);
+      problems.push(`generation failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  console.log(`Hooks: ${hooks.size} events, ${reused} reused from production, ${hooks.size - reused} written`);
+  const summary = `Hooks: ${hooks.size} events, ${reused} reused from production, ${hooks.size - reused} written`;
+  if (problems.length) console.warn(`${summary}; ${problems.join("; ")} (description fallback shown)`);
+  else console.log(summary);
 
   return events.map((e) => {
     const h = hooks.get(e.id);

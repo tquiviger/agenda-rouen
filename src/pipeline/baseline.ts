@@ -28,7 +28,7 @@ export function productionBaseline(url: string, fetchImpl: typeof fetch = fetch)
       const { sources, events } = (await res.json()) as { sources?: unknown; events?: unknown };
       return { sources: counts(sources, url), hooks: publishedHooks(events) };
     } catch (err) {
-      console.warn(`Production counts unavailable at ${url} (${String(err)}): source volume guard skipped, hooks written again`);
+      console.warn(`Production counts unavailable at ${url} (${String(err)}): source volume guard skipped, published hooks not reused`);
       return null;
     }
   };

@@ -70,7 +70,7 @@ export async function runPipeline(
   const [results, previous] = await Promise.all([
     Promise.allSettled(enabled.map((s) => s.scrape(window))),
     baseline().catch((err: unknown) => {
-      console.warn(`Production counts unavailable (${String(err)}): source volume guard skipped, hooks written again`);
+      console.warn(`Production counts unavailable (${String(err)}): source volume guard skipped, published hooks not reused`);
       return null;
     }),
   ]);

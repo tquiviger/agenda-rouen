@@ -99,6 +99,21 @@ describe("withHooks", () => {
     expect(result[0]).toMatchObject({ hook: "Jazz manouche au Hangar 23.", hook_key: descriptionKey(DESCRIPTION) });
   });
 
+  it("keeps a published hook for an event no longer featured, while its description is unchanged", async () => {
+    const featured = Array.from({ length: FEATURED_COUNT }, () => event());
+    const overflow = event({ title: "Zz concert" });
+    const published: PublishedHooks = new Map([
+      ...featured.map((e) => [e.id, { hook: "Jazz manouche au Hangar 23.", key: descriptionKey(DESCRIPTION) }] as const),
+      [overflow.id, { hook: "Une soirée de jazz manouche.", key: descriptionKey(DESCRIPTION) }],
+    ]);
+    const { write, calls } = fakeWriter();
+
+    const result = await withHooks([...featured, overflow], write, published, TODAY);
+
+    expect(calls).toHaveLength(0);
+    expect(hookOf(result, overflow.id)).toBe("Une soirée de jazz manouche.");
+  });
+
   it("writes a new hook when the description changed", async () => {
     const e = event({ description: `${DESCRIPTION} Complet.` });
     const published: PublishedHooks = new Map([[e.id, { hook: "Ancienne accroche du concert.", key: descriptionKey(DESCRIPTION) }]]);
@@ -138,6 +153,25 @@ describe("withHooks", () => {
     expect(calls[0][0]).toContain(events[0].title);
   });
 
+  it("sends the events featured soonest when over the cap, whatever tab features them", async () => {
+    // Featured on day 0 only by the "À venir" hero, far in the future: must still come before day-1 events.
+    const upcomingHero = event({ date_start: "2026-12-30", title: "Aa grand concert" });
+    // Up to Sunday, so that "À venir" holds only the hero.
+    const days = Array.from({ length: 6 }, (_, d) => `2026-12-${String(8 + d).padStart(2, "0")}`);
+    const crowd = days.flatMap((day) =>
+      (["musique", "sport"] as const).flatMap((category) =>
+        Array.from({ length: FEATURED_COUNT }, () => event({ date_start: day, category })),
+      ),
+    );
+    const { write, calls } = fakeWriter();
+
+    await withHooks([...crowd, upcomingHero], write, new Map(), TODAY);
+
+    const sent = calls[0].join("\n");
+    expect(sent).toContain(upcomingHero.title);
+    for (const e of crowd.filter((e) => e.date_start <= "2026-12-11")) expect(sent).toContain(e.title);
+  });
+
   it("leaves invalid answers without hook and warns", async () => {
     const events = Array.from({ length: 3 }, () => event());
     const { write } = fakeWriter((_, i) => [undefined, "Un concert incroyable !", "Le trio joue du jazz."][i]);
@@ -145,6 +179,7 @@ describe("withHooks", () => {
     const result = await withHooks(events, write, new Map(), TODAY);
 
     expect(result.map((e) => e.hook)).toEqual([undefined, undefined, "Le trio joue du jazz."]);
+    expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("2/3"));
   });
 
@@ -158,6 +193,7 @@ describe("withHooks", () => {
 
     expect(hookOf(result, kept.id)).toBe("Jazz manouche au Hangar 23.");
     expect(hookOf(result, fresh.id)).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("429 quota exceeded"));
   });
 
@@ -181,6 +217,11 @@ describe("validHook", () => {
     );
   });
 
+  it("keeps initials, abbreviations and compound names", () => {
+    const hook = "Le chœur de M. Dupont chante J.-S. Bach à St. Sever, rive-gauche.";
+    expect(validHook(hook, title)).toBe(hook);
+  });
+
   it.each([
     ["empty", "  "],
     ["more than 15 words", "un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize"],
@@ -190,6 +231,9 @@ describe("validHook", () => {
     ["multiline", "Du jazz.\nAu Hangar."],
     ["two sentences", "Du jazz manouche. Au Hangar 23."],
     ["an em dash", "Du jazz manouche — au Hangar 23."],
+    ["an en dash", "Du jazz manouche – au Hangar 23."],
+    ["a spaced hyphen", "Du jazz manouche - au Hangar 23."],
+    ["an unpaired quote", "« Du jazz manouche au Hangar 23."],
   ])("rejects %s", (_, text) => {
     expect(validHook(text, title)).toBeNull();
   });

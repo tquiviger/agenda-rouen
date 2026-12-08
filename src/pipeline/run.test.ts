@@ -285,7 +285,7 @@ describe("runPipeline", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const { file } = await runPipeline([featuredSource], null, fakeCopier(), NOW, { hookWriter: failingWriter });
       expect(file.events.some((e) => e.hook)).toBe(false);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("Hooks: generation failed"));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("generation failed: Gemini: 429"));
       warn.mockRestore();
     });
   });
