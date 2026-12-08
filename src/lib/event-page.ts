@@ -28,6 +28,7 @@ function when(e: Event, day: string): string {
 
 /** `text` within `max` characters: whole, or cut at a word and ended by "…"; "" when not even a word fits. */
 function cutAtWord(text: string, max: number): string {
+  if (max <= 0) return "";
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
   const space = cut.lastIndexOf(" ");

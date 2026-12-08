@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import EventSheet from "@/components/EventSheet";
-import { eventAt, isEventOver } from "@/lib/agenda";
+import { endOf, eventAt, isEventOver } from "@/lib/agenda";
 import type { Event } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { toggleSavedEvent, useSaved } from "@/lib/use-saved";
@@ -39,7 +39,7 @@ export default function EventPage({ event, buildDay }: Props) {
           titleId="event-title"
           priority
           saved={event.id in saved}
-          onToggleSave={toggleSavedEvent}
+          onToggleSave={endOf(event) < today ? undefined : toggleSavedEvent}
         />
       </div>
     </>

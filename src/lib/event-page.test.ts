@@ -121,6 +121,17 @@ describe("pageDescription", () => {
     expect(text).toMatch(/^Mardi 8 décembre, Salle( Salle)+…$/);
   });
 
+  it("stays within 160 characters when date and place leave no room for the description", () => {
+    // "Mardi 8 décembre, " is 18 characters.
+    for (const total of [158, 159, 160]) {
+      const location = "x".repeat(total - 18);
+      const text = pageDescription(event({ location, description: "Concert de Noël au profit des Restos du cœur." }), BUILD_DAY);
+      expect(text.length).toBeLessThanOrEqual(160);
+      expect(text.startsWith(`Mardi 8 décembre, ${location}`)).toBe(true);
+      expect(text).not.toContain("Concert");
+    }
+  });
+
   it("falls back to the address without a venue, and leaves the place out without either", () => {
     expect(pageDescription(event({ address: "76100 Rouen" }), BUILD_DAY)).toBe("Mardi 8 décembre, 76100 Rouen.");
     expect(pageDescription(event(), BUILD_DAY)).toBe("Mardi 8 décembre.");

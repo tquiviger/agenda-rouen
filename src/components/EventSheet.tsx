@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarDays, CalendarPlus, Check, Clock, ExternalLink, MapPin, Navigation, Share2, Star, X } from "lucide-react";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import EventImage from "@/components/EventImage";
 import { starClass } from "@/components/SaveButton";
 import { effectiveDay, formatNextDates, formatTodayStatus, formatWhen, placeOn } from "@/lib/agenda";
@@ -17,7 +17,8 @@ interface Props {
   /** Paris "HH:MM" from `useNow`, "" before hydration. */
   time: string;
   saved: boolean;
-  onToggleSave: (event: Event) => void;
+  /** Absent once the event's last day is past: a save would be pruned at once. */
+  onToggleSave?: (event: Event) => void;
   /** In the agenda's window: shows the close button. The event page has none and its title is the `h1`. */
   onClose?: () => void;
   titleId: string;
@@ -36,6 +37,8 @@ const hostname = (url: string) => {
 /** The fiche: an event's detail, in the agenda's window and on its event page. */
 export default function EventSheet({ event, today, time, saved, onToggleSave, onClose, titleId, priority = false }: Props) {
   const [shareState, setShareState] = useState<"idle" | "copied" | "failed">("idle");
+  const shareReset = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(shareReset.current), []);
   const mainUrl = event.urls[0];
   const status = formatTodayStatus(event, today);
   const nextDates = formatNextDates(event, today);
@@ -52,6 +55,7 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
 
   const share = async () => {
     // The current origin, not production: the button then also works on a preview.
+    clearTimeout(shareReset.current);
     const url = `${window.location.origin}${eventPath(event)}`;
     if (navigator.share) {
       try {
@@ -68,7 +72,7 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
     } catch {
       setShareState("failed");
     }
-    setTimeout(() => setShareState("idle"), 2500);
+    shareReset.current = setTimeout(() => setShareState("idle"), 2500);
   };
 
   return (
@@ -147,9 +151,11 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
             </a>
           )}
           <div className="flex gap-2 *:flex-1">
-            <ActionButton onClick={() => onToggleSave(event)} pressed={saved} icon={<Star className={starClass(saved)} aria-hidden />}>
-              Garder
-            </ActionButton>
+            {onToggleSave && (
+              <ActionButton onClick={() => onToggleSave(event)} pressed={saved} icon={<Star className={starClass(saved)} aria-hidden />}>
+                Garder
+              </ActionButton>
+            )}
             {mapsUrl && (
               <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className={ACTION_CLASS}>
                 <Navigation className="size-5" aria-hidden />
@@ -181,7 +187,7 @@ export default function EventSheet({ event, today, time, saved, onToggleSave, on
               </span>
               <span className="sr-only"> (nouvel onglet)</span>
             </a>
-            <button type="button" onClick={() => downloadIcs(buildIcs(event), slugify(event.title))} className={CALENDAR_CLASS}>
+            <button type="button" onClick={() => downloadIcs(buildIcs(event), slugify(event.title) || event.id)} className={CALENDAR_CLASS}>
               <CalendarDays className="size-5 shrink-0" aria-hidden />
               Autre agenda (.ics)
             </button>
