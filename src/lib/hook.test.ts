@@ -23,6 +23,29 @@ describe("descriptionStart", () => {
     expect(descriptionStart(text, "Titre")).toBe("Un deux, trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze…");
   });
 
+  it("does not end a sentence at an initial or an abbreviation", () => {
+    expect(descriptionStart("Avec M. Dupont au piano, le trio joue du jazz. Entrée libre.", "Jazz")).toBe(
+      "Avec M. Dupont au piano, le trio joue du jazz.",
+    );
+    expect(descriptionStart("Le chœur chante J.-S. Bach à St. Sever. Entrée libre.", "Bach")).toBe(
+      "Le chœur chante J.-S. Bach à St. Sever.",
+    );
+    expect(descriptionStart("Récital de Mme. Durand. Entrée libre.", "Récital")).toBe("Récital de Mme. Durand.");
+  });
+
+  it("joins a first sentence of under 3 words to the next one", () => {
+    expect(descriptionStart("Durée 1h15. Le trio joue ses compositions. Entrée libre.", "Jazz")).toBe(
+      "Durée 1h15. Le trio joue ses compositions.",
+    );
+  });
+
+  it("skips a first sentence that repeats the title", () => {
+    expect(
+      descriptionStart("Robinson Khoury. Le tromboniste présente son nouvel album. Durée 1h15.", "Robinson Khoury"),
+    ).toBe("Le tromboniste présente son nouvel album.");
+    expect(descriptionStart("Robinson Khoury.", "Robinson Khoury")).toBe("");
+  });
+
   it("gives nothing for an empty description or one that repeats the title", () => {
     expect(descriptionStart("  ", "Titre")).toBe("");
     expect(descriptionStart("Le Lac des cygnes", "Le lac des Cygnes")).toBe("");
