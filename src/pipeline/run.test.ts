@@ -101,7 +101,7 @@ describe("runPipeline", () => {
     const byTitle = new Map(file.events.map((e) => [e.title, e]));
     expect(["Concert 0", "Concert 1", "Concert 2"].map((t) => byTitle.get(t)?.image_id)).toEqual(["", "", ""]);
     expect(byTitle.get("Concert 3")?.image_id).toBe("local:https://x/a.jpg");
-    expect(lines).toContain("Generic images: 1 dropped (shared by 3+ titles), 3 events left with the placeholder");
+    expect(lines).toContain("Generic images: 1 JDS image dropped (shared by 3+ titles), from 3 cards");
   });
 
   it("gives an event with a generic image the image of another of its sources", async () => {
@@ -125,7 +125,7 @@ describe("runPipeline", () => {
       "local:https://oa/1.jpg",
       "",
     ]);
-    expect(lines).toContain("Generic images: 1 dropped (shared by 3+ titles), 2 events left with the placeholder");
+    expect(lines).toContain("Generic images: 1 JDS image dropped (shared by 3+ titles), from 3 cards");
   });
 
   it("keeps an image shared by the dates of one event", async () => {

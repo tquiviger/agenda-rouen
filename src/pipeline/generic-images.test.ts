@@ -1,45 +1,70 @@
 import { describe, expect, it } from "vitest";
-import { genericImages } from "./generic-images";
-import type { MergedEvent } from "./types";
+import { withoutGenericImages } from "./generic-images";
+import { rawEvent } from "./test-helpers";
+import type { RawEvent } from "./types";
 
 const STOCK = "https://www.jds.fr/medias/image/sports-animations-sportifs-faire-du-sport-alsace-127409-1200-630.webp";
+const STOCK_LIST = "https://www.jds.fr/medias/image/sports-animations-sportifs-faire-du-sport-alsace-127409-260-260.webp";
 
-function event(title: string, image_url: string): MergedEvent {
-  return {
-    id: title,
-    title,
-    description: "",
-    date_start: "2026-12-12",
-    date_end: null,
-    time: "",
-    location: "",
-    address: "",
-    category: "sport",
-    urls: [],
-    image_url,
-    sources: ["jds"],
-  };
-}
+const jds = (title: string, image_url: string) => rawEvent({ title, image_url, source: "jds" });
+const images = (raw: RawEvent[]) => raw.map((e) => e.image_url);
 
-describe("genericImages", () => {
-  it("finds an image shared by three events with different titles, not the others", () => {
-    const generic = genericImages([
-      event("Dispositif de franchissement à poney", STOCK),
-      event("Initiation gratuite au golf", STOCK),
-      event("Orientation à poney", STOCK),
-      event("Michel Polnareff", "https://x/polnareff.webp"),
-    ]);
-    expect(generic).toEqual(new Set([STOCK]));
+describe("withoutGenericImages", () => {
+  it("blanks a JDS image carried by three titles, on copies, and counts it", () => {
+    const scraped = [
+      jds("Dispositif de franchissement à poney", STOCK),
+      jds("Initiation gratuite au golf", STOCK),
+      jds("Orientation à poney", STOCK),
+      jds("Michel Polnareff", "https://www.jds.fr/medias/image/michel-polnareff-1188214-1200-630.webp"),
+    ];
+    const { raw, images: dropped, cards } = withoutGenericImages(scraped);
+
+    expect(images(raw)).toEqual(["", "", "", "https://www.jds.fr/medias/image/michel-polnareff-1188214-1200-630.webp"]);
+    expect({ dropped, cards }).toEqual({ dropped: 1, cards: 3 });
+    expect(images(scraped)).toEqual([STOCK, STOCK, STOCK, "https://www.jds.fr/medias/image/michel-polnareff-1188214-1200-630.webp"]);
+    expect(raw[3]).toBe(scraped[3]);
   });
 
-  it("leaves an image whose events have fewer than three titles once accents, case, punctuation and years are ignored", () => {
-    const poster = "https://x/marche-de-noel.webp";
-    const generic = genericImages([
-      event("Marché de Noël 2026", poster),
-      event("Marche de noel", poster),
-      event("MARCHÉ DE NOËL !", poster),
-      event("Concert du marché de Noël", poster),
+  it("counts the list and detail sizes of one JDS media as one image", () => {
+    const { raw, images: dropped } = withoutGenericImages([
+      jds("Dispositif de franchissement à poney", STOCK),
+      jds("Initiation gratuite au golf", STOCK_LIST),
+      jds("Orientation à poney", STOCK_LIST),
     ]);
-    expect(generic).toEqual(new Set());
+    expect(images(raw)).toEqual(["", "", ""]);
+    expect(dropped).toBe(1);
+  });
+
+  it("keeps an image shared by other sources, such as a festival poster", () => {
+    const poster = "https://cibul.s3.amazonaws.com/festival-poster.jpg";
+    const { raw, images: dropped } = withoutGenericImages(
+      ["Trio Zéphyr", "Quatuor Ébène", "Orchestre de l'Opéra", "Chœur Accentus"].map((title) =>
+        rawEvent({ title, image_url: poster, source: "openagenda_rouen" }),
+      ),
+    );
+    expect(images(raw)).toEqual([poster, poster, poster, poster]);
+    expect(dropped).toBe(0);
+  });
+
+  it("counts once titles that extend another on word boundaries, or differ by accents, case or year", () => {
+    const poster = "https://www.jds.fr/medias/image/casse-noisette-1175000-1200-630.webp";
+    const { raw, images: dropped } = withoutGenericImages([
+      jds("Casse-Noisette", poster),
+      jds("Casse-Noisette : ballet", poster),
+      jds("CASSE-NOISETTE 2026", poster),
+      jds("Casse-Noisette Ballet de Kiev", poster),
+      jds("Concert de Noël", poster),
+    ]);
+    expect(images(raw)).toEqual([poster, poster, poster, poster, poster]);
+    expect(dropped).toBe(0);
+  });
+
+  it("does not take a word prefix inside a word for the same title", () => {
+    const { images: dropped } = withoutGenericImages([
+      jds("Atelier", STOCK),
+      jds("Ateliers d'écriture", STOCK),
+      jds("Concert de Noël", STOCK),
+    ]);
+    expect(dropped).toBe(1);
   });
 });
