@@ -69,22 +69,44 @@ function toGeoJson(points: MapPoint[]) {
   };
 }
 
+/** OSMF attribution guidelines: collapsible credits must show first, and may fold on their own after 5 s. */
+const CREDITS_FOLD_MS = 5000;
+
 /**
- * MapLibre opens compact credits the first time they fill in (the style's sources loaded), over the bottom of a
- * phone-sized map: folded once instead, as its "i" button folds them. Relies on MapLibre 6's class and `<details>`
- * state: check it on a MapLibre upgrade.
+ * MapLibre opens compact credits once they fill in, over the bottom of a phone-sized map, and folds them only on a
+ * drag or its "i" button: folded CREDITS_FOLD_MS after they first show, unless the visitor used "i" meanwhile.
+ * Relies on MapLibre 6's class and `<details>` state: check it on a MapLibre upgrade. Returns the cleanup.
  */
-function foldCreditsOnce(map: MapLibreMap): () => void {
+function foldCreditsLater(map: MapLibreMap): () => void {
   const credits = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
-  if (!credits) return () => {};
+  const button = credits?.querySelector(".maplibregl-ctrl-attrib-button");
+  if (!credits || !button) return () => {};
+  const shown = () => credits.classList.contains("maplibregl-compact-show");
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const observer = new MutationObserver(() => {
-    if (!credits.classList.contains("maplibregl-compact-show")) return;
+    if (shown()) startTimer();
+  });
+  const startTimer = () => {
     observer.disconnect();
+    timer = setTimeout(fold, CREDITS_FOLD_MS);
+  };
+  const stop = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    button.removeEventListener("click", stop);
+  };
+  const fold = () => {
+    stop();
+    // Not shown: a drag folded them already.
+    if (!shown()) return;
     credits.classList.remove("maplibregl-compact-show");
     credits.removeAttribute("open");
-  });
-  observer.observe(credits, { attributeFilter: ["class"] });
-  return () => observer.disconnect();
+  };
+  // A visitor's own toggle is never undone.
+  button.addEventListener("click", stop);
+  if (shown()) startTimer();
+  else observer.observe(credits, { attributeFilter: ["class"] });
+  return stop;
 }
 
 function frame(map: MapLibreMap, points: MapPoint[], animate: boolean, user?: Position) {
@@ -207,7 +229,7 @@ export default function EventMap({ className, points, onOpen, origin }: Props) {
       cooperativeGestures: true,
     });
     mapRef.current = map;
-    const stopFoldingCredits = foldCreditsOnce(map);
+    const stopFoldingCredits = foldCreditsLater(map);
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
     // Fatal: the style, or a source's TileJSON, never loading. A tile, sprite or glyph in error only leaves a gap.
