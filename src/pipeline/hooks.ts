@@ -65,7 +65,8 @@ export const descriptionKey = (description: string): string =>
 export function validHook(text: string, title: string, description: string): string | null {
   const hook = unquoted(text.trim());
   if (!hook || /[\n!"«»“”—–]|\s-\s|\p{Extended_Pictographic}/u.test(hook) || LINK.test(hook)) return null;
-  if (sentences(hook).length > 1) return null;
+  // The prompt allows "?": published hooks such as "Vous apprenez le français ? Ce rendez-vous est pour vous" stay valid.
+  if (sentences(hook, { frenchSpacing: false }).length > 1) return null;
   if (hook.length > MAX_HOOK_CHARS || hook.split(/\s+/).length > HOOK_MAX_WORDS) return null;
   if (comparable(hook) === comparable(title)) return null;
   const own = significantWords(description);
