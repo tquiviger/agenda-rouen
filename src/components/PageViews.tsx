@@ -1,12 +1,16 @@
 "use client";
 
-import { Analytics } from "@vercel/analytics/next";
+import { Analytics } from "@vercel/analytics/react";
+import { usePathname } from "next/navigation";
 import { withoutSearchText } from "@/lib/analytics";
 
 /**
- * Vercel Web Analytics, page views only. The Next.js component counts a view on load and on each path change: filter changes
- * (native pushState/replaceState on the same path) send nothing. A client component because `beforeSend` is a function.
+ * Vercel Web Analytics, page views only: one view on load and one per path change. Route and path are both the pathname:
+ * the `/next` wrapper builds its route from the query too, so an empty param (`?utm_content=`) made a route `/[utm_content]`
+ * and Magazine's URL rewrite then sent a second view. Passing a route also turns off the script's history tracking, so
+ * filter changes (pushState/replaceState on the same path) send nothing. A client component because `beforeSend` is a function.
  */
 export default function PageViews() {
-  return <Analytics beforeSend={withoutSearchText} />;
+  const pathname = usePathname();
+  return <Analytics framework="next" route={pathname} path={pathname} beforeSend={withoutSearchText} />;
 }
