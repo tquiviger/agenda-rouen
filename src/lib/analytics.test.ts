@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { withoutSearchText } from "./analytics";
+import { DEFAULT_URL_STATE, urlSearch } from "./url-state";
 
 const view = (url: string) => ({ type: "pageview" as const, url });
 
@@ -8,6 +9,11 @@ describe("withoutSearchText", () => {
     expect(withoutSearchText(view("https://agenda-rouen.vercel.app/?tab=weekend&cat=musique&free=1&sector=rive-gauche&q=jazz&view=map"))).toEqual(
       view("https://agenda-rouen.vercel.app/?tab=weekend&cat=musique&free=1&sector=rive-gauche&view=map"),
     );
+  });
+
+  it("drops the search text the agenda writes in the URL", () => {
+    const search = urlSearch({ ...DEFAULT_URL_STATE, tab: "weekend", query: "concert jazz" });
+    expect(withoutSearchText(view(`https://agenda-rouen.vercel.app/${search}`)).url).toBe("https://agenda-rouen.vercel.app/?tab=weekend");
   });
 
   it("leaves the bare page URL when the search was the only filter", () => {
